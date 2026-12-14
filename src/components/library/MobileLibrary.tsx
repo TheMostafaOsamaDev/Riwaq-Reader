@@ -151,7 +151,10 @@ export function MobileLibrary({
               ]
             : tab === "store"
               ? ["store", "store"]
-              : [`tab:${tab}`, "library"];
+              : // One key for every filter pill: switching Reading/Pending/…
+                // only changes the list under the header, so the page (and
+                // its header) must not be swapped out and re-animated.
+                ["library", "library"];
 
   return (
     <div

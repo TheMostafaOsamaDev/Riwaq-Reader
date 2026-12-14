@@ -18,6 +18,7 @@ import {
   installErrorCapture,
   startSession,
 } from "./lib/diagnostics/store";
+import { deferPastPageLoad } from "./lib/deferPastPageLoad";
 import { useLaunchIntent } from "./hooks/useLaunchIntent";
 import { useIncomingFiles } from "./hooks/useIncomingFiles";
 import { useBackgroundImportHost } from "./hooks/useBackgroundImportHost";
@@ -232,15 +233,23 @@ function App() {
     markBoot("mounted");
     const previous = readPreviousLaunch();
     const uninstall = installErrorCapture();
-    void startSession().then(() => {
-      if (previous && !previous.ok) {
-        record("previousLaunchBlank", {
-          reached: previous.reached,
-          stalledAt: previous.stalledAt,
-          durationMs: previous.durationMs,
-        });
-      }
-      return flushSession();
+    // startSession()'s first act is a BaseDirectory.AppData mkdir — the FIRST
+    // fs/scope-resolving Tauri call of the process in a clean launch, now
+    // that migrateLegacyRoot is deferred. Routed through the same macrotask
+    // gate so it can never land inside the wry onPageLoaded dispatch window
+    // and deadlock the main thread against the PluginStore lock (see the
+    // long note in main.tsx and lib/deferPastPageLoad.ts).
+    deferPastPageLoad(() => {
+      void startSession().then(() => {
+        if (previous && !previous.ok) {
+          record("previousLaunchBlank", {
+            reached: previous.reached,
+            stalledAt: previous.stalledAt,
+            durationMs: previous.durationMs,
+          });
+        }
+        return flushSession();
+      });
     });
     const timer = window.setInterval(() => void flushSession(), 2000);
     return () => {
@@ -501,19 +510,32 @@ function App() {
     // notifier subscribes so the initial emit (which marks
     // interrupted jobs) doesn't trigger a notification flurry on
     // launch.
-    (async () => {
-      try {
-        await loadPersistedQueue();
-      } catch (e) {
-        // A queue file that cannot be read must not take the other two
-        // down with it. Without them the session has no tray progress for
-        // downloads and no background task at all, and the rejection was
-        // also unhandled — surfacing only as a console warning at launch.
-        console.error("[downloads] could not restore the persisted queue:", e);
-      }
-      startDownloadNotifier();
-      startBackgroundTaskCoordinator();
-    })();
+    //
+    // Routed through deferPastPageLoad for the same reason startSession is
+    // above: loadPersistedQueue's first act is an fs plugin call, and in a
+    // clean launch — with migrateLegacyRoot and startSession both already
+    // deferred — this effect would otherwise race to BE the FIRST fs call
+    // of the process, which is the one that collides with wry's
+    // onPageLoaded dispatch and deadlocks the main thread against the
+    // PluginStore lock. See the long note in main.tsx.
+    deferPastPageLoad(() => {
+      void (async () => {
+        try {
+          await loadPersistedQueue();
+        } catch (e) {
+          // A queue file that cannot be read must not take the other two
+          // down with it. Without them the session has no tray progress for
+          // downloads and no background task at all, and the rejection was
+          // also unhandled — surfacing only as a console warning at launch.
+          console.error(
+            "[downloads] could not restore the persisted queue:",
+            e,
+          );
+        }
+        startDownloadNotifier();
+        startBackgroundTaskCoordinator();
+      })();
+    });
   }, []);
 
   const reduced = useReducedMotion();
