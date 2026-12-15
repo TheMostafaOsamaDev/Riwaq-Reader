@@ -434,6 +434,7 @@ describe("MobileBottomNav settings dot", () => {
         onImport={() => {}}
         onOpenSettings={() => {}}
         current="library"
+        homeTab="library"
         onGoLibrary={() => {}}
       />,
     );

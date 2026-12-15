@@ -52,6 +52,7 @@ function render(style: HomeBarStyle, tab: LibraryTab = "all") {
           shelvesActive={false}
           style={style}
           current={tab === "store" ? "store" : "library"}
+          homeTab={tab === "store" ? "store" : "library"}
           {...fns}
         />
       </I18nProvider>,
@@ -67,8 +68,8 @@ const named = (name: string) =>
   ) ?? null;
 
 describe("the home bar styles", () => {
-  it.each(HOME_BAR_STYLES.filter((s) => s !== "classic"))(
-    "%s is the classic bar's height, so the update pill still clears it",
+  it.each(HOME_BAR_STYLES)(
+    "%s is a fixed height, so the update pill still clears it",
     (style) => {
       render(style);
       const bar = host.firstElementChild as HTMLElement;
@@ -76,7 +77,7 @@ describe("the home bar styles", () => {
     },
   );
 
-  it.each(HOME_BAR_STYLES.filter((s) => s !== "classic"))(
+  it.each(HOME_BAR_STYLES)(
     "%s goes to the library, the store, downloads and settings",
     (style) => {
       const fns = render(style, "store");

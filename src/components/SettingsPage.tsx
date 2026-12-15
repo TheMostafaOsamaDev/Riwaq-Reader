@@ -58,6 +58,7 @@ import {
   Z,
 } from "../styles/tokens";
 import { back, goSettingsCategory } from "../store/navigation";
+import { homeBarSidePagesNeedBack } from "../reader/chrome/barStyles";
 import type { Tweaks } from "../types/reader";
 import type { UiLangPref } from "../i18n";
 import { useI18n } from "../i18n/useI18n";
@@ -919,15 +920,42 @@ export function SettingsPage({
     return (
       <Shell theme={theme} isAr={isAr}>
         {!inCategory ? (
-          // The tab's root: a title like the Library's and the Store's, and
-          // no back arrow — the bottom bar is how you leave a tab.
+          // The tab's root. On the switch bar Settings is a side-trip, so it
+          // carries a back arrow that returns to whatever home you opened it
+          // from; on the raised and expanding bars Settings is a tab the
+          // bottom bar switches to directly, so it shows a plain title — no
+          // back arrow, since there is nothing to return "up" to.
           <div
             style={{
-              padding: "16px 22px 12px",
+              display: "flex",
+              alignItems: "center",
+              gap: 12,
+              padding: "16px 18px 12px",
               borderBottom: `0.5px solid ${theme.rule}`,
               flexShrink: 0,
             }}
           >
+            {homeBarSidePagesNeedBack(t.homeBar) && (
+              <button
+                onClick={onClose}
+                aria-label={tr("common.back")}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  border: `0.5px solid ${theme.rule}`,
+                  background: theme.bg,
+                  color: theme.ink,
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                }}
+              >
+                <Icon name="arrowL" size={16} className="rtl-flip-x" />
+              </button>
+            )}
             <h1
               style={{
                 ...PHONE_TAB_TITLE,

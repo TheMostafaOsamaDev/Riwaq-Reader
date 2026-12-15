@@ -24,7 +24,7 @@ export const DEFAULT_TWEAKS: Tweaks = {
   // Today's bars. A new style is opt-in from Settings ▸ Appearance, so an
   // update never rearranges the controls a reader already knows.
   readerBar: "classic",
-  homeBar: "classic",
+  homeBar: "switch",
   // Fresh installs only: the whole settings object is saved on first launch,
   // so anyone who has opened the app keeps the font they already have.
   // useFontScale corrects Markazi's smaller drawing size, so it reads at the

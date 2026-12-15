@@ -40,7 +40,7 @@ function props(over: Partial<LayoutProps>): LayoutProps {
     theme: THEMES.dark,
     themeKey: "dark",
     heroStyle: "ambient",
-    homeBar: "classic",
+    homeBar: "switch",
     searchOpen: false,
     onOpenSearch: () => {},
     onCloseSearch: () => {},

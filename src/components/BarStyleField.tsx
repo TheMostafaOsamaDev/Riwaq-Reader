@@ -10,7 +10,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { StylePicker } from "./StylePicker";
 import { HOME_BAR_STYLES, READER_BAR_STYLES } from "../reader/chrome/barStyles";
-import { ACCENT, type Theme } from "../styles/tokens";
+import type { Theme } from "../styles/tokens";
 import type { HomeBarStyle, ReaderBarStyle } from "../types/reader";
 
 export function ReaderBarField({
@@ -420,85 +420,7 @@ function Float({ theme, d }: { theme: Theme; d: number }) {
 
 function HomePreview({ style, theme }: { style: HomeBarStyle; theme: Theme }) {
   const ink = theme.chromeInk;
-  const soft = theme.muted;
   switch (style) {
-    case "classic":
-      return (
-        <Screen theme={theme}>
-          <Band theme={theme} h={20}>
-            <Row>
-              <Ring theme={theme} />
-              <Ring theme={theme} />
-              <Dot c={theme.ink} d={11} />
-              <Ring theme={theme} />
-              <Ring theme={theme} />
-            </Row>
-          </Band>
-        </Screen>
-      );
-    case "labelled":
-      return (
-        <Screen theme={theme}>
-          <Band theme={theme} h={24}>
-            <Row>
-              {[0, 1, 2, 3].map((i) => (
-                <span
-                  key={i}
-                  style={{ display: "grid", justifyItems: "center", gap: 2 }}
-                >
-                  <span
-                    style={{
-                      width: 14,
-                      height: 7,
-                      borderRadius: 4,
-                      background: i === 0 ? theme.hover : "transparent",
-                      display: "grid",
-                      placeItems: "center",
-                    }}
-                  >
-                    <Dot c={i === 0 ? theme.ink : ink} d={4} />
-                  </span>
-                  <Bar w={12} c={i === 0 ? theme.ink : soft} />
-                </span>
-              ))}
-            </Row>
-          </Band>
-        </Screen>
-      );
-    case "dock":
-      return (
-        <Screen theme={theme}>
-          <div
-            style={abs({
-              insetInline: 8,
-              bottom: 6,
-              display: "flex",
-              alignItems: "center",
-              gap: 5,
-            })}
-          >
-            <span
-              style={{
-                flex: 1,
-                height: 15,
-                borderRadius: 8,
-                background: theme.chrome,
-                border: `0.5px solid ${theme.ruleStrong}`,
-                boxShadow: "0 2px 5px rgba(0,0,0,0.14)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-around",
-              }}
-            >
-              <Dot c={theme.ink} d={8} />
-              <Dot c={ink} d={4} />
-              <Dot c={ink} d={4} />
-              <Dot c={ink} d={4} />
-            </span>
-            <Dot c={ACCENT} d={15} />
-          </div>
-        </Screen>
-      );
     case "raised":
       return (
         <Screen theme={theme}>

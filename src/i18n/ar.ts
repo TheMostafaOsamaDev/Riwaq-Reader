@@ -49,12 +49,6 @@ export const ar: Messages = {
   "settings.homeBar": "شريط الرئيسية",
   "settings.homeBar.hint":
     "التنقل بين المكتبة والمتجر والتنزيلات والإعدادات. على الهاتف.",
-  "settings.homeBar.classic": "الكلاسيكي",
-  "settings.homeBar.classic.hint": "خمس أيقونات دائرية",
-  "settings.homeBar.labelled": "بالأسماء",
-  "settings.homeBar.labelled.hint": "أربعة أزرار بأسمائها",
-  "settings.homeBar.dock": "العائم",
-  "settings.homeBar.dock.hint": "يطفو فوق كتبك",
   "settings.homeBar.raised": "إضافة بارزة",
   "settings.homeBar.raised.hint": "أزرار بأسمائها، والإضافة في المنتصف",
   "settings.homeBar.switch": "المبدّل",

@@ -64,12 +64,6 @@ export const en = {
   "settings.homeBar": "Home bar",
   "settings.homeBar.hint":
     "How you move between Library, Store, Downloads and Settings. On phones.",
-  "settings.homeBar.classic": "Classic",
-  "settings.homeBar.classic.hint": "Five round icons",
-  "settings.homeBar.labelled": "Labelled",
-  "settings.homeBar.labelled.hint": "Four tabs with their names",
-  "settings.homeBar.dock": "Dock",
-  "settings.homeBar.dock.hint": "Floats above your books",
   "settings.homeBar.raised": "Raised Add",
   "settings.homeBar.raised.hint": "Named tabs, Add in the middle",
   "settings.homeBar.switch": "Switch",

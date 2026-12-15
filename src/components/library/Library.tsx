@@ -51,6 +51,7 @@ import {
 } from "../../store/libraryCache";
 import {
   useNav,
+  goBase,
   goLibrary,
   goShelf,
   goStorePage,
@@ -1059,6 +1060,26 @@ export function Library({
     return off;
   }, [refresh]);
 
+  // The switch bar hangs Downloads and Settings off a single home (library or
+  // store) as side-trips, not a stack: hopping straight from one to the other
+  // should leave Back pointing at the home behind them, never at the side-trip
+  // you were just on. So on that bar, opening one side-trip while the other is
+  // already open REPLACES it in history instead of pushing a second entry —
+  // history stays [home, side-trip], and Back (the page's own arrow or the
+  // system gesture) returns to the home. The tabbed bars (raised, expanding)
+  // keep pushing: there Downloads and Settings are first-class tabs.
+  const onMobileSideTrip = () => {
+    const base = getNavState().snapshot.base;
+    return (
+      base.screen === "settings" ||
+      (base.screen === "library" && base.view.kind === "downloads")
+    );
+  };
+  const sideTripNavOpts = (): { replace?: boolean } =>
+    layout === "mobile" && homeBar === "switch" && onMobileSideTrip()
+      ? { replace: true }
+      : {};
+
   const layoutCommonProps = {
     theme,
     themeKey,
@@ -1090,7 +1111,7 @@ export function Library({
     },
     onOpenQueue: () =>
       layout === "mobile"
-        ? goLibrary({ kind: "downloads" })
+        ? goLibrary({ kind: "downloads" }, sideTripNavOpts())
         : openOverlay({ kind: "downloads" }),
     downloadsTab,
     settingsTab: settingsTab ?? null,
@@ -1100,7 +1121,12 @@ export function Library({
       setFilter("all");
       goLibrary({ kind: "shelf" });
     },
-    onOpenSettings,
+    // On the phone, route Settings through the same side-trip collapse as
+    // Downloads (see sideTripNavOpts). Desktop keeps App's own handler.
+    onOpenSettings:
+      layout === "mobile"
+        ? () => goBase({ screen: "settings" }, sideTripNavOpts())
+        : onOpenSettings,
     shelvesActive,
     onOpenShelves,
     shelves,

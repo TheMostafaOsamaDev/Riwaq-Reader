@@ -16,13 +16,10 @@ export const READER_BAR_STYLES: readonly ReaderBarStyle[] = [
   "corners",
 ];
 
-/** Picker order. The default is DEFAULT_TWEAKS.homeBar. */
+/** Picker order. The default (DEFAULT_TWEAKS.homeBar) is listed first. */
 export const HOME_BAR_STYLES: readonly HomeBarStyle[] = [
-  "classic",
-  "labelled",
-  "dock",
-  "raised",
   "switch",
+  "raised",
   "expanding",
 ];
 
@@ -83,15 +80,29 @@ export const PANEL_ARIA = {
 } as const;
 
 /** Does the home bar carry its own import button? The others put it in the
- *  header next to the title. */
+ *  header next to the title. Only the raised bar, which hangs its "Add"
+ *  button out of the bar's middle, keeps import on the bar itself. */
 export function homeBarHasImport(style: HomeBarStyle): boolean {
-  return style === "classic" || style === "dock" || style === "raised";
+  return style === "raised";
 }
 
-/** Does the home bar carry a Shelves button? The others put one in the
- *  header beside search. */
-export function homeBarHasShelves(style: HomeBarStyle): boolean {
-  return style === "classic";
+/** Does the bar open Downloads and Settings as side-trips that need their own
+ *  back control, rather than carrying them as tabs it switches between itself?
+ *
+ *  Only the switch bar does: its toggle holds just the two home tabs (library,
+ *  store), and Downloads/Settings open from the flanking buttons as side-pages
+ *  — so each needs a back arrow to return to the home behind it. The raised and
+ *  expanding bars carry all four as first-class tabs, so their Downloads and
+ *  Settings pages need no back arrow: the bar itself moves between them. */
+export function homeBarSidePagesNeedBack(style: HomeBarStyle): boolean {
+  return style === "switch";
+}
+
+/** Does the home bar carry a Shelves button? None of the current styles do —
+ *  every one puts Shelves in the header beside search — but the call sites
+ *  keep asking so a future bar can opt back in. */
+export function homeBarHasShelves(_style: HomeBarStyle): boolean {
+  return false;
 }
 
 /** Roughly how long the rest of a chapter takes, in whole minutes.

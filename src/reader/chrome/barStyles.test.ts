@@ -20,7 +20,9 @@ import {
 describe("bar style names", () => {
   it("defaults to today's bars, so an update changes nothing until chosen", () => {
     expect(DEFAULT_TWEAKS.readerBar).toBe("classic");
-    expect(DEFAULT_TWEAKS.homeBar).toBe("classic");
+    // The home bar's classic/labelled/dock styles were retired; the switch
+    // is the default the survivors are chosen from.
+    expect(DEFAULT_TWEAKS.homeBar).toBe("switch");
   });
 
   it("accepts only styles that exist", () => {
@@ -35,13 +37,15 @@ describe("bar style names", () => {
   });
 
   it("puts a stored style that no longer exists back to the default", () => {
+    // "dock" was a real home bar once; retiring it makes a saved "dock"
+    // exactly the "no longer exists" case this guard is here for.
     localStorage.setItem(
       "riwaq:tweaks:v1",
       JSON.stringify({ readerBar: "retired", homeBar: "dock" }),
     );
     const t = loadTweaks();
     expect(t.readerBar).toBe("classic");
-    expect(t.homeBar).toBe("dock");
+    expect(t.homeBar).toBe("switch");
     localStorage.removeItem("riwaq:tweaks:v1");
   });
 });
@@ -72,11 +76,7 @@ describe("panels", () => {
   it("keeps an import button somewhere for every home bar", () => {
     // The ones without one on the bar put it in the header (MobileLibrary);
     // this pins which is which so the header and the bar never both drop it.
-    expect(HOME_BAR_STYLES.filter(homeBarHasImport)).toEqual([
-      "classic",
-      "dock",
-      "raised",
-    ]);
+    expect(HOME_BAR_STYLES.filter(homeBarHasImport)).toEqual(["raised"]);
   });
 });
 
