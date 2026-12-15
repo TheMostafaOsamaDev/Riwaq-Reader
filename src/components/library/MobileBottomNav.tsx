@@ -23,7 +23,6 @@ import {
   indicatorBaseStyle,
   useSlidingIndicator,
 } from "../../hooks/useSlidingIndicator";
-import { glassPill, homeBarGlass } from "../../reader/chrome/glass";
 import { useReducedMotion } from "../../styles/motion";
 import { ACCENT, Z_LOCAL } from "../../styles/tokens";
 
@@ -37,13 +36,18 @@ export interface MobileBottomNavProps {
   onOpenQueue: () => void;
   onImport: () => void;
   onOpenSettings: () => void;
-  /** Which bar to draw (Settings ▸ Appearance). Classic when omitted. */
+  /** Which bar to draw (Settings ▸ Appearance). The default when omitted. */
   style?: HomeBarStyle;
   /** The Library tab: the whole library, from any other tab. */
   onGoLibrary: () => void;
   /** The tab on screen. Downloads and Settings are tabs of the phone shell
    *  too, so this cannot be worked out from `tab` alone. */
   current: NavKey;
+  /** Which of the two home tabs — the library or the store — the user is on,
+   *  or will return to. Unlike `current`, this stays put while Downloads or
+   *  Settings is open, so the switch bar keeps its toggle on the right side
+   *  instead of emptying out. */
+  homeTab: "library" | "store";
 }
 
 /** Every style is exactly this tall. The update pill and its toasts float a
@@ -53,13 +57,7 @@ export const HOME_BAR_HEIGHT = 75;
 
 /** The phone home screen's navigation, in the style the reader picked. */
 export function MobileBottomNav(props: MobileBottomNavProps) {
-  switch (props.style ?? "classic") {
-    case "classic":
-      return <ClassicNav {...props} />;
-    case "labelled":
-      return <LabelledNav {...props} />;
-    case "dock":
-      return <DockNav {...props} />;
+  switch (props.style ?? "switch") {
     case "raised":
       return <RaisedNav {...props} />;
     case "switch":
@@ -67,183 +65,6 @@ export function MobileBottomNav(props: MobileBottomNavProps) {
     case "expanding":
       return <ExpandingNav {...props} />;
   }
-}
-
-function ClassicNav({
-  theme,
-  importing,
-  tab,
-  shelvesActive,
-  current,
-  onOpenShelves,
-  onSetStore,
-  onOpenQueue,
-  onImport,
-  onOpenSettings,
-}: MobileBottomNavProps) {
-  const { tr } = useI18n();
-  // Read here, not passed down: the update store is app-wide, and the dot is
-  // this bar's business alone.
-  // Selected: the 500 ms status polls re-render the bar only if the dot
-  // changes.
-  const updateDot = useAndroidUpdateSelect((s) => attentionDot(flowInput(s)));
-  return (
-    <div
-      style={{
-        flexShrink: 0,
-        position: "relative",
-        // Exactly HOME_BAR_HEIGHT, as it was with its own 1px top rule: the
-        // update pill floats a fixed distance above it. The frosted glass
-        // it sits on (MobileLibrary) now draws the rule and the surface.
-        height: HOME_BAR_HEIGHT,
-        boxSizing: "border-box",
-        padding: "10px 14px 14px",
-        background: "transparent",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-around",
-        gap: 6,
-      }}
-    >
-      <NavIconButton
-        theme={theme}
-        icon="layers"
-        ariaLabel={tr("shelves.title")}
-        active={shelvesActive && current === "library"}
-        onClick={onOpenShelves}
-      />
-      <NavIconButton
-        theme={theme}
-        icon="globe"
-        ariaLabel={
-          tab === "store"
-            ? tr("library.backToLibrary")
-            : tr("library.openStore")
-        }
-        active={current === "store"}
-        onClick={onSetStore}
-      />
-      <NavFabButton theme={theme} importing={importing} onClick={onImport} />
-      <NavIconButton
-        theme={theme}
-        icon="download"
-        ariaLabel={tr("library.openDownloads")}
-        active={current === "downloads"}
-        onClick={onOpenQueue}
-        showQueueBadge
-      />
-      <NavIconButton
-        theme={theme}
-        icon="settings"
-        ariaLabel={
-          updateDot ? tr("sidebar.settingsUpdate") : tr("sidebar.settings")
-        }
-        active={current === "settings"}
-        onClick={onOpenSettings}
-        showUpdateDot={updateDot}
-      />
-    </div>
-  );
-}
-
-export interface NavIconButtonProps {
-  theme: Theme;
-  icon: "globe" | "download" | "doc" | "settings" | "layers";
-  ariaLabel: string;
-  active?: boolean;
-  disabled?: boolean;
-  showQueueBadge?: boolean;
-  /** A waiting update (see attentionDot). Words in the aria-label carry the
-   *  meaning; the dot only repeats it. */
-  showUpdateDot?: boolean;
-  onClick: () => void;
-}
-
-export function NavIconButton({
-  theme,
-  icon,
-  ariaLabel,
-  active,
-  disabled,
-  showQueueBadge,
-  showUpdateDot,
-  onClick,
-}: NavIconButtonProps) {
-  const activeCount = useQueuedCount(!!showQueueBadge);
-  const showBadge = !!showQueueBadge && activeCount > 0;
-  const reduced = useReducedMotion();
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={ariaLabel}
-      title={ariaLabel}
-      // The classic style's motion: the circle that becomes selected pops.
-      // The class only appears on that change, so it plays once per
-      // selection; see `.riwaq-nav-pop` in global.css.
-      className={active && !reduced ? "riwaq-nav-pop" : undefined}
-      style={{
-        position: "relative",
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        border: active ? "none" : `0.5px solid ${theme.rule}`,
-        background: active ? theme.ink : "transparent",
-        color: active ? theme.bg : theme.ink,
-        transition: reduced
-          ? "none"
-          : "background 200ms ease, color 200ms ease",
-        cursor: disabled ? "not-allowed" : "pointer",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        opacity: disabled ? 0.5 : 1,
-      }}
-    >
-      <Icon name={icon} size={18} />
-      {showBadge && (
-        <span
-          style={{
-            position: "absolute",
-            top: -2,
-            insetInlineEnd: -2,
-            minWidth: 18,
-            height: 18,
-            padding: "0 5px",
-            borderRadius: 9,
-            background: theme.ink,
-            color: theme.bg,
-            fontSize: 10,
-            fontWeight: 700,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            lineHeight: 1,
-            border: `2px solid ${theme.bg}`,
-          }}
-        >
-          {activeCount > 99 ? "99+" : activeCount}
-        </span>
-      )}
-      {showUpdateDot && (
-        <span
-          data-update-dot
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            top: 1,
-            insetInlineEnd: 1,
-            width: 9,
-            height: 9,
-            borderRadius: "50%",
-            background: "#c4573a",
-            // The 2px ring separates the dot from the button's own outline.
-            boxShadow: `0 0 0 2px ${theme.bg}`,
-          }}
-        />
-      )}
-    </button>
-  );
 }
 
 export interface NavFabButtonProps {
@@ -535,53 +356,9 @@ const inkTransition = "color 200ms ease";
 const EMPHASIZED_DECEL = "cubic-bezier(0.05, 0.7, 0.1, 1)";
 
 // Each style moves its selection its own way:
-//   classic   — the circle pops (NavIconButton)
-//   labelled  — the pill grows out of the icon's centre (Material 3)
-//   dock      — the circle flows across, stretching then settling
 //   raised    — the icon lifts and a dot glides under the label
 //   switch    — the thumb springs across, overshooting a touch
 //   expanding — the tab widens and its name unrolls
-
-/** Four tabs with their names under the icons. The selected tab's pill grows
- *  out from the icon's centre while the old one shrinks back into its own.
- *  Import lives in the header. */
-function LabelledNav(p: MobileBottomNavProps) {
-  const { theme } = p;
-  const nav = useHomeBarNav(p);
-  const reduced = useReducedMotion();
-  return (
-    <nav
-      data-home-bar="labelled"
-      style={{
-        ...BAR_BASE,
-        display: "grid",
-        gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-        alignItems: "center",
-        padding: "0 6px",
-      }}
-    >
-      {NAV_KEYS.map((k) => (
-        <TabWithLabel key={k} k={k} nav={nav} theme={theme}>
-          <span
-            aria-hidden
-            style={{
-              position: "absolute",
-              inset: 0,
-              borderRadius: 15,
-              background: theme.hover,
-              boxShadow: `inset 0 0 0 1px ${theme.rule}`,
-              transform: nav.isActive(k) ? "scaleX(1)" : "scaleX(0.3)",
-              opacity: nav.isActive(k) ? 1 : 0,
-              transition: reduced
-                ? "none"
-                : `transform 300ms ${EMPHASIZED_DECEL}, opacity 160ms ease`,
-            }}
-          />
-        </TabWithLabel>
-      ))}
-    </nav>
-  );
-}
 
 /** One line height for every tab label, so a label in a button and one in a
  *  plain column (Raised's "Add") share a baseline. */
@@ -670,106 +447,7 @@ function TabWithLabel({
   );
 }
 
-/** Height of the dock pill and of the import button beside it. */
-const DOCK_H = 56;
-/** The dock's items, and the inset that puts them the same distance from
- *  every edge of the pill: (56 - 44) / 2 on all four sides. */
-const DOCK_ITEM = 44;
-const DOCK_INSET = (DOCK_H - DOCK_ITEM) / 2;
-
-/** A pill of four icons floating over the page, with import beside it as
- *  the one coloured control on screen. The selected circle flows from item
- *  to item: it stretches out to reach the new one, then lets go of the
- *  old. */
-function DockNav(p: MobileBottomNavProps) {
-  const { theme } = p;
-  const nav = useHomeBarNav(p);
-  const slide = useSlidingIndicator<NavKey, HTMLDivElement>(
-    activeKey(nav),
-    "stretch",
-  );
-  const dockGlass = glassPill(theme, homeBarGlass(theme));
-  return (
-    <nav
-      data-home-bar="dock"
-      style={{
-        ...BAR_BASE,
-        display: "flex",
-        alignItems: "center",
-        gap: 10,
-        padding: "0 14px",
-      }}
-    >
-      <div
-        ref={slide.containerRef}
-        style={{
-          position: "relative",
-          flex: 1,
-          minWidth: 0,
-          height: DOCK_H,
-          boxSizing: "border-box",
-          display: "flex",
-          alignItems: "center",
-          // space-between, not space-around: the end items sit DOCK_INSET
-          // from the pill's ends, exactly as far as from its top and bottom.
-          // space-around added half a gap of empty pill at each end.
-          justifyContent: "space-between",
-          padding: `0 ${DOCK_INSET}px`,
-          borderRadius: DOCK_H / 2,
-          // The dock's own frosted glass: the strip around it is clear, so
-          // the books show on either side and blur through the pill.
-          ...dockGlass.style,
-        }}
-        className={dockGlass.className}
-      >
-        <Indicator
-          slide={slide}
-          style={{ borderRadius: DOCK_ITEM / 2, background: theme.ink }}
-        />
-        {NAV_KEYS.map((k) => {
-          const on = nav.isActive(k);
-          return (
-            <button
-              key={k}
-              ref={slide.register(k)}
-              type="button"
-              onClick={() => nav.act(k)}
-              aria-current={on ? "page" : undefined}
-              aria-label={nav.aria(k)}
-              title={nav.aria(k)}
-              style={{
-                position: "relative",
-                zIndex: Z_LOCAL.base,
-                width: DOCK_ITEM,
-                height: DOCK_ITEM,
-                borderRadius: DOCK_ITEM / 2,
-                border: "none",
-                background: "transparent",
-                color: on ? theme.bg : theme.chromeInk,
-                transition: inkTransition,
-                cursor: "pointer",
-                display: "grid",
-                placeItems: "center",
-                flexShrink: 0,
-              }}
-            >
-              <NavGlyph theme={theme} k={k} nav={nav} size={18} />
-            </button>
-          );
-        })}
-      </div>
-      <NavFabButton
-        theme={theme}
-        importing={p.importing}
-        onClick={p.onImport}
-        size={DOCK_H}
-        tone="accent"
-      />
-    </nav>
-  );
-}
-
-/** The classic layout with names, and Add raised out of the middle. The
+/** A four-tab layout with names, and Add raised out of the middle. The
  *  selected tab's icon lifts and a small dot glides along under the labels
  *  to it. */
 function RaisedNav(p: MobileBottomNavProps) {
@@ -860,37 +538,63 @@ function RaisedNav(p: MobileBottomNavProps) {
 
 /** Your books or books to get: one big two-way switch, with Downloads and
  *  Settings either side. The thumb springs across like a physical switch.
- *  Import lives in the header. */
+ *  Import lives in the header.
+ *
+ *  Downloads and Settings are side-trips, not a third and fourth home: while
+ *  one of them is open the switch keeps its thumb on the library/store side
+ *  you came from (`homeTab`), so it reads as "you are in Settings, with the
+ *  Store behind you" rather than emptying out. Tapping the side button again,
+ *  the other side-button, or either half of the switch leaves for that
+ *  destination; the system Back (or the page's own back arrow) returns you to
+ *  the home the thumb points at. */
 function SwitchNav(p: MobileBottomNavProps) {
   const { theme } = p;
   const { tr } = useI18n();
   const nav = useHomeBarNav(p);
-  const slide = useSlidingIndicator<NavKey, HTMLDivElement>(
-    activeKey(nav),
-    "spring",
-  );
-  const side = (k: NavKey) => (
-    <button
-      type="button"
-      onClick={() => nav.act(k)}
-      aria-label={nav.aria(k)}
-      title={nav.aria(k)}
-      style={{
-        width: 46,
-        height: 46,
-        borderRadius: 23,
-        flexShrink: 0,
-        border: `0.5px solid ${theme.ruleStrong}`,
-        background: "transparent",
-        color: theme.ink,
-        cursor: "pointer",
-        display: "grid",
-        placeItems: "center",
-      }}
-    >
-      <NavGlyph theme={theme} k={k} nav={nav} size={18} />
-    </button>
-  );
+  const reduced = useReducedMotion();
+  // The thumb follows the home tab that is current, and otherwise holds the
+  // one the user will return to — so a side-trip never leaves it homeless.
+  const homeSide: "library" | "store" = nav.isActive("store")
+    ? "store"
+    : nav.isActive("library")
+      ? "library"
+      : p.homeTab;
+  // Is a home tab what's actually on screen? When not (Downloads/Settings),
+  // the thumb steps back to a quiet outline so the filled side button is the
+  // single "you are here", and the thumb only marks where Back will land.
+  const homeIsCurrent = nav.isActive("library") || nav.isActive("store");
+  const slide = useSlidingIndicator<NavKey, HTMLDivElement>(homeSide, "spring");
+  const side = (k: NavKey) => {
+    const on = nav.isActive(k);
+    return (
+      <button
+        type="button"
+        onClick={() => nav.act(k)}
+        aria-label={nav.aria(k)}
+        aria-current={on ? "page" : undefined}
+        title={nav.aria(k)}
+        // The same single-shot pop the other bars give a newly selected item.
+        className={on && !reduced ? "riwaq-nav-pop" : undefined}
+        style={{
+          width: 46,
+          height: 46,
+          borderRadius: 23,
+          flexShrink: 0,
+          border: on ? "none" : `0.5px solid ${theme.ruleStrong}`,
+          background: on ? theme.ink : "transparent",
+          color: on ? theme.bg : theme.ink,
+          transition: reduced
+            ? "none"
+            : "background 200ms ease, color 200ms ease",
+          cursor: "pointer",
+          display: "grid",
+          placeItems: "center",
+        }}
+      >
+        <NavGlyph theme={theme} k={k} nav={nav} size={18} />
+      </button>
+    );
+  };
   return (
     <nav
       data-home-bar="switch"
@@ -919,23 +623,35 @@ function SwitchNav(p: MobileBottomNavProps) {
       >
         <Indicator
           slide={slide}
-          // The selected half takes the theme's primary fill — the same ink
-          // every other style selects with — not a neutral raised grey.
-          style={{
-            borderRadius: 22,
-            background: theme.ink,
-            boxShadow: "0 1px 4px rgba(0,0,0,0.18)",
-          }}
+          // On a home tab the selected half takes the theme's primary fill —
+          // the same ink every other style selects with. On a side-trip it
+          // drops to an outline so it reads as "where Back goes", not "here".
+          style={
+            homeIsCurrent
+              ? {
+                  borderRadius: 22,
+                  background: theme.ink,
+                  boxShadow: "0 1px 4px rgba(0,0,0,0.18)",
+                }
+              : {
+                  borderRadius: 22,
+                  background: "transparent",
+                  boxShadow: `inset 0 0 0 1.5px ${theme.ruleStrong}`,
+                }
+          }
         />
         {(["library", "store"] as const).map((k) => {
-          const on = nav.isActive(k);
+          // The toggle's own selection is the home side; aria-current, though,
+          // only marks a half when that half is the page actually on screen.
+          const selected = homeSide === k;
+          const current = nav.isActive(k);
           return (
             <button
               key={k}
               ref={slide.register(k)}
               type="button"
               onClick={() => nav.act(k)}
-              aria-current={on ? "page" : undefined}
+              aria-current={current ? "page" : undefined}
               style={{
                 position: "relative",
                 zIndex: Z_LOCAL.base,
@@ -943,11 +659,15 @@ function SwitchNav(p: MobileBottomNavProps) {
                 border: "none",
                 borderRadius: 22,
                 background: "transparent",
-                color: on ? theme.bg : theme.chromeInk,
+                color: selected
+                  ? homeIsCurrent
+                    ? theme.bg
+                    : theme.ink
+                  : theme.chromeInk,
                 transition: inkTransition,
                 fontFamily: "inherit",
                 fontSize: 13.5,
-                fontWeight: on ? 500 : 400,
+                fontWeight: selected ? 500 : 400,
                 cursor: "pointer",
                 display: "flex",
                 alignItems: "center",

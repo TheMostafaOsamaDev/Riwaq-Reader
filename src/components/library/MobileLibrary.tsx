@@ -30,6 +30,7 @@ import { glassBar, homeBarGlass } from "../../reader/chrome/glass";
 import {
   homeBarHasImport,
   homeBarHasShelves,
+  homeBarSidePagesNeedBack,
 } from "../../reader/chrome/barStyles";
 import { MobileShelfCard } from "./MobileShelfCard";
 import { HeroContinueCard } from "./HeroContinueCard";
@@ -156,6 +157,17 @@ export function MobileLibrary({
                 // its header) must not be swapped out and re-animated.
                 ["library", "library"];
 
+  // Which home tab the switch bar rests on. Downloads and Settings are
+  // side-trips that leave it where it was, so this tracks the last
+  // library/store group the user was actually on and holds through them —
+  // the bar reads it to keep its toggle on the right side (MobileBottomNav).
+  const [homeTab, setHomeTab] = useState<"library" | "store">(
+    pageGroup === "store" ? "store" : "library",
+  );
+  useEffect(() => {
+    if (pageGroup === "library" || pageGroup === "store") setHomeTab(pageGroup);
+  }, [pageGroup]);
+
   return (
     <div
       style={{
@@ -209,6 +221,7 @@ export function MobileLibrary({
           <DownloadQueueView
             theme={theme}
             layout="mobile"
+            showBack={homeBarSidePagesNeedBack(homeBar)}
             onClose={() => back()}
           />
         ) : shelvesActive ? (
@@ -643,7 +656,7 @@ export function MobileLibrary({
           has the import + queue + store toggle within thumb reach. */}
       {!sourceDetailView && (
         <div
-          className={homeBar === "dock" ? undefined : glassBottom.className}
+          className={glassBottom.className}
           style={{
             position: "absolute",
             left: 0,
@@ -655,11 +668,10 @@ export function MobileLibrary({
             paddingBottom: "var(--safe-bottom)",
             paddingLeft: "env(safe-area-inset-left, 0px)",
             paddingRight: "env(safe-area-inset-right, 0px)",
-            // The dock is a pill floating on clear space; every other style
-            // is one full-width sheet of the reader's frosted glass.
-            ...(homeBar === "dock"
-              ? null
-              : { ...glassBottom.style, background: homeBarGlass(theme) }),
+            // Every style is one full-width sheet of the reader's frosted
+            // glass, running to the screen's edge under the bar.
+            ...glassBottom.style,
+            background: homeBarGlass(theme),
           }}
         >
           <MobileBottomNav
@@ -674,6 +686,7 @@ export function MobileLibrary({
             onOpenSettings={onOpenSettings}
             style={homeBar}
             current={pageGroup}
+            homeTab={homeTab}
             onGoLibrary={onGoLibrary}
           />
         </div>

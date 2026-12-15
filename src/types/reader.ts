@@ -38,13 +38,7 @@ export type ReaderBarStyle =
 
 /** The phone home screen's navigation bar. See
  *  components/library/MobileBottomNav.tsx. */
-export type HomeBarStyle =
-  | "classic"
-  | "labelled"
-  | "dock"
-  | "raised"
-  | "switch"
-  | "expanding";
+export type HomeBarStyle = "raised" | "switch" | "expanding";
 
 export interface Tweaks {
   /** UI-language preference for the app chrome (NOT book content). "system"

@@ -46,9 +46,19 @@ interface Props {
    *  and a title like the other tabs'. */
   layout: "desktop" | "mobile";
   onClose: () => void;
+  /** Phone only: show the header's back arrow. The switch bar opens Downloads
+   *  as a side-trip, so it needs one to return to the home behind it; the
+   *  raised and expanding bars carry Downloads as a tab, so they pass false —
+   *  the bottom bar itself moves away. Desktop (a dialog) always shows it. */
+  showBack?: boolean;
 }
 
-export function DownloadQueueView({ theme, layout, onClose }: Props) {
+export function DownloadQueueView({
+  theme,
+  layout,
+  onClose,
+  showBack = false,
+}: Props) {
   const { tr } = useI18n();
   // Snapshot the queue once on mount and re-snapshot on every
   // emission. Job objects are mutated in place by the queue, but
@@ -123,6 +133,9 @@ export function DownloadQueueView({ theme, layout, onClose }: Props) {
       <Header
         theme={theme}
         asTab={asTab}
+        // On desktop the view is a dialog, so it always carries a back arrow;
+        // on the phone only when the chosen bar opened it as a side-trip.
+        showBack={!asTab || showBack}
         activeCount={activeCount}
         interruptedCount={interrupted.length}
         onClose={onClose}
@@ -232,6 +245,8 @@ function tabStyle(theme: Theme): CSSProperties {
 interface HeaderProps {
   theme: Theme;
   asTab?: boolean;
+  /** Whether to show the leading back arrow (see DownloadQueueView's prop). */
+  showBack?: boolean;
   activeCount: number;
   interruptedCount: number;
   onClose: () => void;
@@ -243,6 +258,7 @@ interface HeaderProps {
 function Header({
   theme,
   asTab = false,
+  showBack = true,
   activeCount,
   interruptedCount,
   onClose,
@@ -261,10 +277,12 @@ function Header({
       }}
     >
       {/* Side-page convention: the leftmost control is a back arrow.
-          Tapping it closes the sheet (returns the user to whatever
-          was underneath). Matches NovelDetailView's header. A tab has no
-          "back": the bottom bar is how you leave it. */}
-      {!asTab && (
+          Tapping it returns the user to whatever was underneath — the
+          overlay's scrim target on desktop, or the home they opened
+          Downloads from on the switch bar. Omitted when Downloads is a tab
+          (raised, expanding): the bottom bar moves away, so there is nothing
+          to return "up" to. Matches NovelDetailView's header. */}
+      {showBack && (
         <button
           onClick={onClose}
           aria-label={tr("common.back")}
