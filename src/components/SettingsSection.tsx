@@ -85,11 +85,30 @@ export interface SettingEntry {
   id: string;
   label: string;
   node: ReactNode;
+  /** Settings this entry renders behind a disclosure. Their own `node`s live
+   *  inside this entry's `node`, so rendering a category ignores `children`;
+   *  the search index, however, flattens them in so a query can still reach a
+   *  control that is one tap away behind a disclosure. */
+  children?: SettingEntry[];
 }
 
 /** Render a list of entries (used by category pages and search results). */
 export function renderEntries(entries: SettingEntry[]): ReactNode {
   return entries.map((e) => <Fragment key={e.id}>{e.node}</Fragment>);
+}
+
+/** Flatten entries for the search index: a disclosure container is replaced
+ *  by its `children` (the real controls, which render fine standalone), so a
+ *  query reaches a setting that is one tap behind a disclosure. Recursive, in
+ *  case a disclosure ever nests another. An entry without children is itself. */
+export function flattenEntriesForSearch(
+  entries: SettingEntry[],
+): SettingEntry[] {
+  return entries.flatMap((e) =>
+    e.children && e.children.length > 0
+      ? flattenEntriesForSearch(e.children)
+      : [e],
+  );
 }
 
 // ── data tables ─────────────────────────────────────────────────────────────
@@ -681,6 +700,7 @@ export function ReaderThemeField({
           return (
             <button
               key={c}
+              type="button"
               onClick={() => {
                 if (c !== cat) onChange(switchReaderCategory(sel, c));
               }}
@@ -722,6 +742,7 @@ export function ReaderThemeField({
           return (
             <button
               key={id}
+              type="button"
               onClick={() => onChange({ category: cat, theme: id })}
               aria-pressed={on}
               aria-label={entry.label}

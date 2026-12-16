@@ -43,6 +43,7 @@ vi.mock("./library", () => ({
 }));
 
 import {
+  __resetQueueForTests,
   activeLibraryAddCount,
   activeLibraryAddJobs,
   clearTerminals,
@@ -76,6 +77,10 @@ function descriptor(
 }
 
 beforeEach(async () => {
+  // Synchronous pump, no backoff: settle() only drains microtasks, so the
+  // request-spacing throttle and retry sleeps must be off for these timing
+  // assumptions to hold.
+  __resetQueueForTests();
   for (const j of getState().jobs) j.status = "cancelled";
   clearTerminals();
   coverCalls = [];

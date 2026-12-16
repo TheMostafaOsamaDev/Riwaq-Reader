@@ -327,9 +327,16 @@ export function NovelDetailView({
   // re-scraping getNovel (and every volume) a second time. Library-card
   // opens persist to disk and the reader reads that, so they skip this.
   useEffect(() => {
-    if (libraryEntryIdProp === undefined && state.novel) {
-      setNovel(sourceId, novelUrl, state.novel);
-    }
+    if (libraryEntryIdProp !== undefined || !state.novel) return;
+    // Don't rewrite the cache for a novel we merely SEEDED from a still-fresh
+    // entry (state.novel is then that very object). setNovel restamps
+    // fetchedAt, so a restamp on every revisit would keep the entry from ever
+    // aging to `stale` — and its background refresh, the thing that surfaces
+    // newly published chapters, would never run. Only mirror a value that
+    // differs from what's cached: a fresh fetch or a lazy-volume patch.
+    const cached = peekNovel(sourceId, novelUrl);
+    if (cached && cached.value === state.novel) return;
+    setNovel(sourceId, novelUrl, state.novel);
   }, [state.novel, sourceId, novelUrl, libraryEntryIdProp]);
 
   // Look up whether this novel is already in the library. Skipped when

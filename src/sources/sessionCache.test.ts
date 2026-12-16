@@ -153,4 +153,24 @@ describe("sessionCache", () => {
     commit?.();
     expect(peekNovel("src", "/1")).toBeNull();
   });
+
+  it("evicts the least-recently-used novel once past the cap", () => {
+    // The novels cache is bounded at 60. Write 61 distinct novels: the very
+    // first one written must have been evicted, the most recent retained.
+    for (let i = 0; i < 61; i++) setNovel("src", `/n${i}`, novel(`n${i}`));
+    expect(peekNovel("src", "/n0")).toBeNull(); // oldest, evicted
+    expect(peekNovel("src", "/n60")).not.toBeNull(); // newest, kept
+    expect(peekNovel("src", "/n1")).not.toBeNull(); // still within the window
+  });
+
+  it("peek promotes a novel so an active reader's entry survives eviction", () => {
+    // Fill the cache exactly to the cap, then read /n0 (promoting it to
+    // most-recently-used) before one more write pushes past the cap. The
+    // promoted /n0 must stay; the now-oldest /n1 is the one evicted.
+    for (let i = 0; i < 60; i++) setNovel("src", `/n${i}`, novel(`n${i}`));
+    expect(peekNovel("src", "/n0")).not.toBeNull(); // read = promote
+    setNovel("src", "/n60", novel("n60")); // 61st write triggers one eviction
+    expect(peekNovel("src", "/n0")).not.toBeNull(); // survived, was promoted
+    expect(peekNovel("src", "/n1")).toBeNull(); // new LRU, evicted
+  });
 });

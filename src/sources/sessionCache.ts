@@ -42,23 +42,46 @@ export interface Cached<T> {
 }
 
 /** A tiny TTL cache with in-flight de-duplication. One instance per call
- *  shape (home sections, novels). */
+ *  shape (home sections, novels). An optional `maxEntries` bounds how many
+ *  values are held: once over the cap, the least-recently-used entry is
+ *  evicted on write. Insertion order of a Map is its LRU order here —
+ *  `set`/`load` re-insert the touched key at the end, and `peek` promotes
+ *  the key it reads, so the oldest-untouched key is always `keys().next()`.
+ *  The sections cache leaves it unset (one entry per installed source, a
+ *  tiny fixed set); the novels cache caps it so a long browsing session
+ *  can't retain every novel ever opened. */
 class ResultCache<T> {
   private values = new Map<string, Entry<T>>();
   private inFlight = new Map<string, Promise<T>>();
 
-  /** The cached value if present (even when stale), or null. */
+  constructor(private readonly maxEntries = Infinity) {}
+
+  /** The cached value if present (even when stale), or null. Reading
+   *  promotes the key to most-recently-used so a frequently-read-but-never-
+   *  rewritten value isn't evicted out from under an active reader. */
   peek(key: string): Cached<T> | null {
     const e = this.values.get(key);
     if (!e) return null;
+    // Re-insert to move to the end (most-recently-used).
+    this.values.delete(key);
+    this.values.set(key, e);
     return { value: e.value, stale: Date.now() - e.fetchedAt >= TTL_MS };
   }
 
   /** Overwrite the cached value and restamp its age — used both by a
    *  completed load and by callers that patch the value out of band (a
-   *  lazy volume's chapters arriving into a cached novel). */
+   *  lazy volume's chapters arriving into a cached novel). Evicts the
+   *  least-recently-used entry if this write pushes past `maxEntries`. */
   set(key: string, value: T): void {
+    // Delete-then-set so an existing key moves to the end rather than
+    // keeping its old (older) position.
+    this.values.delete(key);
     this.values.set(key, { value, fetchedAt: Date.now() });
+    while (this.values.size > this.maxEntries) {
+      const oldest = this.values.keys().next().value;
+      if (oldest === undefined) break;
+      this.values.delete(oldest);
+    }
   }
 
   /** Fetch through `fetcher`, store, and return. Concurrent calls for the
@@ -93,7 +116,10 @@ class ResultCache<T> {
 }
 
 const sectionsCache = new ResultCache<SourceSection[]>();
-const novelsCache = new ResultCache<SourceNovel>();
+/** Cap the novels cache: one per novel opened, and a session can browse a
+ *  great many. 60 is far more than a reader revisits in one sitting, so the
+ *  stale-while-revalidate win is kept while memory stays bounded. */
+const novelsCache = new ResultCache<SourceNovel>(60);
 
 // A NUL byte can't appear in a sourceId or URL, so it is an unambiguous
 // separator for the composite novel key.
