@@ -30,6 +30,10 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import type { FixedImportDraft } from "./fixedImportStage";
 import { importName } from "./importName";
 import type { HighlightColor } from "../styles/tokens";
+import {
+  type ReaderThemeSelection,
+  sanitizeReaderTheme,
+} from "../styles/readerThemes";
 import type { BookFormat } from "./bookFormat";
 import { parseEpubFromSource } from "../epub/parser";
 import { openNativeZip } from "../epub/zipSource";
@@ -158,6 +162,13 @@ export interface BookState {
       as the multiplier on the fit scale. Absent means 1. Per book, because
       one PDF wants 125% and the next is fine at 100%. */
   fixedZoom?: number;
+  /** This book's reader theme — category + concrete theme id (see
+      styles/readerThemes). Per book, and independent of the app's global
+      appearance (`Tweaks.theme`): changing one never touches the other, and
+      two books keep different reader themes. Absent on a book that has never
+      had one chosen; the reader seeds it from the app appearance on first
+      open (see defaultReaderThemeFor). */
+  readerTheme?: ReaderThemeSelection;
   /** Mutable over time — drives the Highlights panel. Empty on a freshly
       imported book. */
   highlights: Highlight[];
@@ -326,6 +337,15 @@ async function readState(id: string): Promise<BookState> {
         parsed.fixedZoom >= ZOOM_MIN &&
         parsed.fixedZoom <= ZOOM_MAX
           ? parsed.fixedZoom
+          : undefined,
+      // Only a valid {category, theme} survives; anything else (older save,
+      // hand edit, a theme removed in a later build) reads as "no preference"
+      // so the reader seeds it from the app appearance on open. Absent stays
+      // absent — sanitizeReaderTheme would otherwise invent a default and make
+      // every pre-feature book look like it had explicitly chosen one.
+      readerTheme:
+        parsed.readerTheme && typeof parsed.readerTheme === "object"
+          ? sanitizeReaderTheme(parsed.readerTheme)
           : undefined,
       highlights: Array.isArray(parsed.highlights) ? parsed.highlights : [],
     };
@@ -1685,6 +1705,19 @@ export async function updatePagePosition(
     state.currentPage = currentPage;
     state.pageOffset = pageOffset ?? 0;
     if (fixedAnchor) state.fixedAnchor = fixedAnchor;
+    await writeState(state);
+  });
+}
+
+/** Persist a book's reader theme (see BookState.readerTheme). Sanitized on the
+ *  way in so a drifted selection can't reach disk. */
+export async function updateReaderTheme(
+  id: string,
+  sel: ReaderThemeSelection,
+): Promise<void> {
+  await withStateLock(id, async () => {
+    const state = await readState(id);
+    state.readerTheme = sanitizeReaderTheme(sel);
     await writeState(state);
   });
 }
