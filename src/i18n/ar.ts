@@ -123,6 +123,12 @@ export const ar: Messages = {
   "settings.section.downloads": "التنزيلات",
   "settings.section.data": "البيانات",
   "settings.section.about": "حول",
+  "settings.section.general": "عام",
+  "settings.section.backup": "نسخ احتياطي",
+  "settings.personalize": "تخصيص التطبيق",
+  "settings.reading.group.typography": "الطباعة",
+  "settings.reading.group.layout": "التخطيط",
+  "settings.reading.group.whileReading": "أثناء القراءة",
 
   "settings.search": "بحث في الإعدادات",
   "settings.searchNoResults": "لا إعدادات مطابقة",

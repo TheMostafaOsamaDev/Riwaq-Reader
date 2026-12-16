@@ -141,6 +141,12 @@ export const en = {
   "settings.section.downloads": "Downloads",
   "settings.section.data": "Data",
   "settings.section.about": "About",
+  "settings.section.general": "General",
+  "settings.section.backup": "Backup",
+  "settings.personalize": "Personalize the app",
+  "settings.reading.group.typography": "Typography",
+  "settings.reading.group.layout": "Layout",
+  "settings.reading.group.whileReading": "While reading",
 
   // settings nav + scoped search
   "settings.search": "Search settings",
