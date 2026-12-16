@@ -384,7 +384,7 @@ function ShelfSection({
           gap={14}
         >
           {books.map((b) => (
-            <div key={b.id} style={{ scrollSnapAlign: "start", flexShrink: 0 }}>
+            <div key={b.id} style={{ flexShrink: 0 }}>
               <ShelfBookTile
                 theme={theme}
                 book={b}
@@ -395,7 +395,7 @@ function ShelfSection({
               />
             </div>
           ))}
-          <div style={{ scrollSnapAlign: "start", flexShrink: 0 }}>
+          <div style={{ flexShrink: 0 }}>
             <AddTile onClick={() => onAddToShelf(shelf.id)} theme={theme} />
           </div>
         </SectionCarousel>

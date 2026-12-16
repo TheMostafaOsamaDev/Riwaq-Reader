@@ -553,7 +553,7 @@ interface SectionRowProps {
 }
 
 function SectionRow({ theme, section, onOpenNovel }: SectionRowProps) {
-  const { tr } = useI18n();
+  const { tr, dir } = useI18n();
   return (
     <div>
       <div
@@ -586,12 +586,12 @@ function SectionRow({ theme, section, onOpenNovel }: SectionRowProps) {
           </span>
         )}
       </div>
-      <SectionCarousel theme={theme}>
-        {section.cards.map((c) => (
-          <div
-            key={c.url}
-            style={{ scrollSnapAlign: "start", flexShrink: 0, width: 140 }}
-          >
+      <SectionCarousel theme={theme} rtl={dir === "rtl"}>
+        {section.cards.map((c, i) => (
+          // A source can list the same novel twice in one section, so the URL
+          // alone isn't a unique key — pair it with the index. Without this
+          // React duplicates/omits slides and the carousel misbehaves.
+          <div key={`${c.url}-${i}`} style={{ flexShrink: 0, width: 140 }}>
             <NovelCard
               theme={theme}
               card={c}
