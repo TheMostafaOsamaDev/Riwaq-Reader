@@ -8,7 +8,7 @@
 // tofu-free preview glyph + font swap) live here once instead of in three
 // copies.
 
-import { Fragment, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon, type IconProps } from "./Icon";
 import { FontSelect } from "./FontSelect";
 import { SystemThemeGlyph } from "./SystemThemeGlyph";
@@ -46,17 +46,17 @@ export const ZOOM_STEP = 0.1;
 export type CategoryKey =
   | "appearance"
   | "reading"
-  | "behavior"
+  | "general"
   | "downloads"
-  | "data"
+  | "backup"
   | "about";
 
 export const CATEGORY_ORDER: readonly CategoryKey[] = [
   "appearance",
   "reading",
-  "behavior",
+  "general",
   "downloads",
-  "data",
+  "backup",
   "about",
 ];
 
@@ -66,9 +66,9 @@ export const CATEGORY_META: Record<
 > = {
   appearance: { icon: "sun", labelKey: "settings.section.appearance" },
   reading: { icon: "type", labelKey: "settings.section.reading" },
-  behavior: { icon: "settings", labelKey: "settings.section.behavior" },
+  general: { icon: "settings", labelKey: "settings.section.general" },
   downloads: { icon: "download", labelKey: "settings.section.downloads" },
-  data: { icon: "doc", labelKey: "settings.section.data" },
+  backup: { icon: "doc", labelKey: "settings.section.backup" },
   about: { icon: "info", labelKey: "settings.section.about" },
 };
 
@@ -201,6 +201,101 @@ export function SectionHeader({
       >
         {label}
       </span>
+    </div>
+  );
+}
+
+/** A sub-group heading WITHIN a settings card — smaller than SectionHeader,
+ *  used to split a long section (e.g. Reading → Typography / Layout / While
+ *  reading) into scannable groups. Drawn in the accent so it reads as a
+ *  divider, not another setting. */
+export function GroupHeader({
+  theme,
+  label,
+  first = false,
+}: {
+  theme: Theme;
+  label: string;
+  /** The first group in a card sits flush at the top; later ones get a hair
+   *  more breathing room above to separate them from the group before. */
+  first?: boolean;
+}) {
+  const { locale } = useI18n();
+  const isAr = locale === "ar";
+  return (
+    <div
+      style={{
+        padding: first ? "13px 18px 3px" : "18px 18px 3px",
+        fontSize: 10,
+        fontWeight: 700,
+        letterSpacing: isAr ? "normal" : "0.1em",
+        textTransform: isAr ? "none" : "uppercase",
+        color: ACCENT,
+        borderBottom: `0.5px solid ${theme.rule}`,
+      }}
+    >
+      {label}
+    </div>
+  );
+}
+
+/** A collapsible row: a tappable header that reveals its children. Used for
+ *  the "Personalize the app" and "Diagnostics" groups — advanced controls
+ *  that stay out of the way until asked for. Holds its own open state so it
+ *  can live as a single entry in the flat settings list. */
+export function Disclosure({
+  theme,
+  label,
+  icon,
+  children,
+  defaultOpen = false,
+}: {
+  theme: Theme;
+  label: string;
+  icon?: ReactNode;
+  children: ReactNode;
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        style={{
+          width: "100%",
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          padding: "13px 18px",
+          background: "transparent",
+          color: theme.ink,
+          border: "none",
+          borderBottom: `0.5px solid ${theme.rule}`,
+          cursor: "pointer",
+          fontFamily: FONT_STACKS.sans,
+          textAlign: "start",
+        }}
+      >
+        {icon && (
+          <span style={{ display: "flex", color: theme.chromeInk }}>
+            {icon}
+          </span>
+        )}
+        <span style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{label}</span>
+        <Icon
+          name="chevronR"
+          size={16}
+          className="rtl-flip-x"
+          style={{
+            opacity: 0.5,
+            transform: open ? "rotate(90deg)" : "none",
+            transition: "transform 160ms ease",
+          }}
+        />
+      </button>
+      {open && <div>{children}</div>}
     </div>
   );
 }
@@ -632,8 +727,12 @@ export function readingItems(ctx: {
   setTweak: SetTweak;
   tr: Tr;
   showPageTurn: boolean;
+  /** Split the list into Typography / Layout / While-reading groups with
+   *  GroupHeader rows. On for the full Settings page's Reading section; off
+   *  for the reader quick-panel, which stays a single compact list. */
+  grouped?: boolean;
 }): SettingEntry[] {
-  const { theme, t, setTweak, tr, showPageTurn } = ctx;
+  const { theme, t, setTweak, tr, showPageTurn, grouped = false } = ctx;
   const onOff = (
     id: string,
     label: string,
@@ -895,7 +994,53 @@ export function readingItems(ctx: {
     ),
   );
 
-  return items;
+  if (!grouped) return items;
+
+  // Split into scannable groups for the full Settings page. Items are matched
+  // by id so an absent one (e.g. the desktop-only page-turn toggle) just
+  // leaves its slot empty rather than breaking the layout. The header entries
+  // carry a `grp-` id so the settings search can skip them.
+  const GROUPS: ReadonlyArray<{ key: string; ids: readonly string[] }> = [
+    {
+      key: "settings.reading.group.typography",
+      ids: [
+        "font",
+        "fontSize",
+        "lineHeight",
+        "letterSpacing",
+        "paragraphSpacing",
+      ],
+    },
+    {
+      key: "settings.reading.group.layout",
+      ids: ["contentWidth", "alignment", "readingMode"],
+    },
+    {
+      key: "settings.reading.group.whileReading",
+      ids: ["hyphenation", "pageTurnAnimation", "keepScreenAwake"],
+    },
+  ];
+  const byId = new Map(items.map((e) => [e.id, e] as const));
+  const out: SettingEntry[] = [];
+  GROUPS.forEach((g, gi) => {
+    const present = g.ids
+      .map((id) => byId.get(id))
+      .filter(Boolean) as SettingEntry[];
+    if (present.length === 0) return;
+    out.push({
+      id: `grp-${g.key}`,
+      label: tr(g.key as MsgKey),
+      node: (
+        <GroupHeader
+          theme={theme}
+          label={tr(g.key as MsgKey)}
+          first={gi === 0}
+        />
+      ),
+    });
+    out.push(...present);
+  });
+  return out;
 }
 
 /** Reader quick-panel reading controls — renders the shared `readingItems`. */

@@ -16,7 +16,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from "react";
 import { Icon, type IconProps } from "./Icon";
@@ -28,6 +27,7 @@ import {
   ActionRow,
   CATEGORY_META,
   CATEGORY_ORDER,
+  Disclosure,
   Field,
   LanguageField,
   SectionHeader,
@@ -123,7 +123,6 @@ export function SettingsPage({
   const isMobile = layout === "mobile";
   const isAr = locale === "ar";
   const reduced = useReducedMotion();
-  const slideFrom = isAr ? "-10px" : "10px";
 
   // Desktop always shows a category, kept here. On the phone the open
   // section lives in the navigation history instead (null = the category
@@ -284,6 +283,120 @@ export function SettingsPage({
     }
   };
 
+  // Diagnostics is a support/developer concern, so it folds into About behind
+  // a disclosure rather than sitting in the everyday settings. Built here as
+  // its own list so the About entry can render it inside <Disclosure>.
+  const diagnosticsEntries: SettingEntry[] = [
+    // Nothing is rendered when there is no previous launch on record (first
+    // ever run, or storage unavailable). An absent row is honest; a row
+    // reading "unknown" is noise in the one place a reader is looking for a
+    // straight answer.
+    ...(previousLaunch
+      ? [
+          {
+            id: "diagnostics-last-launch",
+            label: tr("settings.diagnostics"),
+            node: (
+              <Field label={tr("settings.diagnostics")} theme={theme}>
+                {/* Icon AND sentence, both independent of the tint: the
+                    colour is reinforcement, and the row has to still say
+                    which way it went with colour taken away. */}
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    fontSize: 12,
+                    lineHeight: 1.5,
+                    color: theme.ink,
+                  }}
+                >
+                  <span
+                    style={{
+                      display: "flex",
+                      flexShrink: 0,
+                      color: previousLaunch.ok ? theme.ink : "#c04a3a",
+                    }}
+                  >
+                    <Icon
+                      name={previousLaunch.ok ? "check" : "xCirc"}
+                      size={16}
+                    />
+                  </span>
+                  <span>
+                    {previousLaunch.ok
+                      ? tr("settings.diagnostics.lastLaunchOk")
+                      : tr("settings.diagnostics.lastLaunchBlank", {
+                          stage: previousLaunch.stalledAt ?? "—",
+                        })}
+                  </span>
+                </div>
+              </Field>
+            ),
+          },
+        ]
+      : []),
+    {
+      id: "diagnostics-verbose",
+      label: tr("settings.diagnostics.verbose"),
+      node: (
+        <Field label={tr("settings.diagnostics.verbose")} theme={theme}>
+          <SegRow<"on" | "off">
+            theme={theme}
+            value={t.verboseDiagnostics ? "on" : "off"}
+            // The recorder's live tier is pushed from App, off this same
+            // tweak — so Import settings and Reset to defaults apply it too,
+            // and this stays the plain setter every other toggle here is.
+            onChange={(v) => setTweak("verboseDiagnostics", v === "on")}
+            options={[
+              { value: "on", label: tr("settings.on") },
+              { value: "off", label: tr("settings.off") },
+            ]}
+          />
+          <p
+            style={{
+              margin: "8px 2px 0",
+              fontSize: 10.5,
+              color: theme.muted,
+              lineHeight: 1.5,
+            }}
+          >
+            {tr("settings.diagnostics.verbose.hint")}
+          </p>
+        </Field>
+      ),
+    },
+    {
+      id: "diagnostics-export",
+      label: tr("settings.diagnostics.export"),
+      node: (
+        <ActionRow
+          theme={theme}
+          // Not the bare `download` this category already uses for Export
+          // settings — two rows one above the other with the same glyph
+          // read as the same action.
+          icon={<Icon name="downloadCirc" size={16} />}
+          label={tr("settings.diagnostics.export")}
+          onClick={exportDiagnostics}
+          trailing={diagBusy === "export" ? <Spinner size={16} /> : undefined}
+        />
+      ),
+    },
+    {
+      id: "diagnostics-copy",
+      label: tr("settings.diagnostics.copy"),
+      node: (
+        <ActionRow
+          theme={theme}
+          icon={<Icon name="doc" size={16} />}
+          label={tr("settings.diagnostics.copy")}
+          onClick={copyDiagnostics}
+          trailing={diagBusy === "copy" ? <Spinner size={16} /> : undefined}
+        />
+      ),
+    },
+  ];
+
   // ── build every category's entries (also the search index) ────────────────
   const entriesByCat: Record<CategoryKey, SettingEntry[]> = {
     appearance: [
@@ -322,46 +435,65 @@ export function SettingsPage({
           />
         ),
       },
+      // The look-and-feel pickers (home/continue-reading/reader bar) are
+      // advanced personalization — tucked behind a disclosure so the common
+      // Language / Theme / Text-color choices lead the section. The home bar
+      // leads the group (it is the most-seen chrome), then the library's
+      // continue-reading card, then the in-reader bar.
       {
-        id: "heroStyle",
-        label: tr("settings.heroStyle"),
+        id: "personalize",
+        label: tr("settings.personalize"),
         node: (
-          <HeroStyleField
+          <Disclosure
             theme={theme}
-            value={t.heroStyle}
-            onChange={(v) => setTweak("heroStyle", v)}
-          />
+            label={tr("settings.personalize")}
+            icon={<Icon name="settings" size={16} />}
+          >
+            {renderEntries([
+              // The home bar exists only in the phone layout, so on desktop
+              // the picker would change nothing on screen. A desktop window
+              // narrowed into the phone layout gets it back.
+              ...(isMobile
+                ? [
+                    {
+                      id: "homeBar",
+                      label: tr("settings.homeBar"),
+                      node: (
+                        <HomeBarField
+                          theme={theme}
+                          value={t.homeBar}
+                          onChange={(v) => setTweak("homeBar", v)}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
+              {
+                id: "heroStyle",
+                label: tr("settings.heroStyle"),
+                node: (
+                  <HeroStyleField
+                    theme={theme}
+                    value={t.heroStyle}
+                    onChange={(v) => setTweak("heroStyle", v)}
+                  />
+                ),
+              },
+              {
+                id: "readerBar",
+                label: tr("settings.readerBar"),
+                node: (
+                  <ReaderBarField
+                    theme={theme}
+                    value={t.readerBar}
+                    onChange={(v) => setTweak("readerBar", v)}
+                  />
+                ),
+              },
+            ])}
+          </Disclosure>
         ),
       },
-      {
-        id: "readerBar",
-        label: tr("settings.readerBar"),
-        node: (
-          <ReaderBarField
-            theme={theme}
-            value={t.readerBar}
-            onChange={(v) => setTweak("readerBar", v)}
-          />
-        ),
-      },
-      // The home bar exists only in the phone layout, so on desktop the
-      // picker would change nothing on screen. A desktop window narrowed
-      // into the phone layout gets it back, along with the bar it styles.
-      ...(isMobile
-        ? [
-            {
-              id: "homeBar",
-              label: tr("settings.homeBar"),
-              node: (
-                <HomeBarField
-                  theme={theme}
-                  value={t.homeBar}
-                  onChange={(v) => setTweak("homeBar", v)}
-                />
-              ),
-            },
-          ]
-        : []),
     ],
     reading: readingItems({
       theme,
@@ -369,8 +501,9 @@ export function SettingsPage({
       setTweak,
       tr,
       showPageTurn: !isMobile,
+      grouped: true,
     }),
-    behavior: [
+    general: [
       {
         id: "startupView",
         label: tr("settings.startupView"),
@@ -453,35 +586,14 @@ export function SettingsPage({
           </Field>
         ),
       },
-      {
-        id: "wifiOnly",
-        label: tr("settings.wifiOnly"),
-        node: (
-          <Field label={tr("settings.wifiOnly")} theme={theme}>
-            <SegRow<"on" | "off">
-              theme={theme}
-              value={t.wifiOnlyDownloads ? "on" : "off"}
-              onChange={(v) => setTweak("wifiOnlyDownloads", v === "on")}
-              options={[
-                { value: "on", label: tr("settings.on") },
-                { value: "off", label: tr("settings.off") },
-              ]}
-            />
-            <p
-              style={{
-                margin: "8px 2px 0",
-                fontSize: 10.5,
-                color: theme.muted,
-                lineHeight: 1.5,
-              }}
-            >
-              {tr("settings.wifiOnly.hint")}
-            </p>
-          </Field>
-        ),
-      },
+      // Wi-Fi-only downloads was removed here: the web gate (meteredHold in
+      // downloadQueue) fails open wherever navigator.connection is absent —
+      // which is every desktop webview — so the toggle did nothing there and
+      // was unreliable on Android. The tweak + queue plumbing stay; the
+      // control returns once a native connectivity check backs it. See the
+      // Downloads follow-up.
     ],
-    data: [
+    backup: [
       {
         id: "export",
         label: tr("settings.exportSettings"),
@@ -506,117 +618,8 @@ export function SettingsPage({
           />
         ),
       },
-      // Nothing is rendered when there is no previous launch on record (first
-      // ever run, or storage unavailable). An absent row is honest; a row
-      // reading "unknown" is noise in the one place a reader is looking for a
-      // straight answer.
-      ...(previousLaunch
-        ? [
-            {
-              id: "diagnostics-last-launch",
-              label: tr("settings.diagnostics"),
-              node: (
-                <Field label={tr("settings.diagnostics")} theme={theme}>
-                  {/* Icon AND sentence, both independent of the tint: the
-                      colour is reinforcement, and the row has to still say
-                      which way it went with colour taken away. */}
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      fontSize: 12,
-                      lineHeight: 1.5,
-                      color: theme.ink,
-                    }}
-                  >
-                    <span
-                      style={{
-                        display: "flex",
-                        flexShrink: 0,
-                        color: previousLaunch.ok ? theme.ink : "#c04a3a",
-                      }}
-                    >
-                      <Icon
-                        name={previousLaunch.ok ? "check" : "xCirc"}
-                        size={16}
-                      />
-                    </span>
-                    <span>
-                      {previousLaunch.ok
-                        ? tr("settings.diagnostics.lastLaunchOk")
-                        : tr("settings.diagnostics.lastLaunchBlank", {
-                            stage: previousLaunch.stalledAt ?? "—",
-                          })}
-                    </span>
-                  </div>
-                </Field>
-              ),
-            },
-          ]
-        : []),
-      {
-        id: "diagnostics-verbose",
-        label: tr("settings.diagnostics.verbose"),
-        node: (
-          <Field label={tr("settings.diagnostics.verbose")} theme={theme}>
-            <SegRow<"on" | "off">
-              theme={theme}
-              value={t.verboseDiagnostics ? "on" : "off"}
-              // The recorder's live tier is pushed from App, off this same
-              // tweak — so Import settings and Reset to defaults apply it too,
-              // and this stays the plain setter every other toggle here is.
-              onChange={(v) => setTweak("verboseDiagnostics", v === "on")}
-              options={[
-                { value: "on", label: tr("settings.on") },
-                { value: "off", label: tr("settings.off") },
-              ]}
-            />
-            <p
-              style={{
-                margin: "8px 2px 0",
-                fontSize: 10.5,
-                color: theme.muted,
-                lineHeight: 1.5,
-              }}
-            >
-              {tr("settings.diagnostics.verbose.hint")}
-            </p>
-          </Field>
-        ),
-      },
-      {
-        id: "diagnostics-export",
-        label: tr("settings.diagnostics.export"),
-        node: (
-          <ActionRow
-            theme={theme}
-            // Not the bare `download` this category already uses for Export
-            // settings — two rows one above the other with the same glyph
-            // read as the same action.
-            icon={<Icon name="downloadCirc" size={16} />}
-            label={tr("settings.diagnostics.export")}
-            onClick={exportDiagnostics}
-            trailing={diagBusy === "export" ? <Spinner size={16} /> : undefined}
-          />
-        ),
-      },
-      {
-        id: "diagnostics-copy",
-        label: tr("settings.diagnostics.copy"),
-        node: (
-          <ActionRow
-            theme={theme}
-            icon={<Icon name="doc" size={16} />}
-            label={tr("settings.diagnostics.copy")}
-            onClick={copyDiagnostics}
-            trailing={diagBusy === "copy" ? <Spinner size={16} /> : undefined}
-          />
-        ),
-      },
-      // Last in the category on purpose: it is the only destructive action
-      // here, and it stays separated from the ordinary ones rather than being
-      // buried mid-list by the rows above.
+      // Last in the category on purpose: the only destructive action here,
+      // kept apart from the ordinary backup rows above.
       {
         id: "reset",
         label: tr("settings.resetSettings"),
@@ -807,6 +810,25 @@ export function SettingsPage({
           />
         ),
       },
+      // Troubleshooting, folded away so it doesn't clutter the everyday
+      // About rows. Omitted entirely when there is nothing to report.
+      ...(diagnosticsEntries.length > 0
+        ? [
+            {
+              id: "diagnostics",
+              label: tr("settings.diagnostics"),
+              node: (
+                <Disclosure
+                  theme={theme}
+                  label={tr("settings.diagnostics")}
+                  icon={<Icon name="settings" size={16} />}
+                >
+                  {renderEntries(diagnosticsEntries)}
+                </Disclosure>
+              ),
+            },
+          ]
+        : []),
     ],
   };
 
@@ -824,15 +846,13 @@ export function SettingsPage({
   const results = searching
     ? CATEGORY_ORDER.map((c) => ({
         cat: c,
-        entries: entriesByCat[c].filter((e) =>
-          e.label.toLowerCase().includes(q),
+        entries: entriesByCat[c].filter(
+          // Group-header rows (grp-*) are dividers, not settings — keep them
+          // out of search results so a query can't surface a lone heading.
+          (e) => !e.id.startsWith("grp-") && e.label.toLowerCase().includes(q),
         ),
       })).filter((g) => g.entries.length > 0)
     : [];
-
-  const slideStyle = reduced
-    ? undefined
-    : ({ ["--slide-from" as string]: slideFrom } as CSSProperties);
 
   const card = (children: ReactNode) => (
     <div
@@ -1134,8 +1154,7 @@ export function SettingsPage({
               ) : (
                 <div
                   key={displayCategory}
-                  className={reduced ? undefined : "riwaq-settings-slide-in"}
-                  style={slideStyle}
+                  className={reduced ? undefined : "riwaq-settings-content-in"}
                 >
                   <SectionHeader
                     theme={theme}
