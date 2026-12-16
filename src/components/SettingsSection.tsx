@@ -27,6 +27,13 @@ import {
   type ThemePref,
   TOUCH_TARGET_MIN,
 } from "../styles/tokens";
+import {
+  READER_CATEGORY_ORDER,
+  READER_THEMES,
+  type ReaderCategory,
+  type ReaderThemeSelection,
+  switchReaderCategory,
+} from "../styles/readerThemes";
 import { EASE, MOTION, useReducedMotion } from "../styles/motion";
 import type { Tweaks } from "../types/reader";
 import { useI18n } from "../i18n/useI18n";
@@ -531,10 +538,12 @@ export function ThemeField({
   columns?: number;
 }) {
   const { tr } = useI18n();
-  const { previewGlyph, previewFontFamily, previewFontStyle } =
-    useThemePreviewGlyph();
   return (
-    <Field label={tr("settings.theme")} theme={theme}>
+    <Field
+      label={tr("settings.theme")}
+      hint={tr("settings.theme.hint")}
+      theme={theme}
+    >
       <div
         style={{
           display: "grid",
@@ -563,14 +572,17 @@ export function ThemeField({
               gap: 6,
             }}
           >
+            {/* A contrast half-disc, NOT the "Aa" glyph — "Aa" now marks the
+                per-book READER theme (see ReaderThemeField). This control is
+                the app's own appearance, so it wears an appearance mark. */}
             <span
+              aria-hidden="true"
               style={{
-                fontFamily: previewFontFamily,
                 fontSize: 18,
-                fontStyle: previewFontStyle,
+                lineHeight: 1,
               }}
             >
-              {previewGlyph}
+              ◐
             </span>
             <span
               style={{
@@ -617,6 +629,181 @@ export function ThemeField({
           </span>
         </span>
       </button>
+    </Field>
+  );
+}
+
+const READER_CAT_MSG: Record<ReaderCategory, MsgKey> = {
+  dark: "settings.readerTheme.cat.dark",
+  oled: "settings.readerTheme.cat.oled",
+  light: "settings.readerTheme.cat.light",
+  sepia: "settings.readerTheme.cat.sepia",
+};
+
+/** The PER-BOOK reader theme picker — the reader's own appearance, kept apart
+ *  from the app's global `ThemeField` (which paints the chrome). Two rows:
+ *  category tabs, then the themes in the active category, each tile a real
+ *  scrap of that theme's page (its paper + ink + link). Switching category
+ *  resets to that category's default (switchReaderCategory); picking a theme
+ *  within a category just sets it. Shown only inside the reader, so `theme`
+ *  here is already the resolved reader theme. */
+export function ReaderThemeField({
+  theme,
+  sel,
+  onChange,
+}: {
+  theme: Theme;
+  sel: ReaderThemeSelection;
+  onChange: (next: ReaderThemeSelection) => void;
+}) {
+  const { tr } = useI18n();
+  const { previewGlyph } = useThemePreviewGlyph();
+  const cat = sel.category;
+  const def = READER_THEMES[cat];
+  return (
+    <Field
+      label={tr("settings.readerTheme")}
+      hint={tr("settings.readerTheme.hint")}
+      theme={theme}
+    >
+      <div
+        role="group"
+        aria-label={tr("settings.readerTheme.category")}
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(4, 1fr)",
+          gap: 6,
+          marginBottom: 8,
+        }}
+      >
+        {READER_CATEGORY_ORDER.map((c) => {
+          const on = c === cat;
+          return (
+            <button
+              key={c}
+              onClick={() => {
+                if (c !== cat) onChange(switchReaderCategory(sel, c));
+              }}
+              aria-pressed={on}
+              style={{
+                minHeight: TOUCH_TARGET_MIN,
+                border: on
+                  ? `1.5px solid ${theme.ink}`
+                  : `1px solid ${theme.rule}`,
+                background: on ? theme.hover : "transparent",
+                color: theme.ink,
+                borderRadius: 8,
+                padding: "8px 4px",
+                cursor: "pointer",
+                fontFamily: FONT_STACKS.sans,
+                fontSize: 11.5,
+                fontWeight: 600,
+              }}
+            >
+              {tr(READER_CAT_MSG[c])}
+            </button>
+          );
+        })}
+      </div>
+      <div
+        role="group"
+        aria-label={tr("settings.readerTheme")}
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(2, 1fr)",
+          gap: 6,
+        }}
+      >
+        {def.order.map((id) => {
+          const entry = def.themes[id];
+          const rt = entry.theme;
+          const on = sel.theme === id;
+          const isDef = def.default === id;
+          return (
+            <button
+              key={id}
+              onClick={() => onChange({ category: cat, theme: id })}
+              aria-pressed={on}
+              aria-label={entry.label}
+              style={{
+                border: on
+                  ? `1.5px solid ${theme.ink}`
+                  : `1px solid ${theme.rule}`,
+                background: rt.paper,
+                color: rt.ink,
+                borderRadius: 8,
+                padding: "10px 10px 8px",
+                cursor: "pointer",
+                display: "flex",
+                flexDirection: "column",
+                gap: 6,
+                minWidth: 0,
+                textAlign: "start",
+              }}
+            >
+              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    fontFamily: FONT_STACKS.sans,
+                    fontSize: 16,
+                    fontWeight: 700,
+                    lineHeight: 1,
+                    color: rt.ink,
+                  }}
+                >
+                  {previewGlyph}
+                </span>
+                <span
+                  aria-hidden="true"
+                  style={{ fontSize: 11, lineHeight: 1, color: rt.link }}
+                >
+                  ●
+                </span>
+              </span>
+              <span
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 4,
+                }}
+              >
+                <span
+                  style={{
+                    fontFamily: FONT_STACKS.sans,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    color: rt.ink,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {entry.label}
+                </span>
+                {isDef && (
+                  <span
+                    style={{
+                      fontFamily: FONT_STACKS.sans,
+                      fontSize: 8.5,
+                      fontWeight: 700,
+                      letterSpacing: "0.04em",
+                      color: rt.muted,
+                      border: `1px solid ${rt.rule}`,
+                      borderRadius: 4,
+                      padding: "1px 4px",
+                      flex: "0 0 auto",
+                    }}
+                  >
+                    {tr("settings.readerTheme.default")}
+                  </span>
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </Field>
   );
 }

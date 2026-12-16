@@ -30,7 +30,18 @@ export const en = {
   "settings.subtitle": "Appearance & typography",
   "settings.language": "Language",
   "settings.language.auto": "Auto",
-  "settings.theme": "Theme",
+  "settings.theme": "App appearance",
+  "settings.theme.hint":
+    "Colours the app — navigation, menus, library and settings. The page you read has its own theme, chosen in the reader.",
+  "settings.readerTheme": "Reader theme",
+  "settings.readerTheme.hint":
+    "The colours of this book's pages. Saved per book — other books and the app keep their own.",
+  "settings.readerTheme.category": "Theme family",
+  "settings.readerTheme.default": "Default",
+  "settings.readerTheme.cat.dark": "Dark",
+  "settings.readerTheme.cat.oled": "OLED",
+  "settings.readerTheme.cat.light": "Light",
+  "settings.readerTheme.cat.sepia": "Sepia",
   "settings.theme.system": "System",
   "settings.theme.systemHint": "Follows your OS light / dark setting",
   "settings.theme.systemHintDevice":

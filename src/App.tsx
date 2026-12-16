@@ -73,6 +73,7 @@ import {
   updateHighlightNote,
   updatePagePosition,
   updateFixedZoom,
+  updateReaderTheme,
   updatePageProgress,
   updateParagraphPosition,
   updateReadingPosition,
@@ -96,8 +97,14 @@ import {
   UI_FONT_ADJUST,
   UI_FONT_STACKS,
   Z,
+  isDarkTheme,
   resolveTheme,
 } from "./styles/tokens";
+import {
+  defaultReaderThemeFor,
+  resolveReaderTheme,
+  type ReaderThemeSelection,
+} from "./styles/readerThemes";
 import type { ActivePanel } from "./types/reader";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { detectLocale, DIR_FOR, makeTr } from "./i18n";
@@ -283,6 +290,14 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadedFixed, setLoadedFixed] = useState<LoadedFixed | null>(null);
+  // The streaming reader resolves its own reader theme internally (App doesn't
+  // hold its BookState), so it reports the colour behind the status/nav bar up
+  // here while it's on screen, and clears it on close. Used by the status-bar
+  // effect so a black-paged stream reader gets a black notch strip too.
+  const [streamBar, setStreamBar] = useState<{
+    bg: string;
+    darkIcons: boolean;
+  } | null>(null);
   const lightbox = useLightbox();
 
   // Navigation is the single source of truth for which destination is shown.
@@ -397,6 +412,60 @@ function App() {
   const themeKey = resolveTheme(themePref, prefersDark);
   const theme = THEMES[themeKey];
 
+  // ── reader theme (per book, independent of the app appearance above) ──
+  // Each open book carries its own reader theme in BookState. Absent (a book
+  // opened before this feature, or never changed), it's SEEDED from the app
+  // appearance so the look carries over on first open — then it becomes the
+  // book's own and the app appearance never touches it again. The resolved
+  // values go to the reader surfaces in place of the app `theme`/`themeKey`,
+  // which is what lets the chrome and the page wear different themes.
+  const activeBookId = loaded?.book.id ?? loadedFixed?.book.id ?? null;
+  const readerThemeSel: ReaderThemeSelection =
+    loaded?.state.readerTheme ??
+    loadedFixed?.state.readerTheme ??
+    defaultReaderThemeFor(themeKey);
+  const { theme: readerTheme, themeKey: readerThemeKey } =
+    resolveReaderTheme(readerThemeSel);
+  const changeReaderTheme = useCallback(
+    (sel: ReaderThemeSelection) => {
+      if (!activeBookId) return;
+      // Persist to this book's state.json, and mirror in memory so the reader
+      // re-themes at once and a layout flip (which remounts from this state)
+      // keeps the new theme — the same pattern as onZoomChange.
+      void updateReaderTheme(activeBookId, sel);
+      setLoaded((prev) =>
+        prev && prev.book.id === activeBookId
+          ? { ...prev, state: { ...prev.state, readerTheme: sel } }
+          : prev,
+      );
+      setLoadedFixed((prev) =>
+        prev && prev.book.id === activeBookId
+          ? { ...prev, state: { ...prev.state, readerTheme: sel } }
+          : prev,
+      );
+    },
+    [activeBookId],
+  );
+
+  // What sits behind the phone's status/navigation bar (and the desktop window
+  // fill) RIGHT NOW: the reader theme while a reader is in front, the app
+  // appearance otherwise. Without this a black (OLED) reader under a pale app
+  // leaves a pale notch strip over a black page — the bar must follow the page.
+  // Streaming is an overlay that can sit over the Library, so it wins when
+  // active and reports its own resolved theme up via `streamBar`.
+  // `darkIcons`: pale themes (light/sepia) need dark glyphs, dark ones light.
+  const readerForeground = base.screen === "reader";
+  const barBg = streaming
+    ? (streamBar?.bg ?? theme.bg)
+    : readerForeground
+      ? readerTheme.bg
+      : theme.bg;
+  const barDarkIcons = streaming
+    ? (streamBar?.darkIcons ?? !isDarkTheme(themeKey))
+    : readerForeground
+      ? !isDarkTheme(readerThemeKey)
+      : !isDarkTheme(themeKey);
+
   const uiLocale = detectLocale(
     t.uiLang,
     typeof navigator !== "undefined" ? navigator.language : "en",
@@ -412,7 +481,12 @@ function App() {
   }, [uiLocale, uiDir]);
 
   useEffect(() => {
-    document.body.style.background = theme.bg;
+    // `barBg`, not the app theme: the window draws edge-to-edge behind a
+    // TRANSPARENT webview (Android MainActivity), so whatever the DOM paints
+    // at the top/bottom is what shows through the status/navigation bars. While
+    // a reader is in front that must be the PAGE colour — otherwise a black
+    // OLED page sits under a pale notch strip. Off a reader, barBg === app bg.
+    document.body.style.background = barBg;
     document.body.style.color = theme.ink;
     // Publish the theme-aware values that plain CSS needs (it can't read the
     // inline `theme` object). global.css consumes these for `::placeholder`
@@ -429,22 +503,26 @@ function App() {
     const meta = document.querySelector<HTMLMetaElement>(
       'meta[name="theme-color"]',
     );
-    if (meta) meta.content = theme.bg;
-    // Match the Android status/navigation-bar icon contrast to the
-    // in-app theme. Light themes (light, sepia) need dark icons; dark
-    // themes (dark, oled) need light icons. The OS DayNight setting
-    // would otherwise leave white icons on a light bar. No-op / silent
-    // throw off Android — invoke just rejects and we ignore it.
+    // `barBg`/`barDarkIcons`, not the app `theme`: when a reader is in front
+    // the bar has to match the PAGE (a black OLED page needs a black notch
+    // strip, a sepia page a sepia one), not the app chrome behind it.
+    if (meta) meta.content = barBg;
+    // Match the Android status/navigation-bar icon contrast to whatever sits
+    // behind it (barDarkIcons): pale backgrounds (light/sepia) need dark icons,
+    // dark ones (dark/oled) light — so a black reader page never gets dark,
+    // invisible glyphs. The OS DayNight setting would otherwise leave white
+    // icons on a light bar. No-op / silent throw off Android — invoke just
+    // rejects and we ignore it.
     //
-    // `background` is stashed natively and painted as the launch window on
-    // the next cold start, so startup no longer shows a black frame in front
-    // of the app while the webview boots.
-    const darkIcons = themeKey === "light" || themeKey === "sepia";
+    // `background` is NOT the live bar colour (the bars are transparent, see
+    // above): it is stashed natively and painted as the launch window on the
+    // next cold start, which opens the LIBRARY — so it stays the app appearance
+    // rather than the last book's reader theme, and startup shows no black flash.
     void invoke("set_status_bar_style", {
-      darkIcons,
+      darkIcons: barDarkIcons,
       background: theme.bg,
     }).catch(() => {});
-    // Desktop: paint the native window itself in the theme's background.
+    // Desktop: paint the native window itself in the foreground background.
     // Whenever the webview does not cover the window — a frame of a
     // maximize or full-screen animation, a resize the webview has not caught
     // up with — that bare window shows through, and the OS default is a grey
@@ -452,10 +530,10 @@ function App() {
     // desktop-OS check (see above).
     if (dropCapable) {
       void getCurrentWindow()
-        .setBackgroundColor(theme.bg)
+        .setBackgroundColor(barBg)
         .catch(() => {});
     }
-  }, [theme.bg, theme.ink, theme.muted, themeKey, dropCapable]);
+  }, [theme.bg, theme.ink, theme.muted, barBg, barDarkIcons, dropCapable]);
 
   // Overlay scrollbars for every scroll area in the app: a slim, translucent
   // bar that floats over the content while scrolling and fades once it stops.
@@ -1294,6 +1372,7 @@ function App() {
                   <SourceStreamReader
                     theme={theme}
                     themeKey={themeKey}
+                    onStatusBar={setStreamBar}
                     t={t}
                     setTweak={setTweak}
                     layout={isMobile ? "mobile" : "desktop"}
@@ -1358,7 +1437,9 @@ function App() {
               homeBar={t.homeBar}
             />
           ) : loadedFixed && loadedFixed.book.id === base.bookId ? (
-            <Suspense fallback={<LazyViewFallback background={theme.bg} />}>
+            <Suspense
+              fallback={<LazyViewFallback background={readerTheme.bg} />}
+            >
               <FixedPageReader
                 sourceKey={`${t.fontFamily}|${t.fontSize}`}
                 docxMode={
@@ -1370,8 +1451,10 @@ function App() {
                         void switchDocxMode(loadedFixed.book.id, m, "pages")
                     : undefined
                 }
-                theme={theme}
-                themeKey={themeKey}
+                theme={readerTheme}
+                themeKey={readerThemeKey}
+                readerThemeSel={readerThemeSel}
+                onReaderThemeChange={changeReaderTheme}
                 t={t}
                 setTweak={setTweak}
                 book={loadedFixed.book}
@@ -1419,7 +1502,7 @@ function App() {
               />
             </Suspense>
           ) : loaded && loaded.book.id === base.bookId ? (
-            <ReaderErrorBoundary theme={theme} onBack={closeBook}>
+            <ReaderErrorBoundary theme={readerTheme} onBack={closeBook}>
               {isMobile ? (
                 <MobileReader
                   docxMode={loaded.book.id === flowDocxId ? "flow" : undefined}
@@ -1428,8 +1511,10 @@ function App() {
                       ? (m) => void switchDocxMode(loaded.book.id, m, "flow")
                       : undefined
                   }
-                  theme={theme}
-                  themeKey={themeKey}
+                  theme={readerTheme}
+                  themeKey={readerThemeKey}
+                  readerThemeSel={readerThemeSel}
+                  onReaderThemeChange={changeReaderTheme}
                   t={t}
                   setTweak={setTweak}
                   book={loaded.book}
@@ -1456,8 +1541,10 @@ function App() {
                       ? (m) => void switchDocxMode(loaded.book.id, m, "flow")
                       : undefined
                   }
-                  theme={theme}
-                  themeKey={themeKey}
+                  theme={readerTheme}
+                  themeKey={readerThemeKey}
+                  readerThemeSel={readerThemeSel}
+                  onReaderThemeChange={changeReaderTheme}
                   t={t}
                   setTweak={setTweak}
                   book={loaded.book}

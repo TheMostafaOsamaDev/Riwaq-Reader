@@ -53,6 +53,7 @@ import type {
 } from "../sources/types";
 import {
   FONT_STACKS,
+  isDarkTheme,
   type Theme,
   type ThemeKey,
   Z,
@@ -66,6 +67,12 @@ import { migrateStorageKey } from "../lib/legacyStorage";
 import { chapterOverlay } from "./sourceChapterStatus";
 import { log as devLog } from "../lib/devLog";
 import { useReseedOnChange } from "../hooks/useReseedOnChange";
+import {
+  categoryDefault,
+  resolveReaderTheme,
+  sanitizeReaderTheme,
+  type ReaderThemeSelection,
+} from "../styles/readerThemes";
 
 interface Props {
   theme: Theme;
@@ -77,6 +84,9 @@ interface Props {
   novelUrl: string;
   startChapterId?: number;
   onClose: () => void;
+  /** Report the native status/notch bar colour + icon contrast this reader
+   *  wants while on screen (reader-theme background). null clears it. */
+  onStatusBar?: (v: { bg: string; darkIcons: boolean } | null) => void;
 }
 
 interface ChapterStub {
@@ -97,6 +107,7 @@ export function SourceStreamReader({
   novelUrl,
   startChapterId,
   onClose,
+  onStatusBar,
 }: Props) {
   // Loaded from here as well as from the Store's mount: this reader opens
   // straight from a library card, so on a cold launch where the Store was
@@ -116,6 +127,27 @@ export function SourceStreamReader({
   // direction is set by DesktopReader/MobileReader/BookBody from the
   // book's own language, never from `dir` here.
   const { tr, dir } = useI18n();
+
+  // Per-book reader theme for this streaming read — the look of the PAGE, kept
+  // separate from the app appearance. Seeded from the current app theme, then
+  // persisted per novel in this reader's own localStorage state (mirrors a
+  // library book's BookState.readerTheme).
+  const [readerThemeSel, setReaderThemeSel] = useState<ReaderThemeSelection>(
+    () => categoryDefault(themeKey),
+  );
+  const { theme: readerTheme, themeKey: readerThemeKey } =
+    resolveReaderTheme(readerThemeSel);
+
+  // Drive the native status/notch bar from the reader theme while this reader is
+  // on screen (so a black OLED page isn't topped by a pale notch with invisible
+  // icons). Cleared on unmount so the shell falls back to the app appearance.
+  useEffect(() => {
+    onStatusBar?.({
+      bg: readerTheme.bg,
+      darkIcons: !isDarkTheme(readerThemeKey),
+    });
+    return () => onStatusBar?.(null);
+  }, [onStatusBar, readerTheme.bg, readerThemeKey]);
 
   // Novel-level load state. Three top-level slices because they all
   // change together: when the index page resolves, we set `novel`,
@@ -329,6 +361,7 @@ export function SourceStreamReader({
         setFlat(flatList);
         setBook(builtBook);
         if (persisted?.highlights) setHighlights(persisted.highlights);
+        if (persisted?.readerTheme) setReaderThemeSel(persisted.readerTheme);
         setCurrentChapter(initialIdx);
         setParagraphIndex(persisted?.paragraphIndex ?? 0);
         setParagraphOffset(persisted?.paragraphOffset ?? 0);
@@ -501,6 +534,7 @@ export function SourceStreamReader({
       paragraphIndex,
       paragraphOffset,
       highlights,
+      readerTheme: readerThemeSel,
     });
   }, [
     book,
@@ -509,6 +543,7 @@ export function SourceStreamReader({
     paragraphIndex,
     paragraphOffset,
     highlights,
+    readerThemeSel,
   ]);
 
   // ── reader callbacks ───────────────────────────────────────────────────
@@ -713,8 +748,10 @@ export function SourceStreamReader({
       >
         {layout === "mobile" ? (
           <MobileReader
-            theme={theme}
-            themeKey={themeKey}
+            theme={readerTheme}
+            themeKey={readerThemeKey}
+            readerThemeSel={readerThemeSel}
+            onReaderThemeChange={setReaderThemeSel}
             t={t}
             setTweak={setTweak}
             book={book}
@@ -735,8 +772,10 @@ export function SourceStreamReader({
           />
         ) : (
           <DesktopReader
-            theme={theme}
-            themeKey={themeKey}
+            theme={readerTheme}
+            themeKey={readerThemeKey}
+            readerThemeSel={readerThemeSel}
+            onReaderThemeChange={setReaderThemeSel}
             t={t}
             setTweak={setTweak}
             book={book}
@@ -944,6 +983,8 @@ interface PersistedState {
   paragraphIndex: number;
   paragraphOffset?: number;
   highlights: Highlight[];
+  /** Per-book reader theme chosen in this streaming session. */
+  readerTheme?: ReaderThemeSelection;
 }
 
 function readPersisted(key: string): PersistedState | null {
@@ -959,6 +1000,10 @@ function readPersisted(key: string): PersistedState | null {
       paragraphOffset:
         typeof parsed.paragraphOffset === "number" ? parsed.paragraphOffset : 0,
       highlights: Array.isArray(parsed.highlights) ? parsed.highlights : [],
+      readerTheme:
+        parsed.readerTheme && typeof parsed.readerTheme === "object"
+          ? sanitizeReaderTheme(parsed.readerTheme)
+          : undefined,
     };
   } catch {
     return null;

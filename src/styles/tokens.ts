@@ -402,6 +402,21 @@ export function resolveTextColor(
   return entry?.hex ?? THEMES[themeKey].ink;
 }
 
+/** The book-text colour against a CONCRETE reader theme: the picked hex, or
+ *  that theme's own ink for `default`. Differs from `resolveTextColor`, which
+ *  falls back to the base `THEMES[themeKey].ink` — wrong once the reader runs
+ *  on a named reader theme (e.g. Dracula) whose ink isn't the category base.
+ *  Pass the resolved reader `Theme`; `themeKey` still selects the per-category
+ *  picks list. */
+export function resolveBookTextColor(
+  theme: Theme,
+  themeKey: ThemeKey,
+  picks: TextColorPicks,
+): string {
+  const entry = TEXT_COLORS[themeKey].find((c) => c.id === picks[themeKey]);
+  return entry?.hex ?? theme.ink;
+}
+
 /** A stored or imported `textColor` made safe: a fresh record holding each
  *  theme's pick only if that theme offers it, `default` otherwise. Anything
  *  that is not a plain object is the defaults; unknown keys are dropped. */
