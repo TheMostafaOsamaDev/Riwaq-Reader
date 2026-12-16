@@ -4,9 +4,15 @@
 // vs. scroll modes) without us forking the reading surface.
 //
 // How it works:
-//   1. On mount, fetch novel metadata + chapter list via source.getNovel.
-//      A lazy-volume source (cenele) returns volumes with no chapters, so
-//      every such volume is filled through getVolumeChapters first.
+//   1. On mount, obtain the novel metadata + chapter list. It comes from the
+//      on-disk snapshot (library novels), the session cache the novel page
+//      just filled (Store novels), or source.getNovel as a last resort — so
+//      opening from the novel page usually costs no getNovel round trip. A
+//      lazy-volume source (cenele) returns volumes with no chapters; rather
+//      than wait for EVERY volume up front, only the prefix needed to place
+//      the chapter being opened is loaded before the reader appears, and the
+//      remaining volumes stream in in the background (appended in source
+//      order, so flat chapter numbering never shifts). See the load effect.
 //   2. Construct a "virtual" EpubBook — every chapter starts with
 //      paragraphs:[] (no content yet). Title/href are populated so the
 //      TOC + chapter labels work immediately.
@@ -35,6 +41,11 @@ import type { BookState, Highlight } from "../store/library";
 import { getSource } from "../sources/registry";
 import { useLoadedExtensions } from "../sources/useExtensions";
 import { loadMissingVolumes } from "../sources/lazyVolumes";
+import {
+  loadNovel as loadCachedNovel,
+  peekNovel,
+  setNovel as cacheNovel,
+} from "../sources/sessionCache";
 import { findSourceEntry, updateSourceReadingPosition } from "../store/library";
 import {
   chapterImageSrc,
@@ -50,9 +61,11 @@ import type {
   SourceChapter,
   SourceLine,
   SourceNovel,
+  SourceVolume,
 } from "../sources/types";
 import {
   FONT_STACKS,
+  isDarkTheme,
   type Theme,
   type ThemeKey,
   Z,
@@ -61,6 +74,12 @@ import {
 import { useI18n } from "../i18n/useI18n";
 import type { ActivePanel, TocVolume, Tweaks } from "../types/reader";
 import type { HighlightColor } from "../styles/tokens";
+import {
+  categoryDefault,
+  resolveReaderTheme,
+  sanitizeReaderTheme,
+  type ReaderThemeSelection,
+} from "../styles/readerThemes";
 import { LoadingRing, usePresence } from "./LoadingRing";
 import { migrateStorageKey } from "../lib/legacyStorage";
 import { chapterOverlay } from "./sourceChapterStatus";
@@ -76,6 +95,10 @@ interface Props {
   sourceId: string;
   novelUrl: string;
   startChapterId?: number;
+  /** Report the colour behind the phone's status/nav bar while this reader is
+   *  on screen (its own reader theme, not the app appearance), and `null` on
+   *  unmount so the app can restore its bar. See App's status-bar effect. */
+  onStatusBar?: (v: { bg: string; darkIcons: boolean } | null) => void;
   onClose: () => void;
 }
 
@@ -96,6 +119,7 @@ export function SourceStreamReader({
   sourceId,
   novelUrl,
   startChapterId,
+  onStatusBar,
   onClose,
 }: Props) {
   // Loaded from here as well as from the Store's mount: this reader opens
@@ -143,6 +167,24 @@ export function SourceStreamReader({
   const [paragraphIndex, setParagraphIndex] = useState(0);
   const [paragraphOffset, setParagraphOffset] = useState(0);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
+  // This streamed novel's reader theme. Seeded from the app appearance
+  // (`themeKey`) until the reader picks one, then persisted with the rest of
+  // the session state. Independent of the app appearance, exactly like a
+  // library book's `BookState.readerTheme`.
+  const [readerThemeSel, setReaderThemeSel] = useState<ReaderThemeSelection>(
+    () => categoryDefault(themeKey),
+  );
+  const { theme: readerTheme, themeKey: readerThemeKey } =
+    resolveReaderTheme(readerThemeSel);
+  // Tell App what sits behind the phone status/nav bar while this reader is up,
+  // so a black (OLED) streamed page gets a black notch strip. Cleared on close.
+  useEffect(() => {
+    onStatusBar?.({
+      bg: readerTheme.bg,
+      darkIcons: !isDarkTheme(readerThemeKey),
+    });
+    return () => onStatusBar?.(null);
+  }, [onStatusBar, readerTheme.bg, readerThemeKey]);
   const [resumeParagraph, setResumeParagraph] = useState(0);
   const [resumeOffset, setResumeOffset] = useState(0);
   // The layout prop swaps MobileReader for DesktopReader below, and the fresh
@@ -231,6 +273,21 @@ export function SourceStreamReader({
   }, [sourceId, novelUrl]);
 
   // ── load novel + chapter stubs ──────────────────────────────────────────
+  //
+  // Opening a chapter used to block the whole reading surface behind the
+  // ring until THREE things finished in series: getNovel, then — for a lazy
+  // source — EVERY volume's chapter list (the "loading volumes 3/14" wait,
+  // 10s+ on a big novel), then the chapter's own content. Two of those are
+  // avoidable up front:
+  //   - getNovel is served from the session cache / on-disk snapshot: the
+  //     novel page we came from already fetched it a moment ago.
+  //   - a lazy source's volumes are loaded INCREMENTALLY: only the prefix of
+  //     volumes needed to place the chapter being opened at a stable flat
+  //     index is awaited before the reader appears; the rest stream in in
+  //     the background. Volumes are always committed in source order and
+  //     appended, so an earlier chapter's flat index — the key the content
+  //     cache, the saved position and the Contents panel all use — never
+  //     shifts under the reader.
   useEffect(() => {
     // Wait for the library lookup: it decides between the snapshot and the
     // site. With no extension the snapshot is the only way to build a book,
@@ -251,100 +308,186 @@ export function SourceStreamReader({
           );
         }
       : undefined;
+
+    migrateStorageKey(persistKey);
+    const persisted = readPersisted(persistKey);
+
+    // Build the reader from a chapter listing, restore the saved position,
+    // and stamp the library entry. `fullCount` is the denominator for
+    // progress — the whole novel, even when only a prefix of volumes has
+    // been flattened so far.
+    const showSpine = (
+      novelObj: SourceNovel,
+      flatList: ChapterStub[],
+      initialIdx: number,
+      fullCount: number,
+    ) => {
+      setNovel(novelObj);
+      setFlat(flatList);
+      setBook(buildVirtualBook(sourceId, novelUrl, novelObj, flatList));
+      if (persisted?.highlights) setHighlights(persisted.highlights);
+      if (persisted?.readerTheme) setReaderThemeSel(persisted.readerTheme);
+      setCurrentChapter(initialIdx);
+      setParagraphIndex(persisted?.paragraphIndex ?? 0);
+      setParagraphOffset(persisted?.paragraphOffset ?? 0);
+      setResumeParagraph(persisted?.paragraphIndex ?? 0);
+      setResumeOffset(persisted?.paragraphOffset ?? 0);
+      // Stamp lastReadAt + progress on the library entry so the Library's
+      // "Continue reading" hero (and the auto-"Reading" tab) surface this
+      // novel the moment it's opened — mirroring openBook → markBookOpened
+      // for local EPUBs. Library-backed novels only; pure streaming
+      // sessions are ephemeral and have no entry to update.
+      if (libraryEntryId) {
+        void updateSourceReadingPosition(libraryEntryId, initialIdx, fullCount);
+      }
+    };
+
     (async () => {
       try {
         // Library-backed novels read from the persisted snapshot
         // first — the chapter listing is then identical to what the
         // detail view shows, and the reader works fully offline if
-        // the relevant chapters are already downloaded.
-        let fetchedNovel: SourceNovel | null = null;
+        // the relevant chapters are already downloaded. Store-side
+        // opens reuse the session cache the novel page just filled, so
+        // no getNovel round trip happens here either.
+        let base: SourceNovel | null = null;
         if (libraryEntryId) {
           const snap = await readSnapshot(libraryEntryId);
-          if (snap) fetchedNovel = snapshotToSourceNovel(snap);
+          if (snap) base = snapshotToSourceNovel(snap);
         }
-        const fromSite = !fetchedNovel && !!source;
-        if (!fetchedNovel && source) {
-          fetchedNovel = await source.getNovel(novelUrl);
+        if (!base) base = peekNovel(sourceId, novelUrl)?.value ?? null;
+        const fromSite = !base && !!source;
+        if (!base && source) {
+          base = await loadCachedNovel(source, sourceId, novelUrl);
         }
         if (cancelled) return;
-        if (!fetchedNovel) {
+        if (!base) {
           // No snapshot and no extension: the novel page says the same
           // thing, and there is nothing here to read.
           setLoadError(tr("store.notInstalled", { sourceId }));
           return;
         }
-        // A lazy source leaves volumes empty until asked; the reader needs
-        // every one (see sources/lazyVolumes.ts).
-        if (source) {
-          fetchedNovel = await loadMissingVolumes(
-            source,
-            novelUrl,
-            fetchedNovel,
-            {
+
+        const getVC = source?.getVolumeChapters?.bind(source);
+        const lazy = source?.hasLazyVolumes === true && !!getVC;
+        const anyMissing = base.volumes.some(isMissingVolume);
+        const fullCount = base.volumes.reduce(
+          (a, v) => a + (v.chapters.length || v.chapterCount || 0),
+          0,
+        );
+
+        // ── non-incremental path ──────────────────────────────────────────
+        // A non-lazy source (getNovel already returned every chapter),
+        // nothing missing, or no extension to fetch with: fill whatever is
+        // missing, then show the finished spine, exactly as before.
+        if (!lazy || !anyMissing || !source) {
+          let full = base;
+          if (source) {
+            full = await loadMissingVolumes(source, novelUrl, base, {
               warm: fromSite,
               isCancelled: () => cancelled,
               onProgress: (done, total) => {
                 if (!cancelled) setVolumeProgress({ done, total });
               },
               onVolume: saveVolume,
-            },
+            });
+            if (cancelled) return;
+          }
+          const flatList = flattenVolumes(full.volumes);
+          if (flatList.length === 0) {
+            setLoadError(tr("stream.noChapters"));
+            return;
+          }
+          if (!libraryEntryId) cacheNovel(sourceId, novelUrl, full);
+          const initialIdx = resolveInitialIndex(
+            flatList,
+            startChapterId,
+            persisted?.currentChapter,
           );
-          if (cancelled) return;
+          showSpine(full, flatList, initialIdx, flatList.length);
+          return;
         }
-        const flatList: ChapterStub[] = fetchedNovel.volumes.flatMap((v) =>
-          v.chapters.map((c) => ({
-            sourceId: c.id,
-            title: c.title,
-            url: c.url,
-          })),
-        );
-        if (flatList.length === 0) {
+
+        // ── incremental (lazy) path ───────────────────────────────────────
+        const vols = base.volumes.slice();
+        let fetchedAnyVolume = false;
+        const loadVol = async (i: number) => {
+          if (!isMissingVolume(vols[i])) return;
+          const chapters = await getVC(novelUrl, vols[i]);
+          vols[i] = { ...vols[i], chapters };
+          fetchedAnyVolume = true;
+          saveVolume?.(vols[i].id, chapters);
+        };
+
+        // Resolve how far the prefix must reach, and the target flat index.
+        let prefixEnd = -1;
+        let targetFlat = 0;
+        if (startChapterId !== undefined) {
+          let before = 0;
+          let found = false;
+          for (let i = 0; i < vols.length && !cancelled; i++) {
+            await loadVol(i);
+            prefixEnd = i;
+            const local = vols[i].chapters.findIndex(
+              (c) => c.id === startChapterId,
+            );
+            if (local >= 0) {
+              targetFlat = before + local;
+              found = true;
+              break;
+            }
+            before += vols[i].chapters.length;
+          }
+          if (cancelled) return;
+          if (!found) targetFlat = 0; // stale id: all loaded, land at the top
+        } else {
+          const want = persisted?.currentChapter ?? 0;
+          let count = 0;
+          for (let i = 0; i < vols.length && !cancelled; i++) {
+            await loadVol(i);
+            prefixEnd = i;
+            count += vols[i].chapters.length;
+            if (count > want) break;
+          }
+          if (cancelled) return;
+          targetFlat = Math.max(0, Math.min(count - 1, want));
+        }
+
+        const prefixFlat = flattenVolumes(vols.slice(0, prefixEnd + 1));
+        if (prefixFlat.length === 0) {
+          // Every volume we loaded is empty — the whole novel is (the loops
+          // only break early on a non-empty prefix, so reaching here means
+          // they ran to the end).
           setLoadError(tr("stream.noChapters"));
           return;
         }
-        const builtBook = buildVirtualBook(
-          sourceId,
-          novelUrl,
-          fetchedNovel,
-          flatList,
+        const initialIdx = Math.max(
+          0,
+          Math.min(prefixFlat.length - 1, targetFlat),
         );
+        // Slice so the object handed to React state / the cache never aliases
+        // the mutable `vols` the background loader writes into.
+        const novelPrefix = { ...base, volumes: vols.slice() };
+        if (!libraryEntryId) cacheNovel(sourceId, novelUrl, novelPrefix);
+        showSpine(novelPrefix, prefixFlat, initialIdx, fullCount);
 
-        // Restore from persisted state, then map startChapterId if given.
-        migrateStorageKey(persistKey);
-        const persisted = readPersisted(persistKey);
-        let initialIdx = 0;
-        if (startChapterId !== undefined) {
-          const i = flatList.findIndex((c) => c.sourceId === startChapterId);
-          if (i >= 0) initialIdx = i;
-        } else if (persisted) {
-          if (typeof persisted.currentChapter === "number") {
-            initialIdx = Math.max(
-              0,
-              Math.min(flatList.length - 1, persisted.currentChapter),
-            );
-          }
-        }
-
-        setNovel(fetchedNovel);
-        setFlat(flatList);
-        setBook(builtBook);
-        if (persisted?.highlights) setHighlights(persisted.highlights);
-        setCurrentChapter(initialIdx);
-        setParagraphIndex(persisted?.paragraphIndex ?? 0);
-        setParagraphOffset(persisted?.paragraphOffset ?? 0);
-        setResumeParagraph(persisted?.paragraphIndex ?? 0);
-        setResumeOffset(persisted?.paragraphOffset ?? 0);
-        // Stamp lastReadAt + progress on the library entry so the Library's
-        // "Continue reading" hero (and the auto-"Reading" tab) surface this
-        // novel the moment it's opened — mirroring openBook → markBookOpened
-        // for local EPUBs. Library-backed novels only; pure streaming
-        // sessions are ephemeral and have no entry to update.
-        if (libraryEntryId) {
-          void updateSourceReadingPosition(
-            libraryEntryId,
-            initialIdx,
-            flatList.length,
-          );
+        // Stream the remaining volumes in, in source order, appending to the
+        // spine so nothing already on screen is renumbered. The reader is
+        // interactive throughout.
+        if (prefixEnd < vols.length - 1) {
+          void loadRemainingVolumes(getVC, novelUrl, vols, prefixEnd + 1, {
+            warm: fromSite || fetchedAnyVolume,
+            isCancelled: () => cancelled,
+            saveVolume,
+            onVolume: (chapters) => {
+              const stubs = chaptersToStubs(chapters);
+              setFlat((prev) => [...prev, ...stubs]);
+              setBook((prev) => appendChapters(prev, stubs));
+              const updated = { ...base, volumes: vols.slice() };
+              setNovel(updated);
+              if (!libraryEntryId) cacheNovel(sourceId, novelUrl, updated);
+            },
+          });
         }
       } catch (e) {
         if (cancelled) return;
@@ -501,6 +644,7 @@ export function SourceStreamReader({
       paragraphIndex,
       paragraphOffset,
       highlights,
+      readerTheme: readerThemeSel,
     });
   }, [
     book,
@@ -509,6 +653,7 @@ export function SourceStreamReader({
     paragraphIndex,
     paragraphOffset,
     highlights,
+    readerThemeSel,
   ]);
 
   // ── reader callbacks ───────────────────────────────────────────────────
@@ -713,8 +858,10 @@ export function SourceStreamReader({
       >
         {layout === "mobile" ? (
           <MobileReader
-            theme={theme}
-            themeKey={themeKey}
+            theme={readerTheme}
+            themeKey={readerThemeKey}
+            readerThemeSel={readerThemeSel}
+            onReaderThemeChange={setReaderThemeSel}
             t={t}
             setTweak={setTweak}
             book={book}
@@ -735,8 +882,10 @@ export function SourceStreamReader({
           />
         ) : (
           <DesktopReader
-            theme={theme}
-            themeKey={themeKey}
+            theme={readerTheme}
+            themeKey={readerThemeKey}
+            readerThemeSel={readerThemeSel}
+            onReaderThemeChange={setReaderThemeSel}
             t={t}
             setTweak={setTweak}
             book={book}
@@ -813,6 +962,140 @@ function OverlayLog({
 }
 
 // ── helpers ────────────────────────────────────────────────────────────────
+
+/** A volume whose chapter listing hasn't been fetched. Mirrors
+ *  lazyVolumes.ts's `isMissing`: `chapterCount: 0` is the source saying the
+ *  volume really is empty, so it is never asked for. */
+function isMissingVolume(v: SourceVolume): boolean {
+  return v.chapters.length === 0 && v.chapterCount !== 0;
+}
+
+function flattenVolumes(volumes: SourceVolume[]): ChapterStub[] {
+  return volumes.flatMap((v) =>
+    v.chapters.map((c) => ({ sourceId: c.id, title: c.title, url: c.url })),
+  );
+}
+
+function chaptersToStubs(chapters: SourceChapter[]): ChapterStub[] {
+  return chapters.map((c) => ({ sourceId: c.id, title: c.title, url: c.url }));
+}
+
+/** Where to open: the requested chapter if given and present, else the saved
+ *  chapter, else the top. */
+function resolveInitialIndex(
+  flat: ChapterStub[],
+  startChapterId: number | undefined,
+  persistedChapter: number | undefined,
+): number {
+  if (startChapterId !== undefined) {
+    const i = flat.findIndex((c) => c.sourceId === startChapterId);
+    return i >= 0 ? i : 0;
+  }
+  if (typeof persistedChapter === "number") {
+    return Math.max(0, Math.min(flat.length - 1, persistedChapter));
+  }
+  return 0;
+}
+
+/** Append chapter stubs to a book as empty chapters (content lands later via
+ *  spliceChapter). Existing chapters — and their already-loaded paragraphs —
+ *  keep their array index, so the content cache and saved position stay
+ *  valid. */
+function appendChapters(
+  prev: EpubBook | null,
+  stubs: ChapterStub[],
+): EpubBook | null {
+  if (!prev || stubs.length === 0) return prev;
+  const startOrder = prev.chapters.length;
+  const added: EpubChapter[] = stubs.map((c, j) => ({
+    id: `${c.url}#0`,
+    href: c.url,
+    title: c.title,
+    paragraphs: [],
+    order: startOrder + j,
+  }));
+  return { ...prev, chapters: [...prev.chapters, ...added] };
+}
+
+/** Fetch the volumes from `from` to the end, in the background, committing
+ *  each to the spine via `onVolume` in strict source order.
+ *
+ *  Ordered commit is the correctness invariant: `onVolume` is always called
+ *  for volume N before N+1, so appends never scramble the flat numbering even
+ *  though the fetches themselves run in parallel. A volume that fails to load
+ *  stops the stream at that point rather than skipping it — skipping would
+ *  shift every later chapter's flat index, which is exactly what the reader's
+ *  position, content cache and Contents panel must never see move. The user
+ *  keeps the contiguous prefix already on screen. */
+async function loadRemainingVolumes(
+  getVolumeChapters: (
+    novelUrl: string,
+    volume: SourceVolume,
+  ) => Promise<SourceChapter[]>,
+  novelUrl: string,
+  vols: SourceVolume[],
+  from: number,
+  opts: {
+    warm: boolean;
+    isCancelled: () => boolean;
+    saveVolume?: (volumeId: number, chapters: SourceChapter[]) => void;
+    onVolume: (chapters: SourceChapter[]) => void;
+  },
+): Promise<void> {
+  const { warm, isCancelled, saveVolume, onVolume } = opts;
+  const end = vols.length - 1;
+  const results = new Map<number, SourceChapter[]>();
+  let commitNext = from;
+  // Exclusive upper bound on what may still be committed; lowered to the
+  // failing index when a fetch throws.
+  let stopAt = end + 1;
+
+  const commit = () => {
+    while (commitNext < stopAt && results.has(commitNext) && !isCancelled()) {
+      const chapters = results.get(commitNext);
+      results.delete(commitNext);
+      if (chapters) {
+        vols[commitNext] = { ...vols[commitNext], chapters };
+        onVolume(chapters);
+      }
+      commitNext++;
+    }
+  };
+
+  const fetchOne = async (i: number) => {
+    try {
+      let chapters: SourceChapter[];
+      if (!isMissingVolume(vols[i])) {
+        // Already present (snapshot carried it) or genuinely empty.
+        chapters = vols[i].chapters;
+      } else {
+        chapters = await getVolumeChapters(novelUrl, vols[i]);
+        saveVolume?.(vols[i].id, chapters);
+      }
+      if (isCancelled()) return;
+      results.set(i, chapters);
+      commit();
+    } catch {
+      stopAt = Math.min(stopAt, i);
+    }
+  };
+
+  let next = from;
+  // A cold lazy source rebuilds its per-novel state on the first
+  // getVolumeChapters call; parallel first calls would each redo it. One
+  // sequential fetch warms it before the pool starts (skipped when the
+  // prefix load already warmed it, or getNovel ran this session).
+  if (!warm && next <= end && !isCancelled()) {
+    await fetchOne(next++);
+  }
+  const lanes = Math.max(1, Math.min(4, end - next + 1));
+  const worker = async () => {
+    while (next <= end && next < stopAt && !isCancelled()) {
+      await fetchOne(next++);
+    }
+  };
+  await Promise.all(Array.from({ length: lanes }, worker));
+}
 
 function buildVirtualBook(
   sourceId: string,
@@ -944,6 +1227,9 @@ interface PersistedState {
   paragraphIndex: number;
   paragraphOffset?: number;
   highlights: Highlight[];
+  /** This novel's reader theme. Absent on older saves → the reader seeds one
+   *  from the app appearance on open. */
+  readerTheme?: ReaderThemeSelection;
 }
 
 function readPersisted(key: string): PersistedState | null {
@@ -959,6 +1245,10 @@ function readPersisted(key: string): PersistedState | null {
       paragraphOffset:
         typeof parsed.paragraphOffset === "number" ? parsed.paragraphOffset : 0,
       highlights: Array.isArray(parsed.highlights) ? parsed.highlights : [],
+      readerTheme:
+        parsed.readerTheme && typeof parsed.readerTheme === "object"
+          ? sanitizeReaderTheme(parsed.readerTheme)
+          : undefined,
     };
   } catch {
     return null;

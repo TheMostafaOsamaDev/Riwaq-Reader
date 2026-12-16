@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n/useI18n";
 import { getSource, getSourceMeta } from "../sources/registry";
+import { loadHomeSections, peekHomeSections } from "../sources/sessionCache";
 import type {
   NovelCard as NovelCardData,
   Source,
@@ -73,10 +74,15 @@ export function SourceHomeView({
   const { tr } = useI18n();
   const source = useMemo<Source | null>(() => getSource(sourceId), [sourceId]);
 
-  const [sectionsState, setSectionsState] = useState<SectionsState>({
-    loading: true,
-    error: null,
-    sections: [],
+  // Seed from the session cache so backing out of a novel (which unmounts and
+  // remounts this view — see Store.tsx) paints the homepage instantly instead
+  // of showing the skeleton and re-scraping. A fresh cache means no fetch at
+  // all on this mount; a stale one is refreshed below without clearing it.
+  const [sectionsState, setSectionsState] = useState<SectionsState>(() => {
+    const cached = peekHomeSections(sourceId);
+    return cached
+      ? { loading: false, error: null, sections: cached.value }
+      : { loading: true, error: null, sections: [] };
   });
   const [searchState, setSearchState] = useState<SearchState>({
     loading: false,
@@ -96,28 +102,41 @@ export function SourceHomeView({
 
   // Load sections on mount. The Store keys this view by sourceId (search
   // state belongs to one source), so another source is a fresh instance.
+  //
+  // Served through the session cache: a fresh cached value was already folded
+  // into the initial state above, so this effect no-ops; a stale one keeps the
+  // cached rows on screen and swaps them when the background refresh lands; an
+  // absent one shows the skeleton and fetches.
   useEffect(() => {
     if (!source) return;
+    const cached = peekHomeSections(sourceId);
+    if (cached && !cached.stale) return;
     let cancelled = false;
-    setSectionsState({ loading: true, error: null, sections: [] });
+    if (!cached) setSectionsState({ loading: true, error: null, sections: [] });
     (async () => {
       try {
-        const sections = await source.getHomeSections();
+        const sections = await loadHomeSections(source, sourceId);
         if (cancelled) return;
         setSectionsState({ loading: false, error: null, sections });
       } catch (e) {
         if (cancelled) return;
-        setSectionsState({
-          loading: false,
-          error: e instanceof Error ? e.message : String(e),
-          sections: [],
-        });
+        // A background refresh that fails must not wipe rows already on
+        // screen — only surface the error when there was nothing to show.
+        setSectionsState((s) =>
+          s.sections.length > 0
+            ? s
+            : {
+                loading: false,
+                error: e instanceof Error ? e.message : String(e),
+                sections: [],
+              },
+        );
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [source]);
+  }, [source, sourceId]);
 
   const runSearch = useCallback(
     async (query: string, page = 1) => {
@@ -553,7 +572,7 @@ interface SectionRowProps {
 }
 
 function SectionRow({ theme, section, onOpenNovel }: SectionRowProps) {
-  const { tr } = useI18n();
+  const { tr, dir } = useI18n();
   return (
     <div>
       <div
@@ -586,12 +605,12 @@ function SectionRow({ theme, section, onOpenNovel }: SectionRowProps) {
           </span>
         )}
       </div>
-      <SectionCarousel theme={theme}>
-        {section.cards.map((c) => (
-          <div
-            key={c.url}
-            style={{ scrollSnapAlign: "start", flexShrink: 0, width: 140 }}
-          >
+      <SectionCarousel theme={theme} rtl={dir === "rtl"}>
+        {section.cards.map((c, i) => (
+          // A source can list the same novel twice in one section, so the URL
+          // alone isn't a unique key — pair it with the index. Without this
+          // React duplicates/omits slides and the carousel misbehaves.
+          <div key={`${c.url}-${i}`} style={{ flexShrink: 0, width: 140 }}>
             <NovelCard
               theme={theme}
               card={c}

@@ -74,12 +74,13 @@ import {
   FONT_STACKS,
   isRtlLanguage,
   readingSurfaces,
-  resolveTextColor,
+  resolveBookTextColor,
   titleFontFor,
   type Theme,
   type ThemeKey,
   readingStack,
 } from "../styles/tokens";
+import type { ReaderThemeSelection } from "../styles/readerThemes";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import {
   DOCK_QUERY,
@@ -147,6 +148,10 @@ interface Props {
    *  panel. Absent for PDF and EPUB, which have no second mode. */
   docxMode?: "pages" | "flow";
   onDocxModeChange?: (mode: "pages" | "flow") => void;
+  /** This book's reader theme (per book, independent of the app appearance)
+   *  and its setter — forwarded to the in-reader settings panel's picker. */
+  readerThemeSel?: ReaderThemeSelection;
+  onReaderThemeChange?: (sel: ReaderThemeSelection) => void;
   onBack: () => void;
 }
 
@@ -155,6 +160,8 @@ export function DesktopReader({
   themeKey,
   t,
   setTweak,
+  readerThemeSel,
+  onReaderThemeChange,
   book,
   state,
   currentChapter,
@@ -191,7 +198,7 @@ export function DesktopReader({
   // this theme, which BookBody gets as `textInk`. The chrome stays on `theme`.
   const surfaces = readingSurfaces(theme);
   const contentTheme: Theme = theme;
-  const textInk = resolveTextColor(themeKey, t.textColor);
+  const textInk = resolveBookTextColor(theme, themeKey, t.textColor);
 
   // Contents docks beside the reading column instead of covering it, so you
   // can see where you are in the book and keep reading at the same time. The
@@ -1145,6 +1152,8 @@ export function DesktopReader({
               onDocxModeChange={onDocxModeChange}
               theme={theme}
               themeKey={themeKey}
+              readerThemeSel={readerThemeSel}
+              onReaderThemeChange={onReaderThemeChange}
               t={t}
               setTweak={setTweak}
               onClose={() => setActivePanel(null)}

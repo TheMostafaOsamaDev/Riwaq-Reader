@@ -22,13 +22,14 @@ import {
 import {
   ACCENT,
   FONT_SERIF_DISPLAY,
-  resolveTextColor,
+  resolveBookTextColor,
   titleFontFor,
   type HighlightColor,
   type Theme,
   type ThemeKey,
   Z,
 } from "../../styles/tokens";
+import type { ReaderThemeSelection } from "../../styles/readerThemes";
 import { useReducedMotion } from "../../styles/motion";
 import { phoneBarMotion } from "../chrome/glass";
 import { invoke } from "@tauri-apps/api/core";
@@ -138,6 +139,10 @@ export interface FixedPageReaderProps {
    *  panel. Absent for PDF and EPUB, which have no second mode. */
   docxMode?: "pages" | "flow";
   onDocxModeChange?: (mode: "pages" | "flow") => void;
+  /** This book's reader theme (per book, independent of the app appearance)
+   *  and its setter — forwarded to the in-reader settings panel's picker. */
+  readerThemeSel?: ReaderThemeSelection;
+  onReaderThemeChange?: (sel: ReaderThemeSelection) => void;
   onBack: () => void;
 }
 
@@ -147,6 +152,8 @@ export function FixedPageReader(props: FixedPageReaderProps) {
     themeKey,
     t,
     setTweak,
+    readerThemeSel,
+    onReaderThemeChange,
     book,
     state,
     highlights,
@@ -607,6 +614,8 @@ export function FixedPageReader(props: FixedPageReaderProps) {
             variant="fixed"
             theme={theme}
             themeKey={themeKey}
+            readerThemeSel={readerThemeSel}
+            onReaderThemeChange={onReaderThemeChange}
             t={t}
             setTweak={setTweak}
             onClose={closePanel}
@@ -882,7 +891,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
               // mobile, the wheel on desktop.
               turnAxis={isMobile ? "x" : "y"}
               theme={theme}
-              textInk={resolveTextColor(themeKey, t.textColor)}
+              textInk={resolveBookTextColor(theme, themeKey, t.textColor)}
               themeKey={themeKey}
               highlights={highlights}
               onSelect={setSel}

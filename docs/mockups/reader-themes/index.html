@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Riwaq — App Appearance vs Reader Themes (mockup)</title>
+<style>
+  :root {
+    /* App-appearance chrome tokens — overwritten by JS from APP_THEMES */
+    --app-bg:#1a1614; --app-chrome:#24201c; --app-ink:#d8cbb0; --app-muted:#9c8e70;
+    --app-chrome-ink:#c4b89c; --app-rule:rgba(216,203,176,.14); --app-hover:rgba(216,203,176,.06);
+    --accent:#c96442;
+    /* Reader-theme tokens — overwritten by JS from READER_THEMES */
+    --r-bg:#1a1614; --r-paper:#1a1614; --r-ink:#d8cbb0; --r-muted:#9c8e70;
+    --r-link:#7aa2f7; --r-sel:rgba(122,162,247,.25); --r-hl:#ffd86b;
+    --r-chrome:#1b2029; --r-chrome-ink:#c4b89c; --r-rule:rgba(255,255,255,.08);
+    --ui:"Segoe UI",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; }
+  body {
+    font-family:var(--ui);
+    background:#0b0b0d;
+    color:#e8e8ea;
+    display:flex; flex-direction:column; min-height:100%;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ─────────── page scaffold / explainer ─────────── */
+  .wrap { max-width:1180px; margin:0 auto; padding:24px 24px 64px; width:100%; }
+  .page-head h1 { font-size:20px; margin:0 0 4px; font-weight:650; letter-spacing:-.01em; }
+  .page-head p { margin:0; color:#9a9aa3; font-size:13.5px; max-width:760px; line-height:1.5; }
+  .legend { display:flex; gap:18px; margin:14px 0 20px; flex-wrap:wrap; }
+  .legend span { display:flex; align-items:center; gap:7px; font-size:12.5px; color:#b6b6bd; }
+  .swatchkey { width:26px; height:14px; border-radius:4px; border:1px solid rgba(255,255,255,.14); }
+
+  /* ─────────── the faux app window ─────────── */
+  .window {
+    border-radius:14px; overflow:hidden; border:1px solid rgba(255,255,255,.1);
+    box-shadow:0 30px 80px -30px rgba(0,0,0,.8);
+    background:var(--app-bg); color:var(--app-ink);
+    display:flex; flex-direction:column; height:640px;
+    transition:background .25s ease, color .25s ease;
+  }
+  .titlebar {
+    height:46px; flex:0 0 auto; display:flex; align-items:center; gap:12px;
+    padding:0 14px; background:var(--app-chrome); color:var(--app-chrome-ink);
+    border-bottom:1px solid var(--app-rule);
+    transition:background .25s ease, color .25s ease, border-color .25s ease;
+  }
+  .traffic { display:flex; gap:7px; }
+  .traffic i { width:11px; height:11px; border-radius:50%; display:block; }
+  .traffic i:nth-child(1){ background:#ff5f57; } .traffic i:nth-child(2){ background:#febc2e; } .traffic i:nth-child(3){ background:#28c840; }
+  .brand { display:flex; align-items:center; gap:8px; font-weight:650; font-size:14px; }
+  .brand .logo { width:16px; height:16px; border-radius:5px; background:var(--accent); display:inline-block; }
+  .nav { display:flex; gap:4px; margin-left:8px; }
+  .nav button {
+    border:0; background:transparent; color:var(--app-muted); font:inherit; font-size:12.5px;
+    padding:6px 11px; border-radius:8px; cursor:pointer;
+  }
+  .nav button.on { background:var(--app-hover); color:var(--app-chrome-ink); }
+  .titlebar .spacer { flex:1; }
+  .appearance-mini { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--app-muted); }
+
+  .body { flex:1; display:flex; min-height:0; }
+
+  /* sidebar — app chrome */
+  .sidebar {
+    width:258px; flex:0 0 auto; background:var(--app-chrome); color:var(--app-chrome-ink);
+    border-right:1px solid var(--app-rule); padding:16px 14px; overflow:auto;
+    transition:background .25s ease, color .25s ease, border-color .25s ease;
+  }
+  .side-label { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--app-muted); margin:4px 2px 9px; }
+  .booklist { display:flex; flex-direction:column; gap:4px; margin-bottom:22px; }
+  .bookrow {
+    display:flex; align-items:center; gap:10px; padding:8px 9px; border-radius:9px;
+    cursor:pointer; color:var(--app-ink); border:1px solid transparent;
+  }
+  .bookrow:hover { background:var(--app-hover); }
+  .bookrow.on { background:var(--app-hover); border-color:var(--app-rule); }
+  .bookrow .cover {
+    width:30px; height:40px; border-radius:4px; flex:0 0 auto;
+    display:flex; align-items:center; justify-content:center; font-size:15px; color:#fff;
+    box-shadow:0 2px 6px rgba(0,0,0,.3);
+  }
+  .bookrow .meta b { display:block; font-size:13px; font-weight:600; }
+  .bookrow .meta small { color:var(--app-muted); font-size:11px; }
+
+  /* app appearance section */
+  .appearance-card { border-top:1px solid var(--app-rule); padding-top:16px; }
+  .aa-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:4px; }
+  .aa-tile {
+    position:relative; border:1.5px solid var(--app-rule); border-radius:11px;
+    padding:11px 10px 10px; cursor:pointer; text-align:left; background:transparent; color:inherit;
+    display:flex; flex-direction:column; gap:7px; font:inherit; transition:border-color .15s;
+  }
+  .aa-tile:hover { border-color:var(--app-muted); }
+  .aa-tile.on { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .aa-tile .preview {
+    height:34px; border-radius:7px; display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:20px; border:1px solid rgba(0,0,0,.12);
+  }
+  .aa-tile .nm { font-size:12px; font-weight:600; display:flex; align-items:center; justify-content:space-between; }
+  .aa-tile .nm .dot { width:8px; height:8px; border-radius:50%; background:var(--accent); opacity:0; }
+  .aa-tile.on .nm .dot { opacity:1; }
+  .hint { font-size:11px; color:var(--app-muted); line-height:1.45; margin:10px 2px 0; }
+
+  /* ─────────── reader pane ─────────── */
+  .reader { flex:1; min-width:0; display:flex; flex-direction:column; background:var(--r-bg); transition:background .25s ease; }
+  .reader-bar {
+    height:48px; flex:0 0 auto; display:flex; align-items:center; gap:6px; padding:0 12px;
+    background:var(--r-chrome); color:var(--r-chrome-ink);
+    border-bottom:1px solid var(--r-rule);
+    transition:background .25s ease, color .25s ease, border-color .25s ease;
+  }
+  .rb-btn {
+    border:0; background:transparent; color:var(--r-chrome-ink); cursor:pointer;
+    width:34px; height:34px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:16px;
+  }
+  .rb-btn:hover { background:var(--r-sel); }
+  .rb-title { font-size:13px; font-weight:600; margin-left:4px; opacity:.9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .reader-bar .spacer { flex:1; }
+  .theme-btn {
+    display:flex; align-items:center; gap:7px; border:1px solid var(--r-rule); color:var(--r-chrome-ink);
+    background:transparent; cursor:pointer; padding:6px 11px; border-radius:9px; font:inherit; font-size:12.5px;
+  }
+  .theme-btn:hover { background:var(--r-sel); }
+  .theme-btn .aa-glyph { font-weight:700; font-size:13px; }
+  .theme-btn .chip { width:14px; height:14px; border-radius:4px; border:1px solid rgba(255,255,255,.25); }
+
+  .page-scroll { flex:1; overflow:auto; display:flex; justify-content:center; padding:34px 24px 60px; }
+  .page {
+    width:100%; max-width:560px; background:var(--r-paper); color:var(--r-ink);
+    border-radius:10px; padding:40px 44px 48px; line-height:1.72; font-size:17px;
+    border:1px solid var(--r-rule);
+    box-shadow:0 20px 50px -30px rgba(0,0,0,.5);
+    font-family:Georgia,"Times New Roman",serif;
+    transition:background .25s ease, color .25s ease, border-color .25s ease;
+  }
+  .page .kicker { font-family:var(--ui); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--r-muted); margin-bottom:8px; }
+  .page h2 { font-size:27px; margin:0 0 20px; font-weight:600; letter-spacing:-.01em; line-height:1.2; }
+  .page p { margin:0 0 17px; }
+  .page .muted { color:var(--r-muted); font-size:14.5px; }
+  .page a { color:var(--r-link); text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
+  .page mark { background:var(--r-hl); color:inherit; padding:1px 2px; border-radius:2px; }
+  .page .sel { background:var(--r-sel); border-radius:2px; }
+  .page hr { border:0; border-top:1px solid var(--r-rule); margin:26px 0; }
+  .page .meta-foot { font-family:var(--ui); font-size:12px; color:var(--r-muted); display:flex; gap:16px; }
+
+  /* ─────────── reader theme picker popover ─────────── */
+  .picker-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; z-index:40; }
+  .picker-backdrop.open { display:block; }
+  .picker {
+    position:absolute; top:52px; right:14px; width:340px; z-index:41;
+    background:var(--r-chrome); color:var(--r-chrome-ink);
+    border:1px solid var(--r-rule); border-radius:14px; overflow:hidden;
+    box-shadow:0 24px 60px -20px rgba(0,0,0,.6); display:none;
+  }
+  .picker.open { display:block; }
+  .picker-head { padding:14px 16px 10px; border-bottom:1px solid var(--r-rule); }
+  .picker-head b { font-size:13.5px; }
+  .picker-head p { margin:4px 0 0; font-size:11.5px; color:var(--r-muted); line-height:1.4; }
+  .cats { display:flex; gap:6px; padding:12px 14px 6px; }
+  .cat {
+    flex:1; border:1px solid var(--r-rule); background:transparent; color:var(--r-muted);
+    border-radius:9px; padding:7px 4px; font:inherit; font-size:12px; font-weight:600; cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; gap:5px;
+  }
+  .cat:hover { color:var(--r-chrome-ink); }
+  .cat.on { color:var(--r-chrome-ink); border-color:currentColor; background:var(--r-sel); }
+  .cat .glyph { font-size:15px; }
+  .themes { padding:10px 14px 16px; display:grid; grid-template-columns:1fr 1fr; gap:9px; max-height:260px; overflow:auto; }
+  .theme-tile {
+    border:1.5px solid var(--r-rule); border-radius:11px; padding:0; cursor:pointer; overflow:hidden;
+    background:transparent; text-align:left; font:inherit; color:var(--r-chrome-ink); transition:border-color .15s;
+  }
+  .theme-tile:hover { border-color:var(--r-muted); }
+  .theme-tile.on { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .theme-tile .tprev { height:52px; padding:9px 10px; display:flex; flex-direction:column; justify-content:center; gap:3px; }
+  .theme-tile .tprev .tt { font-family:Georgia,serif; font-size:13px; }
+  .theme-tile .tprev .tx { font-size:9.5px; opacity:.75; }
+  .theme-tile .tnm { padding:7px 10px 8px; font-size:11.5px; font-weight:600; display:flex; align-items:center; justify-content:space-between; }
+  .theme-tile .tnm .def { font-size:9px; font-weight:700; letter-spacing:.06em; padding:2px 5px; border-radius:5px; background:var(--r-sel); color:var(--r-muted); }
+  .theme-tile .tnm .tick { color:var(--accent); opacity:0; }
+  .theme-tile.on .tnm .tick { opacity:1; }
+
+  /* ─────────── behaviour log ─────────── */
+  .log { margin-top:18px; background:#111115; border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:14px 16px; }
+  .log b { font-size:12px; color:#c9c9d2; }
+  .log ul { margin:8px 0 0; padding:0; list-style:none; display:flex; flex-direction:column; gap:5px; max-height:150px; overflow:auto; }
+  .log li { font-size:12px; color:#9a9aa3; line-height:1.4; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .log li b { color:var(--accent); font-family:var(--ui); }
+  .store-note { margin-top:10px; font-size:11.5px; color:#8a8a93; }
+  .store-note code { background:rgba(255,255,255,.06); padding:1px 5px; border-radius:4px; }
+
+  @media (max-width:860px){
+    .window { height:auto; }
+    .body { flex-direction:column; }
+    .sidebar { width:auto; border-right:0; border-bottom:1px solid var(--app-rule); }
+    .reader { min-height:460px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="page-head">
+    <h1>Riwaq · App Appearance vs Reader Themes</h1>
+    <p>
+      A working mockup of the proposed split. The <b>chrome</b> (title bar + sidebar) is painted by the
+      global <b>App appearance</b>. The <b>page</b> (reader bar + sheet) is painted by a <b>per-book Reader theme</b>.
+      Switch books to see each book keep its own reader theme. Switch appearance to confirm it never touches the page.
+    </p>
+  </div>
+
+  <div class="legend">
+    <span><i class="swatchkey" style="background:linear-gradient(90deg,#24201c,#9c8e70)"></i> App appearance = chrome only</span>
+    <span><i class="swatchkey" style="background:linear-gradient(90deg,#282a36,#bd93f9)"></i> Reader theme = page only (per book)</span>
+  </div>
+
+  <div class="window" id="window">
+    <!-- title bar (app chrome) -->
+    <div class="titlebar">
+      <div class="traffic"><i></i><i></i><i></i></div>
+      <div class="brand"><span class="logo"></span> Riwaq</div>
+      <div class="nav">
+        <button class="on">Library</button>
+        <button>Reading</button>
+        <button>Settings</button>
+      </div>
+      <div class="spacer"></div>
+      <div class="appearance-mini" id="appMini"></div>
+    </div>
+
+    <div class="body">
+      <!-- sidebar (app chrome) -->
+      <aside class="sidebar">
+        <div class="side-label">Library</div>
+        <div class="booklist" id="booklist"></div>
+
+        <div class="appearance-card">
+          <div class="side-label">App appearance</div>
+          <div style="font-size:11px;color:var(--app-muted);margin:-4px 2px 10px;display:flex;align-items:center;gap:6px;">
+            <span style="font-size:14px;color:var(--app-chrome-ink)">◐</span> controls the app UI only
+          </div>
+          <div class="aa-grid" id="aaGrid"></div>
+          <p class="hint">Navigation, sidebar, settings, menus, dialogs, library &amp; cards. Not the page you read.</p>
+        </div>
+      </aside>
+
+      <!-- reader (reader theme) -->
+      <section class="reader" id="reader">
+        <div class="reader-bar">
+          <button class="rb-btn" title="Back">‹</button>
+          <button class="rb-btn" title="Contents">☰</button>
+          <div class="rb-title" id="rbTitle">Book A</div>
+          <div class="spacer"></div>
+          <button class="rb-btn" title="Text size">A</button>
+          <button class="theme-btn" id="themeBtn">
+            <span class="aa-glyph">Aa</span>
+            <span class="chip" id="themeChip"></span>
+            <span id="themeBtnLabel">Theme</span>
+          </button>
+        </div>
+
+        <div class="page-scroll">
+          <article class="page">
+            <div class="kicker" id="pgKicker">Chapter One</div>
+            <h2 id="pgTitle">The Lighthouse at the Edge of the Map</h2>
+            <p>
+              The keeper had long since stopped counting the storms. Each one arrived like a stranger
+              at the door, and each one left the same way — quietly, as if ashamed of the noise it had made.
+            </p>
+            <p>
+              <span class="sel">This sentence shows the text-selection colour,</span> chosen so a reader can see
+              exactly what they have grabbed without losing the words beneath it. Secondary notes appear
+              <span class="muted">in the muted tone reserved for asides and captions.</span>
+            </p>
+            <p>
+              A reference to <a>another passage</a> is drawn in the theme's link colour, while an important
+              line can be <mark>marked with a highlight</mark> that stays legible on this paper.
+            </p>
+            <hr />
+            <div class="meta-foot">
+              <span id="pgThemeName">Midnight</span>
+              <span>Page 12 of 318</span>
+              <span>4 min left in chapter</span>
+            </div>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <!-- reader theme picker -->
+    <div class="picker-backdrop" id="pickerBackdrop"></div>
+    <div class="picker" id="picker">
+      <div class="picker-head">
+        <b><span style="font-size:13px;margin-right:4px;">Aa</span> Reader theme — <span id="pickBook">Book A</span></b>
+        <p>Applies to this book only. Switching category resets to that category's default theme.</p>
+      </div>
+      <div class="cats" id="cats"></div>
+      <div class="themes" id="themeGrid"></div>
+    </div>
+  </div>
+
+  <div class="log">
+    <b>Behaviour log</b>
+    <ul id="log"></ul>
+    <div class="store-note">
+      Persisted (mock): <code>riwaq:appAppearance</code> (one value) &nbsp;·&nbsp;
+      <code>riwaq:readerTheme:&lt;bookId&gt;</code> (one <code>{category, theme}</code> per book).
+      In the real app the reader theme lands in each book's <code>BookState</code>, beside the app's existing <code>Tweaks.theme</code>.
+    </div>
+  </div>
+</div>
+
+<script>
+// ───────────────────────── palettes ─────────────────────────
+
+// App-appearance palettes (chrome). Mirrors src/styles/tokens.ts THEMES.
+const APP_THEMES = {
+  light: { label:"Light",  bg:"#faf8f3", chrome:"#f0ece2", ink:"#1f1a14", muted:"#6e6250", chromeInk:"#3a332a", rule:"rgba(31,26,20,.10)",  hover:"rgba(31,26,20,.05)",  prevBg:"#faf8f3", prevInk:"#1f1a14" },
+  dark:  { label:"Dark",   bg:"#1a1614", chrome:"#24201c", ink:"#d8cbb0", muted:"#9c8e70", chromeInk:"#c4b89c", rule:"rgba(216,203,176,.14)", hover:"rgba(216,203,176,.06)", prevBg:"#24201c", prevInk:"#d8cbb0" },
+  oled:  { label:"OLED",   bg:"#000000", chrome:"#0c0a08", ink:"#b8ad94", muted:"#8a7f61", chromeInk:"#a89d84", rule:"rgba(184,173,148,.10)", hover:"rgba(184,173,148,.05)", prevBg:"#000000", prevInk:"#b8ad94" },
+  sepia: { label:"Sepia",  bg:"#f4ecd8", chrome:"#ebe0c5", ink:"#3a2f1f", muted:"#6f5a3d", chromeInk:"#5a4a2e", rule:"rgba(58,47,31,.14)",   hover:"rgba(58,47,31,.06)",   prevBg:"#f4ecd8", prevInk:"#3a2f1f" },
+};
+const APP_ORDER = ["light","dark","oled","sepia"];
+
+// Reader-theme catalogue: four categories, each with a default + extra themes,
+// each a full palette (bg, paper, ink, muted, link, sel, hl, chrome, chromeInk, rule).
+const READER = {
+  dark: {
+    label:"Dark", glyph:"🌙", default:"midnight",
+    themes:{
+      midnight:  { name:"Midnight",          bg:"#12151c", paper:"#161a23", ink:"#d7dae3", muted:"#8a92a3", link:"#7aa2f7", sel:"rgba(122,162,247,.26)", hl:"#ffd86b", chrome:"#1b2029", chromeInk:"#c3c9d6", rule:"rgba(255,255,255,.08)" },
+      dracula:   { name:"Dracula",           bg:"#282a36", paper:"#282a36", ink:"#f8f8f2", muted:"#9ea3bd", link:"#bd93f9", sel:"rgba(189,147,249,.30)", hl:"#f1fa8c", chrome:"#21222c", chromeInk:"#e6e6ef", rule:"rgba(255,255,255,.08)" },
+      nord:      { name:"Nord Dark",         bg:"#2e3440", paper:"#2e3440", ink:"#e5e9f0", muted:"#9aa4b8", link:"#88c0d0", sel:"rgba(136,192,208,.28)", hl:"#ebcb8b", chrome:"#272c36", chromeInk:"#d8dee9", rule:"rgba(255,255,255,.07)" },
+      mocha:     { name:"Catppuccin Mocha",  bg:"#1e1e2e", paper:"#1e1e2e", ink:"#cdd6f4", muted:"#9399b2", link:"#89b4fa", sel:"rgba(137,180,250,.28)", hl:"#f9e2af", chrome:"#181825", chromeInk:"#bac2de", rule:"rgba(255,255,255,.07)" },
+      gruvbox:   { name:"Gruvbox Dark",      bg:"#282828", paper:"#282828", ink:"#ebdbb2", muted:"#a89984", link:"#83a598", sel:"rgba(131,165,152,.30)", hl:"#fabd2f", chrome:"#1d2021", chromeInk:"#d5c4a1", rule:"rgba(255,255,255,.08)" },
+    }
+  },
+  oled: {
+    label:"OLED", glyph:"⬛", default:"pureblack",
+    themes:{
+      pureblack: { name:"Pure Black",   bg:"#000000", paper:"#000000", ink:"#d8d2c4", muted:"#8a8372", link:"#7aa2f7", sel:"rgba(122,162,247,.30)", hl:"#ffd86b", chrome:"#0a0a0a", chromeInk:"#c4bfb2", rule:"rgba(255,255,255,.07)" },
+      purple:    { name:"Purple Glow",  bg:"#000000", paper:"#060009", ink:"#e6d6f5", muted:"#9a86b0", link:"#c792ea", sel:"rgba(199,146,234,.30)", hl:"#f0c0ff", chrome:"#0c0410", chromeInk:"#d6c4ea", rule:"rgba(199,146,234,.14)" },
+      blue:      { name:"Blue OLED",    bg:"#000000", paper:"#00040a", ink:"#cfe0f5", muted:"#7f93ab", link:"#64b5f6", sel:"rgba(100,181,246,.30)", hl:"#90caf9", chrome:"#03070e", chromeInk:"#bcd2ec", rule:"rgba(100,181,246,.14)" },
+      green:     { name:"Green OLED",   bg:"#000000", paper:"#000603", ink:"#cfe9d4", muted:"#7fa589", link:"#81c784", sel:"rgba(129,199,132,.30)", hl:"#a5d6a7", chrome:"#030a05", chromeInk:"#bcdcc2", rule:"rgba(129,199,132,.14)" },
+    }
+  },
+  light: {
+    label:"Light", glyph:"☀️", default:"classicwhite",
+    themes:{
+      classicwhite:{ name:"Classic White", bg:"#ffffff", paper:"#ffffff", ink:"#1f2328", muted:"#5a6472", link:"#0a66c2", sel:"rgba(10,102,194,.14)", hl:"#ffe169", chrome:"#f4f5f7", chromeInk:"#2b3138", rule:"rgba(0,0,0,.10)" },
+      snow:       { name:"Snow",          bg:"#f7f9fc", paper:"#ffffff", ink:"#222831", muted:"#5c6675", link:"#2563eb", sel:"rgba(37,99,235,.12)",  hl:"#ffe169", chrome:"#eef2f7", chromeInk:"#2b323c", rule:"rgba(0,0,0,.08)" },
+      softgray:   { name:"Soft Gray",     bg:"#eceff1", paper:"#f7f8f9", ink:"#263238", muted:"#546069", link:"#00695c", sel:"rgba(0,105,92,.12)",   hl:"#fff176", chrome:"#e2e6e9", chromeInk:"#303a40", rule:"rgba(0,0,0,.09)" },
+      minimal:    { name:"Minimal",       bg:"#fafafa", paper:"#fdfdfd", ink:"#2b2b2b", muted:"#6b6b6b", link:"#1a1a1a", sel:"rgba(0,0,0,.10)",      hl:"#ffe169", chrome:"#f0f0f0", chromeInk:"#333333", rule:"rgba(0,0,0,.08)" },
+    }
+  },
+  sepia: {
+    label:"Sepia", glyph:"📜", default:"classicsepia",
+    themes:{
+      classicsepia:{ name:"Classic Sepia", bg:"#f4ecd8", paper:"#f4ecd8", ink:"#3a2f1f", muted:"#6f5a3d", link:"#8a5a2b", sel:"rgba(138,90,43,.16)",  hl:"#e3b94b", chrome:"#ebe0c5", chromeInk:"#5a4a2e", rule:"rgba(58,47,31,.14)" },
+      vintage:    { name:"Vintage Paper",  bg:"#efe3c8", paper:"#f1e7cf", ink:"#41351f", muted:"#6e5c3a", link:"#9c5a24", sel:"rgba(156,90,36,.16)",  hl:"#d9a441", chrome:"#e6d8b8", chromeInk:"#5c4a28", rule:"rgba(65,53,31,.15)" },
+      antique:    { name:"Antique",        bg:"#e8d9b5", paper:"#ece0c2", ink:"#3c3016", muted:"#6a5631", link:"#8a4f1f", sel:"rgba(138,79,31,.16)",  hl:"#cf9a3a", chrome:"#ddcba0", chromeInk:"#574525", rule:"rgba(60,48,22,.16)" },
+      cream:      { name:"Cream",          bg:"#faf3e0", paper:"#fdf8ea", ink:"#40382a", muted:"#726648", link:"#a06a2c", sel:"rgba(160,106,44,.14)", hl:"#f0cf6b", chrome:"#f2e9d2", chromeInk:"#574d39", rule:"rgba(64,56,42,.12)" },
+    }
+  },
+};
+const CAT_ORDER = ["dark","oled","light","sepia"];
+
+// ───────────────────────── books & state ─────────────────────────
+const BOOKS = [
+  { id:"book-a", title:"The Lighthouse at the Edge of the Map", short:"Book A", author:"M. Alvarez", chap:"Chapter One", spine:"#4a6fa5", emoji:"🗼" },
+  { id:"book-b", title:"Gardens of the Slow Hours",            short:"Book B", author:"R. Haddad",  chap:"Chapter Three", spine:"#7a8b3c", emoji:"🌿" },
+];
+
+const LS = {
+  app:"riwaq:appAppearance",
+  book:(id)=>"riwaq:readerTheme:"+id,
+};
+
+let appAppearance = localStorage.getItem(LS.app) || "dark";
+if (!APP_THEMES[appAppearance]) appAppearance = "dark";
+
+let currentBook = BOOKS[0].id;
+let pickerCat = null; // which category tab is showing in the open picker
+
+function loadReaderTheme(bookId){
+  try {
+    const raw = localStorage.getItem(LS.book(bookId));
+    if (raw){
+      const v = JSON.parse(raw);
+      if (v && READER[v.category] && READER[v.category].themes[v.theme]) return v;
+    }
+  } catch(e){}
+  // default: Book A → Dracula (dark), Book B → Nord (dark) to show independence out of the box
+  if (bookId==="book-a") return { category:"dark", theme:"dracula" };
+  if (bookId==="book-b") return { category:"dark", theme:"nord" };
+  return { category:"dark", theme:READER.dark.default };
+}
+function saveReaderTheme(bookId, sel){ localStorage.setItem(LS.book(bookId), JSON.stringify(sel)); }
+
+// ───────────────────────── render ─────────────────────────
+const root = document.documentElement.style;
+
+function applyAppAppearance(){
+  const a = APP_THEMES[appAppearance];
+  root.setProperty("--app-bg", a.bg);
+  root.setProperty("--app-chrome", a.chrome);
+  root.setProperty("--app-ink", a.ink);
+  root.setProperty("--app-muted", a.muted);
+  root.setProperty("--app-chrome-ink", a.chromeInk);
+  root.setProperty("--app-rule", a.rule);
+  root.setProperty("--app-hover", a.hover);
+  document.getElementById("appMini").innerHTML =
+    '<span style="font-size:15px;color:var(--app-chrome-ink)">◐</span> ' + a.label;
+}
+
+function applyReaderTheme(){
+  const sel = loadReaderTheme(currentBook);
+  const t = READER[sel.category].themes[sel.theme];
+  root.setProperty("--r-bg", t.bg);
+  root.setProperty("--r-paper", t.paper);
+  root.setProperty("--r-ink", t.ink);
+  root.setProperty("--r-muted", t.muted);
+  root.setProperty("--r-link", t.link);
+  root.setProperty("--r-sel", t.sel);
+  root.setProperty("--r-hl", t.hl);
+  root.setProperty("--r-chrome", t.chrome);
+  root.setProperty("--r-chrome-ink", t.chromeInk);
+  root.setProperty("--r-rule", t.rule);
+  document.getElementById("themeChip").style.background = t.paper;
+  document.getElementById("themeBtnLabel").textContent = t.name;
+  document.getElementById("pgThemeName").textContent = t.name;
+}
+
+function renderBooks(){
+  const el = document.getElementById("booklist");
+  el.innerHTML = "";
+  for (const b of BOOKS){
+    const sel = loadReaderTheme(b.id);
+    const tname = READER[sel.category].themes[sel.theme].name;
+    const row = document.createElement("div");
+    row.className = "bookrow" + (b.id===currentBook ? " on":"");
+    row.innerHTML =
+      '<div class="cover" style="background:'+b.spine+'">'+b.emoji+'</div>'+
+      '<div class="meta"><b>'+b.short+'</b><small>'+b.author+' · reader: '+tname+'</small></div>';
+    row.onclick = ()=>{ openBook(b.id); };
+    el.appendChild(row);
+  }
+}
+
+function renderAppGrid(){
+  const g = document.getElementById("aaGrid");
+  g.innerHTML = "";
+  for (const k of APP_ORDER){
+    const a = APP_THEMES[k];
+    const t = document.createElement("button");
+    t.className = "aa-tile" + (k===appAppearance ? " on":"");
+    t.innerHTML =
+      '<div class="preview" style="background:'+a.prevBg+';color:'+a.prevInk+'">◐</div>'+
+      '<div class="nm">'+a.label+'<span class="dot"></span></div>';
+    t.onclick = ()=>{
+      if (k===appAppearance) return;
+      appAppearance = k;
+      localStorage.setItem(LS.app, k);
+      applyAppAppearance(); renderAppGrid();
+      log('App appearance → <b>'+a.label+'</b>. Reader page unchanged.');
+    };
+    g.appendChild(t);
+  }
+}
+
+function openBook(id){
+  currentBook = id;
+  const b = BOOKS.find(x=>x.id===id);
+  document.getElementById("rbTitle").textContent = b.short;
+  document.getElementById("pgTitle").textContent = b.title;
+  document.getElementById("pgKicker").textContent = b.chap;
+  applyReaderTheme(); renderBooks();
+  const sel = loadReaderTheme(id);
+  const tn = READER[sel.category].themes[sel.theme].name;
+  log('Opened <b>'+b.short+'</b> → restored reader theme <b>'+tn+'</b>.');
+  if (document.getElementById("picker").classList.contains("open")) openPicker();
+}
+
+// picker
+function openPicker(){
+  const sel = loadReaderTheme(currentBook);
+  pickerCat = sel.category;
+  document.getElementById("pickBook").textContent = BOOKS.find(b=>b.id===currentBook).short;
+  renderCats(); renderThemeGrid();
+  document.getElementById("picker").classList.add("open");
+  document.getElementById("pickerBackdrop").classList.add("open");
+}
+function closePicker(){
+  document.getElementById("picker").classList.remove("open");
+  document.getElementById("pickerBackdrop").classList.remove("open");
+}
+
+function renderCats(){
+  const el = document.getElementById("cats");
+  el.innerHTML = "";
+  for (const c of CAT_ORDER){
+    const cat = READER[c];
+    const b = document.createElement("button");
+    b.className = "cat" + (c===pickerCat ? " on":"");
+    b.innerHTML = '<span class="glyph">'+cat.glyph+'</span>'+cat.label;
+    b.onclick = ()=> selectCategory(c);
+    el.appendChild(b);
+  }
+}
+
+function renderThemeGrid(){
+  const el = document.getElementById("themeGrid");
+  el.innerHTML = "";
+  const sel = loadReaderTheme(currentBook);
+  const cat = READER[pickerCat];
+  for (const key of Object.keys(cat.themes)){
+    const t = cat.themes[key];
+    const isOn = sel.category===pickerCat && sel.theme===key;
+    const isDef = cat.default===key;
+    const tile = document.createElement("button");
+    tile.className = "theme-tile" + (isOn ? " on":"");
+    tile.innerHTML =
+      '<div class="tprev" style="background:'+t.paper+';color:'+t.ink+'">'+
+        '<span class="tt">'+t.name+'</span>'+
+        '<span class="tx" style="color:'+t.muted+'">The quick brown fox — <span style="color:'+t.link+'">link</span></span>'+
+      '</div>'+
+      '<div class="tnm">'+t.name+(isDef?' <span class="def">DEFAULT</span>':'')+'<span class="tick">✓</span></div>';
+    tile.onclick = ()=> selectTheme(key);
+    el.appendChild(tile);
+  }
+}
+
+function selectCategory(c){
+  if (c===pickerCat){ return; }
+  const cat = READER[c];
+  pickerCat = c;
+  // Switching category ALWAYS resets to the category default.
+  const sel = { category:c, theme:cat.default };
+  saveReaderTheme(currentBook, sel);
+  applyReaderTheme(); renderCats(); renderThemeGrid(); renderBooks();
+  log('Category → <b>'+cat.label+'</b>: reset to default <b>'+cat.themes[cat.default].name+'</b>.');
+}
+
+function selectTheme(key){
+  const sel = { category:pickerCat, theme:key };
+  saveReaderTheme(currentBook, sel);
+  applyReaderTheme(); renderThemeGrid(); renderBooks();
+  log(BOOKS.find(b=>b.id===currentBook).short+' reader theme → <b>'+READER[pickerCat].themes[key].name+'</b>.');
+}
+
+// log
+function log(msg){
+  const ul = document.getElementById("log");
+  const li = document.createElement("li");
+  const ts = new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  li.innerHTML = '<span style="color:#55555f">'+ts+'</span>  '+msg;
+  ul.insertBefore(li, ul.firstChild);
+}
+
+// wire up
+document.getElementById("themeBtn").onclick = openPicker;
+document.getElementById("pickerBackdrop").onclick = closePicker;
+
+// init
+applyAppAppearance();
+renderAppGrid();
+openBook(currentBook);
+log('Ready. Book A defaults to <b>Dracula</b>, Book B to <b>Nord Dark</b> — independent per book.');
+</script>
+</body>
+</html>

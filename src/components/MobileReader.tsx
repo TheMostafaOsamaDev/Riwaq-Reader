@@ -70,10 +70,11 @@ import {
   type Theme,
   type ThemeKey,
   readingSurfaces,
-  resolveTextColor,
+  resolveBookTextColor,
   Z,
   readingStack,
 } from "../styles/tokens";
+import type { ReaderThemeSelection } from "../styles/readerThemes";
 import {
   anchorFromRange,
   rangeForSegments,
@@ -188,6 +189,10 @@ interface Props {
    *  panel. Absent for PDF and EPUB, which have no second mode. */
   docxMode?: "pages" | "flow";
   onDocxModeChange?: (mode: "pages" | "flow") => void;
+  /** This book's reader theme (per book, independent of the app appearance)
+   *  and its setter — forwarded to the in-reader settings panel's picker. */
+  readerThemeSel?: ReaderThemeSelection;
+  onReaderThemeChange?: (sel: ReaderThemeSelection) => void;
   onBack: () => void;
 }
 
@@ -248,6 +253,8 @@ export function MobileReader({
   themeKey,
   t,
   setTweak,
+  readerThemeSel,
+  onReaderThemeChange,
   book,
   state,
   currentChapter,
@@ -444,7 +451,7 @@ export function MobileReader({
   // theme (BookBody's `textInk`).
   const surfaces = readingSurfaces(theme);
   const contentTheme: Theme = theme;
-  const textInk = resolveTextColor(themeKey, t.textColor);
+  const textInk = resolveBookTextColor(theme, themeKey, t.textColor);
 
   const onParagraphChangeRef = useRef(onParagraphChange);
   onParagraphChangeRef.current = onParagraphChange;
@@ -1583,6 +1590,8 @@ export function MobileReader({
               onDocxModeChange={onDocxModeChange}
               theme={theme}
               themeKey={themeKey}
+              readerThemeSel={readerThemeSel}
+              onReaderThemeChange={onReaderThemeChange}
               t={t}
               setTweak={setTweak}
               onClose={() => setSheet(null)}

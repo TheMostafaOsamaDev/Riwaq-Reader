@@ -155,6 +155,9 @@ vi.mock("./DesktopReader", () => ({
 vi.mock("./MobileReader", () => ({ MobileReader: () => null }));
 
 const { SourceStreamReader } = await import("./SourceStreamReader");
+const { __resetForTests: resetSessionCache } = await import(
+  "../sources/sessionCache"
+);
 
 let host: HTMLDivElement;
 let root: Root;
@@ -195,6 +198,9 @@ beforeEach(() => {
   snapshot = null;
   getVolumeChapters.mockClear();
   setVolumeChapters.mockClear();
+  // The session cache outlives component mounts by design; clear it so a
+  // prior test's fully-loaded novel can't satisfy a later cold-load case.
+  resetSessionCache();
 });
 
 afterEach(() => {

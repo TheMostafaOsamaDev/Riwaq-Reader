@@ -18,12 +18,16 @@ import {
   Field,
   FixedPageControls,
   LanguageField,
+  ReaderThemeField,
   ReadingControls,
   SegRow,
   TextColorField,
-  ThemeField,
 } from "../components/SettingsSection";
 import type { Theme, ThemeKey } from "../styles/tokens";
+import {
+  categoryDefault,
+  type ReaderThemeSelection,
+} from "../styles/readerThemes";
 import type { Tweaks } from "../types/reader";
 import { PanelShell } from "./PanelShell";
 import { useI18n } from "../i18n/useI18n";
@@ -41,6 +45,14 @@ interface BaseProps {
    *  text a one-way door with no way back. */
   docxMode?: "pages" | "flow";
   onDocxModeChange?: (mode: "pages" | "flow") => void;
+  /** This book's reader theme and its setter. The reader theme is per book and
+   *  independent of the app's global appearance; this panel is where it's
+   *  chosen (replacing the old global theme row, which now lives only in the
+   *  full Settings page as "App appearance"). Optional only so test harnesses
+   *  can mount the panel without a book; every real reader passes both, and
+   *  when omitted the picker falls back to the category's default + a no-op. */
+  readerThemeSel?: ReaderThemeSelection;
+  onReaderThemeChange?: (sel: ReaderThemeSelection) => void;
   t: Tweaks;
   setTweak: <K extends keyof Tweaks>(key: K, value: Tweaks[K]) => void;
   onClose?: () => void;
@@ -77,6 +89,8 @@ export function SettingsPanel(props: Props) {
     onOpenFullSettings,
     docxMode,
     onDocxModeChange,
+    readerThemeSel,
+    onReaderThemeChange,
   } = props;
   const { tr } = useI18n();
   // Narrow off `props` (not a destructured copy) so TypeScript carries the
@@ -97,10 +111,10 @@ export function SettingsPanel(props: Props) {
         value={t.uiLang}
         onChange={(v: UiLangPref) => setTweak("uiLang", v)}
       />
-      <ThemeField
+      <ReaderThemeField
         theme={theme}
-        pref={t.theme}
-        onChange={(p) => setTweak("theme", p)}
+        sel={readerThemeSel ?? categoryDefault(props.themeKey)}
+        onChange={onReaderThemeChange ?? (() => {})}
       />
       {(!fixed || docxMode != null) && (
         <TextColorField

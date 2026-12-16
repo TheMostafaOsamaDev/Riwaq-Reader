@@ -34,6 +34,7 @@ import {
   getSourceMeta,
 } from "../../sources/registry";
 import { useLoadedExtensions } from "../../sources/useExtensions";
+import { loadNovel, peekNovel, setNovel } from "../../sources/sessionCache";
 import {
   addNovelToLibrary,
   coverSrcFor,
@@ -216,11 +217,23 @@ export function NovelDetailView({
   // merges by URL.
   useEffect(() => {
     let cancelled = false;
-    setState({ loading: true, error: null, novel: null });
+    // Store-side opens (no library card behind them) seed from the session
+    // cache so backing out of this novel and reopening it — or just returning
+    // to a source homepage and in again — paints instantly instead of
+    // re-scraping. Library-card opens (libraryEntryIdProp is a string) keep
+    // reading their on-disk snapshot first, which is authoritative and works
+    // offline, so they skip the cache.
+    const cached =
+      libraryEntryIdProp === undefined ? peekNovel(sourceId, novelUrl) : null;
+    setState(
+      cached
+        ? { loading: false, error: null, novel: cached.value }
+        : { loading: true, error: null, novel: null },
+    );
     setChapterFlags(new Map());
 
     const fetchFromSource = async (src: Source) => {
-      const novel = await src.getNovel(novelUrl);
+      const novel = await loadNovel(src, sourceId, novelUrl);
       if (cancelled) return;
       if (libraryEntryIdProp) {
         // Library-backed: write the snapshot first so the merge
@@ -289,6 +302,10 @@ export function NovelDetailView({
             setState({ loading: false, error: null, novel: null });
           return;
         }
+        // Store-side with a fresh cache: the state was seeded above, so skip
+        // the refetch entirely. A stale (or absent) cache falls through and
+        // refreshes — keeping the seeded rows up meanwhile.
+        if (cached && !cached.stale) return;
         await fetchFromSource(source);
       } catch (e) {
         if (cancelled) return;
@@ -303,6 +320,17 @@ export function NovelDetailView({
       cancelled = true;
     };
   }, [source, novelUrl, sourceId, libraryEntryIdProp]);
+
+  // Keep the session cache in step with what's on screen for Store-side
+  // novels, so the streaming reader opened from here reuses this exact copy
+  // — including any lazy volume the user just expanded — instead of
+  // re-scraping getNovel (and every volume) a second time. Library-card
+  // opens persist to disk and the reader reads that, so they skip this.
+  useEffect(() => {
+    if (libraryEntryIdProp === undefined && state.novel) {
+      setNovel(sourceId, novelUrl, state.novel);
+    }
+  }, [state.novel, sourceId, novelUrl, libraryEntryIdProp]);
 
   // Look up whether this novel is already in the library. Skipped when
   // the parent passed `libraryEntryIdProp` (Library card open path);
