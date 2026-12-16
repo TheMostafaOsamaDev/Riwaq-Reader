@@ -141,6 +141,27 @@ export function SourceStreamReader({
   // book's own language, never from `dir` here.
   const { tr, dir } = useI18n();
 
+  // Per-book reader theme for this streaming read — the look of the PAGE, kept
+  // separate from the app appearance. Seeded from the current app theme, then
+  // persisted per novel in this reader's own localStorage state (mirrors a
+  // library book's BookState.readerTheme).
+  const [readerThemeSel, setReaderThemeSel] = useState<ReaderThemeSelection>(
+    () => categoryDefault(themeKey),
+  );
+  const { theme: readerTheme, themeKey: readerThemeKey } =
+    resolveReaderTheme(readerThemeSel);
+
+  // Drive the native status/notch bar from the reader theme while this reader is
+  // on screen (so a black OLED page isn't topped by a pale notch with invisible
+  // icons). Cleared on unmount so the shell falls back to the app appearance.
+  useEffect(() => {
+    onStatusBar?.({
+      bg: readerTheme.bg,
+      darkIcons: !isDarkTheme(readerThemeKey),
+    });
+    return () => onStatusBar?.(null);
+  }, [onStatusBar, readerTheme.bg, readerThemeKey]);
+
   // Novel-level load state. Three top-level slices because they all
   // change together: when the index page resolves, we set `novel`,
   // `book`, and `flat` in one render. Errors short-circuit all three.
@@ -167,24 +188,6 @@ export function SourceStreamReader({
   const [paragraphIndex, setParagraphIndex] = useState(0);
   const [paragraphOffset, setParagraphOffset] = useState(0);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
-  // This streamed novel's reader theme. Seeded from the app appearance
-  // (`themeKey`) until the reader picks one, then persisted with the rest of
-  // the session state. Independent of the app appearance, exactly like a
-  // library book's `BookState.readerTheme`.
-  const [readerThemeSel, setReaderThemeSel] = useState<ReaderThemeSelection>(
-    () => categoryDefault(themeKey),
-  );
-  const { theme: readerTheme, themeKey: readerThemeKey } =
-    resolveReaderTheme(readerThemeSel);
-  // Tell App what sits behind the phone status/nav bar while this reader is up,
-  // so a black (OLED) streamed page gets a black notch strip. Cleared on close.
-  useEffect(() => {
-    onStatusBar?.({
-      bg: readerTheme.bg,
-      darkIcons: !isDarkTheme(readerThemeKey),
-    });
-    return () => onStatusBar?.(null);
-  }, [onStatusBar, readerTheme.bg, readerThemeKey]);
   const [resumeParagraph, setResumeParagraph] = useState(0);
   const [resumeOffset, setResumeOffset] = useState(0);
   // The layout prop swaps MobileReader for DesktopReader below, and the fresh
