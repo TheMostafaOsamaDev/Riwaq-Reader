@@ -93,7 +93,9 @@ export function SectionCarousel({
             paddingBottom: 8,
             // Breathing room so the arrows don't sit on top of the end cards.
             paddingInline: 4,
-            // Draggable affordance; Embla swaps to grabbing during a drag.
+            // Draggable affordance. Static "grab": Embla moves the track but
+            // does not change the cursor, so there's no "grabbing" swap to
+            // claim here.
             cursor: "grab",
           }}
         >

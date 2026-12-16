@@ -93,13 +93,17 @@ export function DownloadQueueView({
   const interrupted = jobs
     .filter((j) => j.status === "interrupted")
     .sort((a, b) => b.updatedAt - a.updatedAt);
+  // Failed jobs get their own section (above Recent) so they're retryable in
+  // place — individually and in bulk — rather than sitting inert among the
+  // done/cancelled rows. The queue already supports retrying an errored job;
+  // this surfaces it.
+  const failed = jobs
+    .filter((j) => j.status === "error")
+    .sort((a, b) => b.updatedAt - a.updatedAt);
   const activeCount =
     activeConversions.length + activeDownloads.length + activeAdds.length;
   const recent = jobs
-    .filter(
-      (j) =>
-        j.status === "done" || j.status === "error" || j.status === "cancelled",
-    )
+    .filter((j) => j.status === "done" || j.status === "cancelled")
     .sort((a, b) => b.updatedAt - a.updatedAt);
 
   const asTab = layout === "mobile";
@@ -138,8 +142,14 @@ export function DownloadQueueView({
         showBack={!asTab || showBack}
         activeCount={activeCount}
         interruptedCount={interrupted.length}
+        failedCount={failed.length}
         onClose={onClose}
-        onClearCompleted={recent.length > 0 ? clearTerminals : undefined}
+        // clearTerminals drops every terminal job — done, cancelled AND
+        // failed — so offer it whenever any of those is present, not just
+        // the Recent rows.
+        onClearCompleted={
+          recent.length > 0 || failed.length > 0 ? clearTerminals : undefined
+        }
       />
       <div
         style={{
@@ -153,6 +163,7 @@ export function DownloadQueueView({
       >
         {activeCount === 0 &&
           interrupted.length === 0 &&
+          failed.length === 0 &&
           recent.length === 0 && (
             <div
               style={{
@@ -177,7 +188,7 @@ export function DownloadQueueView({
                   theme={theme}
                   variant="ghost"
                   size="sm"
-                  onClick={retryAll}
+                  onClick={() => retryAll("interrupted")}
                 >
                   {tr("downloads.retryAll")}
                 </Button>
@@ -185,6 +196,29 @@ export function DownloadQueueView({
             }
           >
             {interrupted.map((j) => (
+              <JobRow key={j.id} theme={theme} job={j} tr={tr} />
+            ))}
+          </Section>
+        )}
+        {failed.length > 0 && (
+          <Section
+            title={tr("downloads.sectionFailed")}
+            tone="warn"
+            theme={theme}
+            action={
+              failed.length > 1 ? (
+                <Button
+                  theme={theme}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => retryAll("error")}
+                >
+                  {tr("downloads.retryAll")}
+                </Button>
+              ) : null
+            }
+          >
+            {failed.map((j) => (
               <JobRow key={j.id} theme={theme} job={j} tr={tr} />
             ))}
           </Section>
@@ -249,6 +283,7 @@ interface HeaderProps {
   showBack?: boolean;
   activeCount: number;
   interruptedCount: number;
+  failedCount: number;
   onClose: () => void;
   /** Present when there's something to clear. Undefined hides the
    *  button rather than rendering a disabled one. */
@@ -261,6 +296,7 @@ function Header({
   showBack = true,
   activeCount,
   interruptedCount,
+  failedCount,
   onClose,
   onClearCompleted,
 }: HeaderProps) {
@@ -331,24 +367,43 @@ function Header({
           }}
         >
           {(() => {
-            const interruptedText = tr(
-              interruptedCount === 1
-                ? "downloads.interruptedOne"
-                : "downloads.interruptedOther",
-              { n: interruptedCount },
-            );
-            const activeText = tr(
-              activeCount === 1
-                ? "downloads.activeCountOne"
-                : "downloads.activeCountOther",
-              { n: activeCount },
-            );
+            // Build the status line from whatever needs attention, in
+            // priority order: things to act on (interrupted, failed) first,
+            // then in-progress, then the all-clear.
+            const parts: string[] = [];
             if (interruptedCount > 0) {
-              return activeCount > 0
-                ? `${interruptedText} · ${activeText}`
-                : interruptedText;
+              parts.push(
+                tr(
+                  interruptedCount === 1
+                    ? "downloads.interruptedOne"
+                    : "downloads.interruptedOther",
+                  { n: interruptedCount },
+                ),
+              );
             }
-            return activeCount === 0 ? tr("downloads.allCaughtUp") : activeText;
+            if (failedCount > 0) {
+              parts.push(
+                tr(
+                  failedCount === 1
+                    ? "downloads.failedCountOne"
+                    : "downloads.failedCountOther",
+                  { n: failedCount },
+                ),
+              );
+            }
+            if (activeCount > 0) {
+              parts.push(
+                tr(
+                  activeCount === 1
+                    ? "downloads.activeCountOne"
+                    : "downloads.activeCountOther",
+                  { n: activeCount },
+                ),
+              );
+            }
+            return parts.length > 0
+              ? parts.join(" · ")
+              : tr("downloads.allCaughtUp");
           })()}
         </div>
       </div>
@@ -540,7 +595,7 @@ function JobRow({
           <Icon name="close" size={14} />
         </button>
       )}
-      {job.status === "interrupted" && (
+      {(job.status === "interrupted" || job.status === "error") && (
         <button
           onClick={() => retryJob(job.id)}
           title={tr("common.retry")}

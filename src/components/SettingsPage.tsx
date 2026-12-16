@@ -35,6 +35,7 @@ import {
   Slider,
   TextColorField,
   ThemeField,
+  flattenEntriesForSearch,
   readingItems,
   renderEntries,
   type CategoryKey,
@@ -397,6 +398,52 @@ export function SettingsPage({
     },
   ];
 
+  // The look-and-feel pickers behind the Appearance "Personalize" disclosure.
+  // Defined out here so the same list feeds both the disclosure body and the
+  // entry's `children` (the search index) without being written twice.
+  const personalizeEntries: SettingEntry[] = [
+    // The home bar exists only in the phone layout, so on desktop the picker
+    // would change nothing on screen. A desktop window narrowed into the
+    // phone layout gets it back.
+    ...(isMobile
+      ? [
+          {
+            id: "homeBar",
+            label: tr("settings.homeBar"),
+            node: (
+              <HomeBarField
+                theme={theme}
+                value={t.homeBar}
+                onChange={(v) => setTweak("homeBar", v)}
+              />
+            ),
+          },
+        ]
+      : []),
+    {
+      id: "heroStyle",
+      label: tr("settings.heroStyle"),
+      node: (
+        <HeroStyleField
+          theme={theme}
+          value={t.heroStyle}
+          onChange={(v) => setTweak("heroStyle", v)}
+        />
+      ),
+    },
+    {
+      id: "readerBar",
+      label: tr("settings.readerBar"),
+      node: (
+        <ReaderBarField
+          theme={theme}
+          value={t.readerBar}
+          onChange={(v) => setTweak("readerBar", v)}
+        />
+      ),
+    },
+  ];
+
   // ── build every category's entries (also the search index) ────────────────
   const entriesByCat: Record<CategoryKey, SettingEntry[]> = {
     appearance: [
@@ -443,54 +490,17 @@ export function SettingsPage({
       {
         id: "personalize",
         label: tr("settings.personalize"),
+        // Same list drives the disclosure body AND the search index (via
+        // `children`), so a query like "reader bar" still reaches these even
+        // though they sit one tap behind the disclosure.
+        children: personalizeEntries,
         node: (
           <Disclosure
             theme={theme}
             label={tr("settings.personalize")}
             icon={<Icon name="settings" size={16} />}
           >
-            {renderEntries([
-              // The home bar exists only in the phone layout, so on desktop
-              // the picker would change nothing on screen. A desktop window
-              // narrowed into the phone layout gets it back.
-              ...(isMobile
-                ? [
-                    {
-                      id: "homeBar",
-                      label: tr("settings.homeBar"),
-                      node: (
-                        <HomeBarField
-                          theme={theme}
-                          value={t.homeBar}
-                          onChange={(v) => setTweak("homeBar", v)}
-                        />
-                      ),
-                    },
-                  ]
-                : []),
-              {
-                id: "heroStyle",
-                label: tr("settings.heroStyle"),
-                node: (
-                  <HeroStyleField
-                    theme={theme}
-                    value={t.heroStyle}
-                    onChange={(v) => setTweak("heroStyle", v)}
-                  />
-                ),
-              },
-              {
-                id: "readerBar",
-                label: tr("settings.readerBar"),
-                node: (
-                  <ReaderBarField
-                    theme={theme}
-                    value={t.readerBar}
-                    onChange={(v) => setTweak("readerBar", v)}
-                  />
-                ),
-              },
-            ])}
+            {renderEntries(personalizeEntries)}
           </Disclosure>
         ),
       },
@@ -817,6 +827,9 @@ export function SettingsPage({
             {
               id: "diagnostics",
               label: tr("settings.diagnostics"),
+              // Flattened into the search index so "verbose", "export", etc.
+              // remain findable behind this disclosure.
+              children: diagnosticsEntries,
               node: (
                 <Disclosure
                   theme={theme}
@@ -846,7 +859,7 @@ export function SettingsPage({
   const results = searching
     ? CATEGORY_ORDER.map((c) => ({
         cat: c,
-        entries: entriesByCat[c].filter(
+        entries: flattenEntriesForSearch(entriesByCat[c]).filter(
           // Group-header rows (grp-*) are dividers, not settings — keep them
           // out of search results so a query can't surface a lone heading.
           (e) => !e.id.startsWith("grp-") && e.label.toLowerCase().includes(q),

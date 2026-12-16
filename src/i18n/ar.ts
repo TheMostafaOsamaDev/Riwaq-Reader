@@ -558,7 +558,10 @@ export const ar: Messages = {
   "downloads.emptyState":
     "لا توجد تنزيلات بعد. اضغط على أيقونة التنزيل في أي فصل لحفظه دون اتصال، أو استخدم “حفظ كتاب غير متصل” من صفحة تفاصيل الرواية لتضمينه في مكتبتك.",
   "downloads.sectionInterrupted": "متوقفة",
+  "downloads.sectionFailed": "فشلت",
   "downloads.retryAll": "إعادة محاولة الكل",
+  "downloads.failedCountOne": "{n} فشل",
+  "downloads.failedCountOther": "{n} فشلت",
   "downloads.sectionSavingOffline": "جارٍ الحفظ ككتاب غير متصل",
   "downloads.sectionAddingToLibrary": "جارٍ الإضافة إلى المكتبة",
   "downloads.sectionDownloading": "جارٍ تنزيل الفصول",

@@ -638,7 +638,10 @@ export const en = {
   "downloads.emptyState":
     'No downloads yet. Tap the download icon on any chapter to save it offline, or use "Save as offline book" from a novel\'s detail page to bake it into your library.',
   "downloads.sectionInterrupted": "Interrupted",
+  "downloads.sectionFailed": "Failed",
   "downloads.retryAll": "Retry all",
+  "downloads.failedCountOne": "{n} failed",
+  "downloads.failedCountOther": "{n} failed",
   "downloads.sectionSavingOffline": "Saving as offline book",
   "downloads.sectionAddingToLibrary": "Adding to library",
   "downloads.sectionDownloading": "Downloading chapters",

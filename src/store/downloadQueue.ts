@@ -615,21 +615,47 @@ export function retry(jobId: string): void {
   pump();
 }
 
-/** Re-queue every job that's currently interrupted or errored.
- *  Used by the queue page's "Retry all" affordance. */
-export function retryAll(): void {
+/** Re-queue jobs the user needs to re-run. With no argument, both the
+ *  interrupted (app was killed) and errored (ran and failed) jobs; pass
+ *  `only` to re-arm just one group, so the Downloads page's two "Retry all"
+ *  buttons each act on their own section. */
+export function retryAll(only?: "interrupted" | "error"): void {
   // Snapshot first: setStatus mutates job.status, and re-arming an errored
   // job must go through setStatus so the lifetime resolvedCounters get
   // decremented (a bulk-retried failure that later succeeds must not be
   // counted as both failed and done).
-  const toRearm = state.jobs.filter(
-    (j) => j.status === "interrupted" || j.status === "error",
+  const toRearm = state.jobs.filter((j) =>
+    only
+      ? j.status === only
+      : j.status === "interrupted" || j.status === "error",
   );
   for (const j of toRearm) {
     delete (j as { error?: string }).error;
     setStatus(j, "queued");
   }
   pump();
+}
+
+/** Test-only: force pacing + retry to deterministic values and clear any
+ *  pending pump timer, so one test's spacing/cooldown/backoff can't sleep
+ *  the suite or leak into the next case. Defaults disable the throttle
+ *  (requestSpacingMs 0 → synchronous pump) and zero the backoff. Does not
+ *  touch `state.jobs` — callers reset those themselves. */
+export function __resetQueueForTests(opts?: {
+  requestSpacingMs?: number;
+  retryBaseMs?: number;
+  rateLimitCooldownMs?: number;
+}): void {
+  requestSpacingMs = opts?.requestSpacingMs ?? 0;
+  retryBaseMs = opts?.retryBaseMs ?? 0;
+  rateLimitCooldownMs = opts?.rateLimitCooldownMs ?? 15_000;
+  nextDispatchAt = 0;
+  concurrency = 2;
+  wifiOnly = false;
+  if (pumpTimer) {
+    clearTimeout(pumpTimer);
+    pumpTimer = null;
+  }
 }
 
 export function subscribe(listener: Listener): () => void {
@@ -662,6 +688,82 @@ export function activeChapterSet(
   return out;
 }
 
+// ── pacing + retry ───────────────────────────────────────────────────────
+
+/** Automatic-retry budget for an atomic network job (chapter / cover): the
+ *  first attempt plus up to this-many-minus-one retries. Most "failed" rows
+ *  in a big batch are one-off network blips, so a couple of backed-off
+ *  retries clear them without the user touching anything. */
+const MAX_DOWNLOAD_ATTEMPTS = 3;
+
+/** Backoff base, test-overridable via __resetQueueForTests so the suite
+ *  doesn't actually sleep. */
+let retryBaseMs = 800;
+
+/** Full-jittered exponential backoff for retry `attempt` (1 = first retry).
+ *  Jitter so a batch that all trip at once doesn't retry in lockstep and
+ *  re-hammer the source on the same tick. Capped so a late attempt can't
+ *  strand the queue for long. */
+function retryBackoffMs(attempt: number): number {
+  const capped = Math.min(retryBaseMs * 2 ** (attempt - 1), 8_000);
+  return Math.round(capped * (0.5 + Math.random() * 0.5));
+}
+
+/** Minimum gap between starting one job's network work and the next's — a
+ *  politeness throttle so bounded concurrency doesn't translate into
+ *  back-to-back bursts that trip a source's rate limiter or soft-ban.
+ *  Test-overridable to 0 for synchronous, deterministic pumping. */
+let requestSpacingMs = 300;
+
+/** How long to hold ALL dispatch after a source answers with a rate-limit
+ *  (HTTP 429 / "too many requests"), so we back off instead of digging the
+ *  hole deeper. One shared cooldown — a 429 from any source means the
+ *  network (or a shared proxy) wants us to slow down. Test-overridable so a
+ *  cooldown test needn't wait the real 15s. */
+let rateLimitCooldownMs = 15_000;
+
+/** Earliest wall-clock time pump() may start the next job. Advanced by
+ *  `requestSpacingMs` on each dispatch and jumped forward by a rate-limit
+ *  cooldown. 0 (the default, and the test value) means "no wait", which
+ *  keeps pump() fully synchronous. */
+let nextDispatchAt = 0;
+
+/** The single coalesced timer that re-runs pump() when dispatch is held for
+ *  spacing or a cooldown. At most one outstanding at a time. */
+let pumpTimer: ReturnType<typeof setTimeout> | null = null;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** A failure worth an automatic retry: a server-side 5xx, a 408 (request
+ *  timeout) or 429 (rate-limited), or a connection-level error (timeout,
+ *  DNS, reset, refused) that carries no HTTP status. NOT transient: a lapsed
+ *  session (the user must re-verify), any other 4xx (the server won't change
+ *  its mind), or a message we don't recognise — retrying those just burns
+ *  requests and delays an error the user has to act on. Mirrors the error
+ *  shapes the Rust fetch layer and host.ts produce ("HTTP <code> for …" and
+ *  reqwest's connection strings). */
+export function isTransientDownloadError(message: string): boolean {
+  if (isSessionExpiredError(message)) return false;
+  const m = message.toLowerCase();
+  const http = m.match(/\bhttp (\d{3})\b/);
+  if (http) {
+    const code = Number(http[1]);
+    if (code === 408 || code === 429) return true;
+    return code >= 500 && code <= 599;
+  }
+  return /timed out|timeout|connection|connect error|dns error|error sending request|network error|reset by peer|broken pipe|temporarily unavailable/.test(
+    m,
+  );
+}
+
+/** A rate-limit signal specifically — triggers the shared dispatch cooldown
+ *  on top of the ordinary retry. */
+export function isRateLimitError(message: string): boolean {
+  return /\bhttp 429\b|too many requests/i.test(message);
+}
+
 // ── worker pump ────────────────────────────────────────────────────────────
 
 /** Set how many chapter downloads may run at once. Clamped to 1-5 and
@@ -686,12 +788,32 @@ export function setWifiOnlyDownloads(on: boolean): void {
 }
 
 function pump() {
+  // Any synchronous progress here supersedes a pending timer; a fresh one is
+  // re-armed below if we still need to wait.
+  if (pumpTimer) {
+    clearTimeout(pumpTimer);
+    pumpTimer = null;
+  }
   while (runningCount < concurrency) {
     const job = state.jobs.find((j) => j.status === "queued");
     if (!job) return;
     // Hold on a metered link when wifi-only is on. Return (not
     // continue) so the while loop doesn't spin on the same queued job.
     if (meteredHold()) return;
+    // Politeness throttle / rate-limit cooldown: if it isn't time to start
+    // another job yet, come back exactly when it is. Return (not continue)
+    // so the loop doesn't spin. With no spacing and no cooldown (the test
+    // config) nextDispatchAt stays in the past and this never fires, so the
+    // pump keeps its original synchronous behaviour.
+    const now = Date.now();
+    if (now < nextDispatchAt) {
+      pumpTimer = setTimeout(() => {
+        pumpTimer = null;
+        pump();
+      }, nextDispatchAt - now);
+      return;
+    }
+    nextDispatchAt = now + requestSpacingMs;
     runningCount++;
     setStatus(job, "running", { progress: 0.02 });
     runJob(job)
@@ -706,61 +828,123 @@ function pump() {
 }
 
 async function runJob(job: DownloadJob): Promise<void> {
-  try {
-    if (cancelled.has(job.id)) {
-      cancelled.delete(job.id);
-      setStatus(job, "cancelled");
+  // Atomic network jobs (one chapter, one cover) are safe to re-run whole on
+  // a transient failure — writeChapterContent / saveNovelCover overwrite, so
+  // a retry is idempotent. Conversions are excluded: they are long and
+  // composite with their own resume (producedEntryIds), so a blanket restart
+  // here would redo already-saved volumes; they stay single-shot + manual
+  // Retry.
+  const retriable = job.kind === "chapter" || job.kind === "library-add";
+  let attempt = 1;
+  for (;;) {
+    try {
+      if (cancelled.has(job.id)) {
+        cancelled.delete(job.id);
+        setStatus(job, "cancelled");
+        return;
+      }
+      switch (job.kind) {
+        case "chapter":
+          await runChapterJob(job);
+          break;
+        case "conversion":
+          await runConversionJob(job);
+          break;
+        case "library-add":
+          await runLibraryAddJob(job);
+          break;
+        default: {
+          // Unlike bumpResolved, an unhandled kind here must not fall
+          // through to the "done" path below — that would report a job
+          // that never ran as finished, which is trusted output. Throwing
+          // is caught by this function's own try/catch and lands the job
+          // as "error" instead. The `never` assignment is what makes a
+          // future kind missing a case a compile error rather than a
+          // silent fall-through: TypeScript only checks exhaustiveness at
+          // an assignment target, not merely from an absent case in a
+          // void-returning switch.
+          const exhaustiveCheck: never = job;
+          throw new Error(
+            `runJob: unhandled job kind "${(exhaustiveCheck as DownloadJob).kind}"`,
+          );
+        }
+      }
+      if (cancelled.has(job.id)) {
+        cancelled.delete(job.id);
+        setStatus(job, "cancelled");
+        return;
+      }
+      // A job got through, so the session is healthy again — let a later
+      // lapse raise a fresh notification.
+      resetSessionExpiredNotices();
+      setStatus(job, "done", { progress: 1 });
       return;
-    }
-    switch (job.kind) {
-      case "chapter":
-        await runChapterJob(job);
-        break;
-      case "conversion":
-        await runConversionJob(job);
-        break;
-      case "library-add":
-        await runLibraryAddJob(job);
-        break;
-      default: {
-        // Unlike bumpResolved, an unhandled kind here must not fall
-        // through to the "done" path below — that would report a job
-        // that never ran as finished, which is trusted output. Throwing
-        // is caught by this function's own try/catch and lands the job
-        // as "error" instead. The `never` assignment is what makes a
-        // future kind missing a case a compile error rather than a
-        // silent fall-through: TypeScript only checks exhaustiveness at
-        // an assignment target, not merely from an absent case in a
-        // void-returning switch.
-        const exhaustiveCheck: never = job;
-        throw new Error(
-          `runJob: unhandled job kind "${(exhaustiveCheck as DownloadJob).kind}"`,
+    } catch (e) {
+      if (e instanceof CancelledError) {
+        cancelled.delete(job.id);
+        setStatus(job, "cancelled");
+        return;
+      }
+      const message = e instanceof Error ? e.message : String(e);
+      // A lapsed browser session isn't a normal failure: nothing retries
+      // its way out of it, the user has to complete the check. Tell them,
+      // since downloads usually run with the app in the background.
+      if (isSessionExpiredError(message)) {
+        void notifySessionExpired(message);
+      }
+      // A rate-limit answer backs off ALL dispatch, not just this job —
+      // retrying faster is exactly what a 429 is asking us not to do.
+      if (isRateLimitError(message)) {
+        nextDispatchAt = Math.max(
+          nextDispatchAt,
+          Date.now() + rateLimitCooldownMs,
         );
       }
-    }
-    if (cancelled.has(job.id)) {
-      cancelled.delete(job.id);
-      setStatus(job, "cancelled");
+      // Automatic retry for a transient blip. The job stays "running" (no
+      // error surfaced) through the backoff so the row and the notification
+      // keep reading as in-progress rather than flashing failed-then-busy.
+      if (
+        retriable &&
+        !cancelled.has(job.id) &&
+        attempt < MAX_DOWNLOAD_ATTEMPTS &&
+        isTransientDownloadError(message)
+      ) {
+        attempt++;
+        job.progress = 0.02;
+        job.updatedAt = Date.now();
+        emit();
+        // Honour the dispatch gate on retries too. A 429 just pushed
+        // nextDispatchAt out by the rate-limit cooldown; re-fetching the same
+        // source before then would compound the very 429 this backoff exists
+        // to defuse (and pump()'s gate only holds NEW jobs, not this in-worker
+        // loop). Wait for whichever is longer — the job's own backoff or the
+        // shared spacing/cooldown.
+        await sleep(
+          Math.max(retryBackoffMs(attempt - 1), nextDispatchAt - Date.now()),
+        );
+        if (cancelled.has(job.id)) {
+          cancelled.delete(job.id);
+          setStatus(job, "cancelled");
+          return;
+        }
+        // Claim the next dispatch slot so other jobs stay spaced behind this
+        // retry's fetch, exactly as a fresh dispatch through pump() would.
+        nextDispatchAt = Date.now() + requestSpacingMs;
+        continue;
+      }
+      // Terminal failure. `cancelled.delete` both clears the flag and tells
+      // us whether the user had cancelled this job: if its fetch rejected
+      // with a NON-CancelledError before the next cooperative poll could
+      // throw one, honour the cancel (land it "cancelled", not a spurious
+      // "error") — and either way the id can't dangle in the set for the
+      // life of the process.
+      if (cancelled.delete(job.id)) {
+        setStatus(job, "cancelled");
+        return;
+      }
+      setStatus(job, "error", { error: message });
       return;
     }
-    // A job got through, so the session is healthy again — let a later
-    // lapse raise a fresh notification.
-    resetSessionExpiredNotices();
-    setStatus(job, "done", { progress: 1 });
-  } catch (e) {
-    if (e instanceof CancelledError) {
-      cancelled.delete(job.id);
-      setStatus(job, "cancelled");
-      return;
-    }
-    const message = e instanceof Error ? e.message : String(e);
-    // A lapsed browser session isn't a normal failure: nothing retries
-    // its way out of it, the user has to complete the check. Tell them,
-    // since downloads usually run with the app in the background.
-    if (isSessionExpiredError(message)) {
-      void notifySessionExpired(message);
-    }
-    setStatus(job, "error", { error: message });
   }
 }
 

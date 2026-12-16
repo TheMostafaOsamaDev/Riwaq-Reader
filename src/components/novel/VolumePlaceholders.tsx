@@ -1,5 +1,6 @@
 import type { Theme } from "../../styles/tokens";
 import { useI18n } from "../../i18n/useI18n";
+import { ThemedSkeleton } from "../Skeleton";
 
 export interface VolumeChaptersSkeletonProps {
   theme: Theme;
@@ -8,16 +9,21 @@ export interface VolumeChaptersSkeletonProps {
 
 /** Placeholder rows shown inside an expanded but still-loading lazy
  *  volume. Mirrors the row layout the real chapter list uses (number
- *  on the left, title bar in the middle, trailing space for the
- *  download icon) so the swap-in feels smooth.
+ *  on the left, title bar in the middle) so the swap-in feels smooth.
  *
- *  Row count is capped at the volume's reported chapterCount when
- *  it's small (so we don't render 459 ghost rows for vol 10 of
- *  Shadow Slave) and clamped to a sane default otherwise. */
+ *  Two deliberate choices make this read as "loading" rather than as a
+ *  blank/broken pane:
+ *   - It uses `ThemedSkeleton`, which carries the app-wide shimmer
+ *     (`.riwaq-skeleton` in global.css). The old static grey bars sat
+ *     motionless and were easy to mistake for a layout glitch.
+ *   - The row count is clamped and the whole block is capped to the same
+ *     ~360px the real (virtualized) chapter list scrolls within, so the
+ *     placeholder never grows taller than the content it stands in for. */
 export function VolumeChaptersSkeleton({
   theme,
   rows,
 }: VolumeChaptersSkeletonProps) {
+  const n = Math.min(Math.max(3, rows), 9);
   return (
     <ul
       style={{
@@ -25,9 +31,11 @@ export function VolumeChaptersSkeleton({
         margin: 0,
         padding: "4px 0 8px",
         borderTop: `0.5px solid ${theme.rule}`,
+        maxHeight: 360,
+        overflow: "hidden",
       }}
     >
-      {Array.from({ length: Math.max(3, rows) }).map((_, i) => (
+      {Array.from({ length: n }).map((_, i) => (
         <li
           key={i}
           style={{
@@ -37,24 +45,15 @@ export function VolumeChaptersSkeleton({
             padding: "10px 14px 10px 32px",
           }}
         >
-          <span
-            style={{
-              width: 22,
-              height: 9,
-              borderRadius: 4,
-              background: theme.chrome,
-              flexShrink: 0,
-              opacity: 0.7,
-            }}
-          />
-          <span
-            style={{
-              flex: 1,
-              height: 11,
-              borderRadius: 4,
-              background: theme.chrome,
-              opacity: 0.5 + Math.random() * 0.2,
-            }}
+          <ThemedSkeleton theme={theme} width={22} height={9} radius={4} />
+          {/* Deterministic width variation (index-based, not Math.random)
+              so the bars look like real titles without jittering on every
+              re-render — this component re-renders on each download tick. */}
+          <ThemedSkeleton
+            theme={theme}
+            width={`${58 + ((i * 17) % 34)}%`}
+            height={11}
+            radius={4}
           />
         </li>
       ))}

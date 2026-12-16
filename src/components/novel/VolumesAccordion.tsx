@@ -1085,7 +1085,21 @@ export function VolumesAccordion({
                     />
                   );
                 }
-                if (isLoading && empty) {
+                // Expanding a lazy volume sets `open` this render, but the
+                // fetch (and so `loadingVolumes`) only starts in the effect
+                // that runs AFTER it. Treating that gap as "not loading"
+                // returned null — a blank pane that read as a bug. So a lazy
+                // volume that is about to load counts as loading right away.
+                // The chapterCount/expandedRef guards keep a genuinely-empty
+                // volume (0 chapters, or one already fetched empty) from
+                // showing the skeleton forever.
+                const willLoad =
+                  empty &&
+                  isLazy &&
+                  !!source &&
+                  (v.chapterCount ?? 0) !== 0 &&
+                  !expandedRef.current.has(v.id);
+                if (empty && (isLoading || willLoad)) {
                   return (
                     <VolumeChaptersSkeleton
                       theme={theme}
