@@ -1,19 +1,15 @@
 // Horizontal-scrolling row of novel cards with left/right arrow buttons.
 //
-// The arrows fade in/out based on whether there's anything to scroll to
-// in that direction — when the user is at the start, the left arrow
-// hides; at the end, the right arrow hides. Click an arrow to scroll
-// by ~4 card widths smooth-style. Touch/wheel scroll still works
-// natively; the arrows are an additional affordance, not a replacement.
+// Built on Embla Carousel (embla-carousel-react) — the same engine HeroUI Pro's
+// carousel uses. Embla owns the hard parts that a hand-rolled scroller kept
+// getting wrong: buttery pointer dragging with real flick momentum, correct RTL
+// in every browser engine, and edge detection for the arrows. We only supply the
+// "multiple slides" layout (callers size each slide) and our own themed arrows.
+// Touch and trackpad/wheel still work; the arrows are an extra affordance.
 
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import useEmblaCarousel from "embla-carousel-react";
 import type { Theme } from "../styles/tokens";
 import { Icon } from "./Icon";
 import { useI18n } from "../i18n/useI18n";
@@ -21,19 +17,16 @@ import { Z_LOCAL } from "../styles/tokens";
 
 interface Props {
   theme: Theme;
-  /** RTL-aware. When the section's source language is RTL the arrows
-   *  swap visually (the "next" arrow points left, "previous" right) so
-   *  pressing right-arrow always scrolls toward the right edge of the
-   *  viewport regardless of language. */
+  /** Whether the UI language direction is RTL. Passed to Embla so dragging,
+   *  momentum and the prev/next edges all run in reading order. */
   rtl?: boolean;
-  /** How far to advance per arrow click, in pixels. Default: ~3 cards
-   *  worth (140px card width + 14px gap × 3 = 462). */
+  /** Accepted for API compatibility with earlier callers; Embla advances by the
+   *  visible slides, so an explicit step is no longer needed. */
   step?: number;
-  /** Width of one card slot — used to compute the snap target. The
-   *  carousel doesn't render cards itself; callers do via children. */
+  /** Accepted for API compatibility; Embla measures slide widths from the
+   *  children the caller renders, so this is unused. */
   cardWidth?: number;
-  /** Gap between cards, matched against the carousel's own gap so the
-   *  scroll math lands on a card edge. */
+  /** Gap between cards. */
   gap?: number;
   children: ReactNode;
 }
@@ -41,125 +34,71 @@ interface Props {
 export function SectionCarousel({
   theme,
   rtl = false,
-  step,
-  cardWidth = 140,
   gap = 14,
   children,
 }: Props) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  // Logical, not physical: "start" is the right-hand edge under RTL.
-  const [canScrollToStart, setCanScrollToStart] = useState(false);
-  const [canScrollToEnd, setCanScrollToEnd] = useState(false);
-  const stepPx = step ?? (cardWidth + gap) * 3;
+  const [emblaRef, emblaApi] = useEmblaCarousel({
+    // "Multiple slides": the viewport shows as many fixed-width slides as fit;
+    // the caller sizes each slide. align:start keeps the row left/right-flush.
+    align: "start",
+    containScroll: "trimSnaps",
+    // Free momentum scrolling — glides and coasts like native touch, no hard
+    // snap-to-card jump (the jump was the complaint with the old scroller).
+    dragFree: true,
+    // Arrow clicks advance by a page of visible slides.
+    slidesToScroll: "auto",
+    direction: rtl ? "rtl" : "ltr",
+  });
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(false);
 
-  // Recompute arrow visibility on scroll + on mount + on resize. The
-  // resize observer catches the case where window-resize changes how
-  // much fits on screen.
-  const recompute = useCallback(() => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    const max = el.scrollWidth - el.clientWidth;
-    // In an RTL container, scrollLeft is 0 at the right edge and goes
-    // negative as the user scrolls toward the left content — except in
-    // older WebKit where it grows positive. Normalize to "distance from
-    // visual start" so the math reads the same in both directions.
-    const sl = el.scrollLeft;
-    const distFromStart = rtl ? Math.abs(sl) : sl;
-    const distFromEnd = max - distFromStart;
-    // Tiny floating-point tolerance — scrolling to the absolute edge
-    // can land at e.g. 0.5px due to subpixel layout.
-    setCanScrollToStart(distFromStart > 2);
-    setCanScrollToEnd(distFromEnd > 2);
-  }, [rtl]);
-
-  // Run the first measure in a layout effect so we read scrollWidth
-  // *after* the browser has laid out children but *before* paint —
-  // prevents an initial flash of "both arrows visible" before the
-  // measurement catches up. The follow-up rAF + scheduled retry covers
-  // the case where children's intrinsic widths depend on async-loading
-  // images, so scrollWidth grows after our first read.
-  useLayoutEffect(() => {
-    recompute();
-    const raf = requestAnimationFrame(recompute);
-    const t1 = window.setTimeout(recompute, 60);
-    const t2 = window.setTimeout(recompute, 400);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-    };
-  }, [recompute]);
+  // Embla reports edges in reading order, so canScrollPrev is the logical start
+  // in both LTR and RTL — no manual scrollLeft-convention math any more.
+  const onSelect = useCallback(() => {
+    if (!emblaApi) return;
+    setCanPrev(emblaApi.canScrollPrev());
+    setCanNext(emblaApi.canScrollNext());
+  }, [emblaApi]);
 
   useEffect(() => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    const onScroll = () => recompute();
-    el.addEventListener("scroll", onScroll, { passive: true });
-    // Observe both the scroller AND its first child so that we react
-    // to children growing (e.g., images decoding) and not just the
-    // viewport changing.
-    const ro = new ResizeObserver(recompute);
-    ro.observe(el);
-    for (const child of Array.from(el.children)) {
-      ro.observe(child);
-    }
-    // MutationObserver picks up children being added/removed (e.g.,
-    // when the parent re-renders the section's cards). Re-run measure
-    // then.
-    const mo = new MutationObserver(recompute);
-    mo.observe(el, { childList: true, subtree: false });
+    if (!emblaApi) return;
+    onSelect();
+    emblaApi.on("select", onSelect).on("reInit", onSelect);
     return () => {
-      el.removeEventListener("scroll", onScroll);
-      ro.disconnect();
-      mo.disconnect();
+      emblaApi.off("select", onSelect).off("reInit", onSelect);
     };
-  }, [recompute]);
-
-  const scrollByDir = useCallback(
-    (edge: "start" | "end") => {
-      const el = scrollerRef.current;
-      if (!el) return;
-      // The edges are logical; scrollLeft runs the other way in an RTL
-      // container (0 at the start, negative toward the end), so the sign
-      // flips with the direction.
-      const signed = (edge === "end" ? 1 : -1) * stepPx * (rtl ? -1 : 1);
-      el.scrollBy({ left: signed, behavior: "smooth" });
-    },
-    [rtl, stepPx],
-  );
+  }, [emblaApi, onSelect]);
 
   return (
     <div style={{ position: "relative" }}>
       <ArrowButton
         theme={theme}
         edge="start"
-        visible={canScrollToStart}
-        onClick={() => scrollByDir("start")}
+        visible={canPrev}
+        onClick={() => emblaApi?.scrollPrev()}
       />
       <ArrowButton
         theme={theme}
         edge="end"
-        visible={canScrollToEnd}
-        onClick={() => scrollByDir("end")}
+        visible={canNext}
+        onClick={() => emblaApi?.scrollNext()}
       />
-      <div
-        ref={scrollerRef}
-        className="no-scrollbar"
-        style={{
-          display: "flex",
-          gap,
-          overflowX: "auto",
-          overflowY: "hidden",
-          paddingBottom: 8,
-          scrollSnapType: "x proximity",
-          scrollBehavior: "smooth",
-          // Padding for the arrow buttons so they don't cover the first
-          // / last card — only applies when an arrow is visible, so the
-          // padding is symmetric to keep layout stable.
-          paddingInline: 4,
-        }}
-      >
-        {children}
+      {/* Viewport: clips the off-screen slides. Embla translates the track. */}
+      <div ref={emblaRef} style={{ overflow: "hidden" }}>
+        {/* Track: the flex row of slides (the caller's children). */}
+        <div
+          style={{
+            display: "flex",
+            gap,
+            paddingBottom: 8,
+            // Breathing room so the arrows don't sit on top of the end cards.
+            paddingInline: 4,
+            // Draggable affordance; Embla swaps to grabbing during a drag.
+            cursor: "grab",
+          }}
+        >
+          {children}
+        </div>
       </div>
     </div>
   );
