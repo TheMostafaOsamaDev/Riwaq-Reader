@@ -177,7 +177,11 @@ CMAKE
   local jobs="${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}"
   cmake --build "$build" --config Release --parallel "$jobs"
   # Only a final link would pull re2 in, and there is none here.
-  cmake --build "$build" --config Release --parallel "$jobs" --target re2
+  # Visual Studio looks for a bare name in the top folder only, so there it is
+  # given with its path (CMake adds .vcxproj).
+  local re2=re2
+  case "$target" in *windows*) re2=_deps/re2-build/re2 ;; esac
+  cmake --build "$build" --config Release --parallel "$jobs" --target "$re2"
 
   merge "$target" "$build" "$lib"
   check "$target" "$build" "$lib"
