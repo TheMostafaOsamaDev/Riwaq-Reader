@@ -72,19 +72,9 @@ describe("decideOwner", () => {
   it("only a plain vertical list scroll is a 'scroll'", () => {
     const down = { ...base, dy: 10, bodyScrollTop: 40 };
     expect(decideOwner({ ...down, dx: 12 })).toBe("pass");
-    expect(decideOwner({ ...down, kind: "slider", dx: 8 })).toBe("pass");
     expect(decideOwner({ ...down, kind: "editing" })).toBe("pass");
     expect(decideOwner({ ...down, region: "nested" })).toBe("pass");
     expect(decideOwner({ ...down, cancelable: false })).toBe("pass");
-  });
-
-  it("a slider is claimed only by a clearly vertical move", () => {
-    expect(decideOwner({ ...base, kind: "slider", dx: 6, dy: -10 })).toBe(
-      "pass",
-    );
-    expect(decideOwner({ ...base, kind: "slider", dx: 3, dy: -20 })).toBe(
-      "sheet",
-    );
   });
 
   it("a non-expandable sheet claims up only when its body can't scroll", () => {
@@ -181,7 +171,7 @@ describe("DOM helpers", () => {
     expect(classifyTarget(input, body).kind).toBe("editing");
   });
 
-  it("contenteditable and data-no-drag are editing; range inputs are sliders", () => {
+  it("contenteditable and data-no-drag are editing; a slider is ordinary content", () => {
     build();
     const ce = document.createElement("div");
     ce.setAttribute("contenteditable", "true");
@@ -194,8 +184,8 @@ describe("DOM helpers", () => {
     body.append(ce, noDrag, range, roleSlider);
     expect(classifyTarget(ce, body).kind).toBe("editing");
     expect(classifyTarget(noDrag, body).kind).toBe("editing");
-    expect(classifyTarget(range, body).kind).toBe("slider");
-    expect(classifyTarget(roleSlider, body).kind).toBe("slider");
+    expect(classifyTarget(range, body).kind).toBe("plain");
+    expect(classifyTarget(roleSlider, body).kind).toBe("plain");
   });
 
   it("readTranslateY reads the box's current vertical offset", () => {

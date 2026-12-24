@@ -584,6 +584,24 @@ input[type="range"] {
   background: transparent;
   cursor: pointer;
 }
+/* The bottom sheet's lift. At full there is nothing above it to stand off
+   from, and a shadow on the cap would still read as a card. */
+[data-sheet-box] {
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.25);
+  transition: box-shadow 160ms ease-out;
+}
+[data-sheet-box][data-full] {
+  box-shadow: none;
+}
+/* The element around a slider takes its pointers (hooks/useSliderGesture.ts):
+   the browser scrolls what goes vertical, the hook gets what goes sideways. */
+[data-slider-track] {
+  touch-action: pan-y;
+  cursor: pointer;
+}
+[data-slider-track] > input[type="range"] {
+  pointer-events: none;
+}
 /* Replaced by a ring on the thumb below — a 44px outline around the whole
    track reads as a stray box rather than as focus on the handle. */
 input[type="range"]:focus {
@@ -621,7 +639,7 @@ input[type="range"]::-webkit-slider-thumb {
   cursor: pointer;
   transition: transform 140ms ease-out;
 }
-input[type="range"]:active::-webkit-slider-thumb {
+[data-slider-track][data-dragging] > input[type="range"]::-webkit-slider-thumb {
   transform: scale(1.14);
 }
 input[type="range"]:focus-visible::-webkit-slider-thumb {
@@ -653,7 +671,8 @@ input[type="range"]::-moz-range-thumb {
   input[type="range"]::-webkit-slider-thumb {
     transition: none;
   }
-  input[type="range"]:active::-webkit-slider-thumb {
+  [data-slider-track][data-dragging]
+    > input[type="range"]::-webkit-slider-thumb {
     transform: none;
   }
 }

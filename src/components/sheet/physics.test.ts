@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  capOpacity,
   displayY,
   distribute,
   easeSamples,
@@ -57,6 +58,16 @@ describe("geometry", () => {
     expect(scrimOpacity(760, G)).toBe(0);
   });
 
+  it("the cap shows only over the last stretch before full", () => {
+    expect(capOpacity(160, G)).toBe(0);
+    expect(capOpacity(40, G)).toBe(0);
+    expect(capOpacity(20, G)).toBeCloseTo(0.5);
+    expect(capOpacity(0, G)).toBe(1);
+    expect(capOpacity(-10, G)).toBe(1);
+    // A sheet that cannot expand rests at y 0 without being full.
+    expect(capOpacity(0, F)).toBe(0);
+  });
+
   it("footer stays on the screen bottom between full and default, then leaves with the sheet", () => {
     expect(footerOffset(0, G)).toBe(0);
     expect(footerOffset(80, G)).toBe(-80);
@@ -92,7 +103,13 @@ describe("pickSnap", () => {
     expect(pickSnap(60, 0, G)).toBe("full");
     expect(pickSnap(100, 0, G)).toBe("default");
     expect(pickSnap(470, 0, G)).toBe("dismissed");
-    expect(pickSnap(400, 0, G)).toBe("default");
+  });
+
+  it("closes once pulled a quarter of its height below default", () => {
+    expect(pickSnap(305, 0, G)).toBe("default");
+    expect(pickSnap(315, 0, G)).toBe("dismissed");
+    expect(pickSnap(70, 0, F)).toBe("default");
+    expect(pickSnap(80, 0, F)).toBe("dismissed");
   });
 
   it("a flick goes at least one snap in its direction", () => {

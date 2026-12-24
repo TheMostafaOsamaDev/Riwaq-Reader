@@ -36,12 +36,14 @@ import {
   type TouchPoint,
 } from "./input";
 import {
+  capOpacity,
   displayY,
   distribute,
   easeSamples,
   footerOffset,
   pickSnap,
   type Samples,
+  SHEET_RADIUS_PX,
   type SheetGeometry,
   type Snap,
   scrimOpacity,
@@ -56,6 +58,8 @@ export interface SheetElements {
   /** The sheet itself: the element that is translated. */
   box: HTMLElement;
   scrim: HTMLElement;
+  /** Fills the strip above a sheet at full, and squares its corners. */
+  cap: HTMLElement;
   /** The container the sheet's children render into. */
   content: HTMLElement;
   /** The pinned-footer slot (may be empty). */
@@ -124,7 +128,7 @@ interface Watch {
   prevOverflowY: string;
 }
 
-/** The browser's gesture (a sideways swipe, a slider, a text selection, an
+/** The browser's gesture (a sideways swipe, a text selection, an
  *  upward list scroll): the sheet stays out of it. */
 interface Passed {
   kind: "pass";
@@ -187,6 +191,7 @@ export class SheetController implements SheetInput {
   setGeometry(g: SheetGeometry, animate = false): void {
     const prev = this.g;
     this.g = g;
+    this.els.cap.style.height = `${g.insetTop + SHEET_RADIUS_PX}px`;
     if (prev && sameGeometry(prev, g)) return;
     const shift = prev
       ? g.boxH - prev.boxH - (g.viewportH - prev.viewportH)
@@ -554,7 +559,14 @@ export class SheetController implements SheetInput {
     this.shownY = y;
     this.els.box.style.transform = `translateY(${y}px)`;
     this.els.scrim.style.opacity = String(scrimOpacity(y, g));
+    this.els.cap.style.opacity = String(capOpacity(y, g));
+    this.markFull(y, g);
     this.els.footer.style.transform = `translateY(${footerOffset(y, g)}px)`;
+  }
+
+  /** Whether the cap is showing: the sheet drops its shadow (global.css). */
+  private markFull(y: number, g: SheetGeometry): void {
+    this.els.box.toggleAttribute("data-full", capOpacity(y, g) > 0);
   }
 
   /** Where the sheet is drawn right now, including mid-animation. */
@@ -577,7 +589,7 @@ export class SheetController implements SheetInput {
     this.apply(y);
   }
 
-  /** Animate through `s`: the sheet, its scrim and its footer from the same
+  /** Animate through `s`: the sheet, its scrim, cap and footer from the same
    *  samples, on the compositor. With reduced motion, jump to the end. */
   private play(s: Samples, onDone?: () => void): void {
     const g = this.g;
@@ -603,6 +615,11 @@ export class SheetController implements SheetInput {
           values: values.map((v) => String(scrimOpacity(v, g))),
         },
         {
+          el: this.els.cap,
+          prop: "opacity",
+          values: values.map((v) => String(capOpacity(v, g))),
+        },
+        {
           el: this.els.footer,
           prop: "transform",
           values: values.map((v) => `translateY(${footerOffset(v, g)}px)`),
@@ -612,6 +629,7 @@ export class SheetController implements SheetInput {
     );
     this.playback = pb;
     this.shownY = end;
+    this.markFull(end, g);
     void pb.finished.then((done) => {
       if (this.playback !== pb) return;
       this.playback = null;
