@@ -39,7 +39,14 @@ pub async fn update_download_notification(
     #[cfg(target_os = "android")]
     {
         android_call_update(
-            &app, id, title, body, progress, max, indeterminate, ongoing,
+            &app,
+            id,
+            title,
+            body,
+            progress,
+            max,
+            indeterminate,
+            ongoing,
             taps_to_queue,
         )
         .map_err(|e| format!("android notify failed: {e}"))?;
@@ -52,7 +59,14 @@ pub async fn update_download_notification(
         // so this branch should be unreachable in practice. Keep the
         // command registered for symmetric capability declarations.
         let _ = (
-            app, id, title, body, progress, max, indeterminate, ongoing,
+            app,
+            id,
+            title,
+            body,
+            progress,
+            max,
+            indeterminate,
+            ongoing,
             taps_to_queue,
         );
         Ok(())
@@ -438,17 +452,14 @@ fn read_pending_intent<'local>(
     // Clear so subsequent calls return None. `set_static_field` in jni
     // 0.21 expects a `JStaticFieldID`, not a (name, sig) tuple — look
     // up the field id explicitly here.
-    let field_id =
-        env.get_static_field_id(&class, "pendingLaunchIntent", "Ljava/lang/String;")?;
+    let field_id = env.get_static_field_id(&class, "pendingLaunchIntent", "Ljava/lang/String;")?;
     env.set_static_field(&class, field_id, JValue::Object(&JObject::null()))?;
 
     Ok(rust_str)
 }
 
 #[cfg(target_os = "android")]
-fn android_consume_open_uri(
-    _app: &AppHandle,
-) -> Result<String, Box<dyn std::error::Error>> {
+fn android_consume_open_uri(_app: &AppHandle) -> Result<String, Box<dyn std::error::Error>> {
     let (vm, activity) = main_activity()?;
     let mut env = vm.attach_current_thread()?;
 
@@ -480,8 +491,7 @@ fn read_pending_open_uri<'local>(
     // Clear so subsequent calls return None. `set_static_field` in jni
     // 0.21 expects a `JStaticFieldID`, not a (name, sig) tuple — look up
     // the field id explicitly here.
-    let field_id =
-        env.get_static_field_id(&class, "pendingOpenUri", "Ljava/lang/String;")?;
+    let field_id = env.get_static_field_id(&class, "pendingOpenUri", "Ljava/lang/String;")?;
     env.set_static_field(&class, field_id, JValue::Object(&JObject::null()))?;
 
     Ok(rust_str)

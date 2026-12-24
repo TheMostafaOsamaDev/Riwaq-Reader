@@ -55,9 +55,14 @@ import {
   useNav,
   goReader,
   goSettings,
+  goSettingsCategory,
   openOverlay,
   back,
 } from "./store/navigation";
+import { readAloud, stopReadAloud } from "./readAloud/controller";
+import { EdgeConsentDialog } from "./readAloud/EdgeConsentDialog";
+import { startMediaControls } from "./readAloud/mediaControls";
+import { ReadAloudLayer } from "./readAloud/ReadAloudLayer";
 import { installNavInput } from "./store/navInput";
 import {
   deleteHighlights,
@@ -474,6 +479,12 @@ function App() {
   // App owns the I18nProvider (below), so it's above that context and
   // can't call useI18n() itself — build the translator directly instead.
   const tr = useMemo(() => makeTr(uiLocale), [uiLocale]);
+  // Read aloud in the notification / lock screen (Android) and Now Playing
+  // and the media keys (desktop). Reads `tr` through a ref, so a language
+  // change relabels it without restarting.
+  const trRef = useRef(tr);
+  trRef.current = tr;
+  useEffect(() => startMediaControls(() => trRef.current), []);
 
   useEffect(() => {
     document.documentElement.lang = uiLocale;
@@ -1246,6 +1257,36 @@ function App() {
     [loaded],
   );
 
+  // Read aloud moves the reader to the paragraph being spoken: the same
+  // jump a highlight makes, chapter included.
+  const followReadAloud = useCallback((chapter: number, index: number) => {
+    setLoaded((prev) =>
+      prev
+        ? {
+            ...prev,
+            currentChapter: chapter,
+            resumeParagraph: index,
+            resumeOffset: 0,
+            jumpNonce: prev.jumpNonce + 1,
+          }
+        : prev,
+    );
+  }, []);
+  const manageVoices = useCallback(() => goSettingsCategory("readAloud"), []);
+
+  // Leaving for the library, or opening another book, ends a read aloud
+  // session. A trip to Settings (to change the voice) does not.
+  useEffect(() => {
+    const session = readAloud.state.bookId;
+    if (!session) return;
+    if (
+      base.screen === "library" ||
+      (base.screen === "reader" && base.bookId !== session)
+    ) {
+      stopReadAloud();
+    }
+  }, [base]);
+
   // Settings is drawn in two places — its own screen on desktop, a tab of
   // the home shell on the phone — from the same props.
   const settingsProps = {
@@ -1566,6 +1607,12 @@ function App() {
                   onBack={closeBook}
                 />
               )}
+              <ReadAloudLayer
+                theme={readerTheme}
+                currentChapter={loaded.currentChapter}
+                onFollow={followReadAloud}
+                onManageVoices={manageVoices}
+              />
             </ReaderErrorBoundary>
           ) : (
             // base is reader but there is no book to show. Two ways to get
@@ -1588,6 +1635,8 @@ function App() {
             Library → Reader transition (e.g. user clicks "Continue in
             background" then opens an existing book while the import finishes). */}
         <ImportProgress theme={theme} />
+        {/* Asked before the first Edge voice, over the reader or Settings. */}
+        <EdgeConsentDialog theme={theme} />
         {/* Status for a book opened from outside (Open with, share, drop),
             on whatever screen is up — the import runs in the background. */}
         <BackgroundImportToast

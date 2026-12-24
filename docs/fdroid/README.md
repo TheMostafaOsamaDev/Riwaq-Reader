@@ -49,6 +49,7 @@ they drift:
 | Rust | `dtolnay/rust-toolchain@1.97.1` | Debian's `rustup` package, `rustup default 1.97.1` (and `rust-toolchain.toml`) |
 | NDK | 29.0.14206865, the only NDK on the runner | `ndk: 29.0.14206865` |
 | RUSTFLAGS | `scripts/android-rustflags.sh` | `scripts/android-rustflags.sh` |
+| ONNX Runtime | `scripts/build-onnxruntime.sh` | `scripts/build-onnxruntime.sh` |
 | JDK | Temurin 21 | trixie's OpenJDK 21 |
 | Node, pnpm | 20, 9 | trixie's Node 20, pnpm 9 |
 
@@ -66,6 +67,13 @@ locations in dependencies: `/home/runner/.cargo/registry/src/...` on GitHub,
 `/home/vagrant/.cargo/...` on F-Droid. The script maps the cargo home to
 `/cargo`. Cargo's `trim-paths` profile would do the same without a flag, but
 it is not stable in Rust 1.97.1.
+
+**Why ONNX Runtime is built here.** It runs read aloud's voice models. The
+`ort` crate would otherwise download a prebuilt library, which F-Droid does
+not accept and which does not exist for 32-bit Android. The script builds a
+pinned commit with the pinned NDK and maps its own folders out of the result,
+as the RUSTFLAGS do for Rust. Voice models are not in the APK: readers
+download them in the app, from each model's authors, checked by sha256.
 
 The recipe itself carries no comments, as fdroiddata's review asks; the
 reasons for each step are here instead.
@@ -117,3 +125,8 @@ stays. The daily check is one unauthenticated GET of a static file on the
 project's own GitHub release, with no identifiers, so it is not `Tracking`.
 Nothing non-free is downloaded or run for F-Droid installs, so no
 `NonFreeAdd`/`NonFreeDep`/`UpstreamNonFree` applies.
+
+**Read aloud, reviewed 2026-12-24:** `NonFreeNet` now also covers Microsoft's
+online voices, which are off until the reader picks one and agrees to a
+prompt saying what is sent. The downloadable voices are Apache-2.0 and run on
+the device. ONNX Runtime is built with its telemetry compiled out.

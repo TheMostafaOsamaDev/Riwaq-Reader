@@ -41,6 +41,7 @@ import {
   type CategoryKey,
   type SettingEntry,
 } from "./SettingsSection";
+import { ReadAloudSettings } from "../readAloud/ReadAloudSettings";
 import { HeroStyleField } from "./HeroStyleField";
 import { HomeBarField, ReaderBarField } from "./BarStyleField";
 import { Spinner } from "./Spinner";
@@ -513,6 +514,17 @@ export function SettingsPage({
       showPageTurn: !isMobile,
       grouped: true,
     }),
+    readAloud: [
+      {
+        id: "readAloud",
+        label: tr("settings.section.readAloud"),
+        node: (
+          <div style={{ padding: "14px 18px 18px" }}>
+            <ReadAloudSettings theme={theme} />
+          </div>
+        ),
+      },
+    ],
     general: [
       {
         id: "startupView",

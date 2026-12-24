@@ -30,7 +30,12 @@ import { glassBar, glassPill } from "./glass";
 import { PANEL_ARIA, PANEL_ICON, PANEL_LABEL, panelsOnBar } from "./barStyles";
 import { useScrubGesture } from "./useScrubGesture";
 import { clamp01 } from "../../components/readerProgress";
-import { type ReaderPanel, ReaderTabBar, readerTabStyle } from "./ReaderTabBar";
+import {
+  type ListenSlot,
+  type ReaderPanel,
+  ReaderTabBar,
+  readerTabStyle,
+} from "./ReaderTabBar";
 
 /** Where the reader is, in words the bar can show. */
 export interface BarPlace {
@@ -77,6 +82,8 @@ interface Props {
    *  floating styles' slider card is NOT part of that box: it opens over the
    *  page instead of pushing it, so a fitted page never re-fits under it. */
   rootRef?: Ref<HTMLDivElement>;
+  /** Read aloud's button, when the reader can read aloud. */
+  listen?: ListenSlot;
 }
 
 /** Space under the controls for Android's gesture pill. */
@@ -104,6 +111,7 @@ function SolidBar({
   frame,
   hidden,
   rootRef,
+  listen,
 }: Props) {
   const glass = glassBar(theme, "bottom");
   const padding =
@@ -138,6 +146,7 @@ function SolidBar({
             onOpen={onOpen}
             showProgress={showProgress}
             onToggleProgress={onToggleProgress}
+            listen={listen}
           />
         </>
       )}
@@ -145,7 +154,12 @@ function SolidBar({
         <>
           <PlaceLine theme={theme} place={place} />
           {slider}
-          <LabelledTabs theme={theme} active={active} onOpen={onOpen} />
+          <LabelledTabs
+            theme={theme}
+            active={active}
+            onOpen={onOpen}
+            listen={listen}
+          />
         </>
       )}
       {style === "status" && (
@@ -190,15 +204,19 @@ function SolidBar({
           >
             {panelsOnBar("status")
               .filter((p) => p !== "settings")
-              .map((p) => (
-                <PanelIconButton
-                  key={p}
-                  theme={theme}
-                  panel={p}
-                  active={active === p}
-                  onOpen={onOpen}
-                />
-              ))}
+              .map((p) =>
+                p === "progress" && listen ? (
+                  <ListenIconButton key={p} theme={theme} listen={listen} />
+                ) : (
+                  <PanelIconButton
+                    key={p}
+                    theme={theme}
+                    panel={p}
+                    active={active === p}
+                    onOpen={onOpen}
+                  />
+                ),
+              )}
             <span style={{ flex: 1 }} />
             <TextSettingsPill
               theme={theme}
@@ -523,14 +541,37 @@ function PlaceLine({ theme, place }: { theme: Theme; place: BarPlace }) {
   );
 }
 
+function ListenIconButton({
+  theme,
+  listen,
+}: {
+  theme: Theme;
+  listen: ListenSlot;
+}) {
+  const { tr } = useI18n();
+  return (
+    <button
+      type="button"
+      onClick={listen.onToggle}
+      aria-label={listen.active ? tr("readAloud.stop") : tr("readAloud.start")}
+      aria-pressed={listen.active}
+      style={{ ...readerTabStyle(theme, listen.active), flexShrink: 0 }}
+    >
+      <Icon name="headphones" size={18} />
+    </button>
+  );
+}
+
 function LabelledTabs({
   theme,
   active,
   onOpen,
+  listen,
 }: {
   theme: Theme;
   active: ReaderPanel | null;
   onOpen: (p: ReaderPanel) => void;
+  listen?: ListenSlot;
 }) {
   const { tr } = useI18n();
   return (
@@ -542,12 +583,13 @@ function LabelledTabs({
       }}
     >
       {panelsOnBar("labelled").map((p) => {
-        const on = active === p;
+        const isListen = p === "progress" && !!listen;
+        const on = isListen ? !!listen?.active : active === p;
         return (
           <button
             key={p}
             type="button"
-            onClick={() => onOpen(p)}
+            onClick={() => (isListen ? listen?.onToggle() : onOpen(p))}
             aria-pressed={on}
             style={{
               minHeight: 48,
@@ -566,7 +608,7 @@ function LabelledTabs({
               padding: "4px 2px",
             }}
           >
-            <Icon name={PANEL_ICON[p]} size={18} />
+            <Icon name={isListen ? "headphones" : PANEL_ICON[p]} size={18} />
             <span
               style={{
                 maxWidth: "100%",
@@ -575,7 +617,7 @@ function LabelledTabs({
                 textOverflow: "ellipsis",
               }}
             >
-              {tr(PANEL_LABEL[p])}
+              {isListen ? tr("readAloud.listen") : tr(PANEL_LABEL[p])}
             </span>
           </button>
         );

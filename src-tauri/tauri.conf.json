@@ -24,7 +24,7 @@
       "csp": null,
       "assetProtocol": {
         "enable": true,
-        "scope": ["$APPDATA/riwaq/**", "$APPLOCALDATA/riwaq/**"]
+        "scope": ["$APPDATA/riwaq/**", "$APPLOCALDATA/riwaq/**", "$APPCACHE/riwaq/**"]
       }
     }
   },

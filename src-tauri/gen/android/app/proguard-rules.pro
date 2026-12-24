@@ -87,3 +87,15 @@
 -keepclassmembers class com.riwaq.reader.MainActivity$InsetsBridge {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# JS -> Kotlin: read aloud's system voice (SpeechBridge, exposed as
+# RiwaqSpeech). Reached only by name from JavaScript, like InsetsBridge.
+-keepclassmembers class com.riwaq.reader.SpeechBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# JS -> Kotlin: read aloud's media notification (MediaBridge, exposed as
+# RiwaqMedia). Reached only by name from JavaScript, like InsetsBridge.
+-keepclassmembers class com.riwaq.reader.MediaBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}

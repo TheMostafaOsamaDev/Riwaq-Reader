@@ -863,6 +863,8 @@ export const Z = {
   focusRail: 90,
   /** Reader bars pinned over the page. */
   readerChrome: 100,
+  /** Read aloud's player bar, standing in for the reader's bottom bar. */
+  readAloudCapsule: 102,
   /** The phone home shell's bottom bar, floating over its pages. */
   homeBar: 105,
   /** Sidebar, mobile sheet, detail-view header — furniture beside content. */

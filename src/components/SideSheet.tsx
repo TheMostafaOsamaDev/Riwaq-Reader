@@ -229,6 +229,8 @@ export function SideSheet({
 
   return (
     <div
+      // Focus mode reads this: no bar is summoned from over a panel.
+      data-side-sheet
       style={{
         position: "absolute",
         inset: 0,

@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import {
+  barHasListen,
+  contentsPanels,
   HOME_BAR_STYLES,
   homeBarHasImport,
   isHomeBarStyle,
@@ -93,5 +95,27 @@ describe("time left in a chapter", () => {
     expect(minutesLeft(2000, 1)).toBe(0);
     expect(minutesLeft(0, 0)).toBe(0);
     expect(minutesLeft(2000, 7)).toBe(0); // clamped
+  });
+});
+
+describe("read aloud on the bar", () => {
+  it("takes Progress's place, which moves into Contents as its second tab", () => {
+    expect(barHasListen("classic")).toBe(true);
+    expect(contentsPanels("classic", true)).toEqual(["toc", "progress"]);
+    expect(contentsPanels("labelled", true)).toEqual(["toc", "progress"]);
+  });
+
+  it("leaves the floating styles' Contents tabs as they were", () => {
+    expect(barHasListen("capsule")).toBe(false);
+    expect(contentsPanels("capsule", true)).toEqual([
+      "toc",
+      "progress",
+      "highlights",
+    ]);
+  });
+
+  it("changes nothing for a reader without read aloud", () => {
+    for (const s of READER_BAR_STYLES)
+      expect(contentsPanels(s, false)).toEqual(panelsInContents(s));
   });
 });

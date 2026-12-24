@@ -153,6 +153,17 @@ check_config() {
       problems=$((problems + 1))
     fi
     local f
+    # Both must build ONNX Runtime themselves, for both ABIs. Without the step
+    # ort downloads a prebuilt one, which F-Droid would not ship and which does
+    # not exist for armv7. Only checked in a tree that has the script.
+    if [ -f "$root/scripts/build-onnxruntime.sh" ]; then
+      for f in "$recipe" "$rel"; do
+        if ! grep -q 'build-onnxruntime.sh aarch64-linux-android armv7-linux-androideabi' "$f"; then
+          echo "${f#"$root"/} does not build ONNX Runtime from source for both Android ABIs"
+          problems=$((problems + 1))
+        fi
+      done
+    fi
     for f in "$recipe" "$rel"; do
       if ! grep -q 'scripts/android-rustflags.sh' "$f"; then
         echo "${f#"$root"/} does not build with scripts/android-rustflags.sh, so its native library carries that machine's paths"
@@ -312,6 +323,12 @@ if [ "${1:-}" = "--self-test" ]; then
   expect 1 "a recipe on a different Rust"         "$(mkfd fdrust 26.1.1 1.96.0 "$ok" 26.1.1 "$ok")"    v0.2.0
   expect 1 "a recipe without the RUSTFLAGS script" "$(mkfd fdflag 26.1.1 1.97.1 "pnpm tauri" 26.1.1 "$ok")" v0.2.0
   expect 1 "release.yml without the RUSTFLAGS script" "$(mkfd fdrel 26.1.1 1.97.1 "$ok" 26.1.1 "pnpm tauri")" v0.2.0
+  dort="$(mkfd fdort 26.1.1 1.97.1 "$ok" 26.1.1 "$ok")"; mkdir -p "$dort/scripts"; touch "$dort/scripts/build-onnxruntime.sh"
+  expect 1 "a build that would download ONNX Runtime" "$dort"                                             v0.2.0
+  for f in docs/fdroid/com.riwaq.reader.yml .github/workflows/release.yml; do
+    echo "# bash scripts/build-onnxruntime.sh aarch64-linux-android armv7-linux-androideabi" >> "$dort/$f"
+  done
+  expect 0 "both building ONNX Runtime from source"   "$dort"                                             v0.2.0
   d3="$(mkfd fdvar 29.0.1 1.97.1 "$ok" 0 "$ok")"
   printf '        run: |\n          ndk=29.0.1\n          sdkmanager "ndk;$ndk"\nrun: %s\n' "$ok" > "$d3/.github/workflows/release.yml"
   expect 0 "an NDK set through ndk= in release.yml"   "$d3"                                               v0.2.0

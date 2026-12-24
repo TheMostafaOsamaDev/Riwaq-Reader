@@ -1,7 +1,8 @@
 AntiFeatures:
   NonFreeNet:
     en-US: The optional Store browses third-party novel websites. Reading your own
-      EPUB, PDF and DOCX files works fully offline.
+      EPUB, PDF and DOCX files works fully offline. Read aloud can optionally use
+      Microsoft's online voices, after asking; the downloadable voices work offline.
 Categories:
   - Ebook Reader
   - Reading
@@ -24,7 +25,7 @@ Builds:
     commit: b967965b700c9727c04cdbae26046cc35ee785f9
     sudo:
       - apt-get update
-      - apt-get install -y build-essential nodejs npm rustup
+      - apt-get install -y build-essential cmake ninja-build nodejs npm python3 rustup
       - npm install -g pnpm@9
     output: 
       src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
@@ -35,6 +36,8 @@ Builds:
       - rustup toolchain install 1.97.1 --profile minimal --target aarch64-linux-android,armv7-linux-androideabi
       - rustup default 1.97.1
       - export NDK_HOME=$$NDK$$
+      - export ORT_SKIP_DOWNLOAD=1
+      - bash scripts/build-onnxruntime.sh aarch64-linux-android armv7-linux-androideabi
       - pnpm install --frozen-lockfile
       - wrapper=$PWD/src-tauri/gen/android/gradle/wrapper
       - (cd "$(mktemp -d)" && touch settings.gradle && gradle wrapper --gradle-version
