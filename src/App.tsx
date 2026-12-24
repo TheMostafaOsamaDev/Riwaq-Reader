@@ -88,11 +88,7 @@ import {
   type Highlight,
   type PdfHighlightAnchor,
 } from "./store/library";
-import {
-  MOTION,
-  setReduceMotionOverride,
-  useReducedMotion,
-} from "./styles/motion";
+import { MOTION, setReduceMotionOverride } from "./styles/motion";
 import { installOverlayScrollbar } from "./styles/overlayScrollbar";
 import type { HighlightColor } from "./styles/tokens";
 import {
@@ -106,6 +102,7 @@ import {
   resolveTheme,
 } from "./styles/tokens";
 import {
+  categoryDefault,
   defaultReaderThemeFor,
   resolveReaderTheme,
   type ReaderThemeSelection,
@@ -429,8 +426,14 @@ function App() {
     loaded?.state.readerTheme ??
     loadedFixed?.state.readerTheme ??
     defaultReaderThemeFor(themeKey);
-  const { theme: readerTheme, themeKey: readerThemeKey } =
-    resolveReaderTheme(readerThemeSel);
+  // A PDF or DOCX page takes the four main themes only (see SettingsPanel), so
+  // one saved with a named theme, or read as flowing text with one, shows its
+  // category's own.
+  const { theme: readerTheme, themeKey: readerThemeKey } = resolveReaderTheme(
+    loadedFixed && !loaded
+      ? categoryDefault(readerThemeSel.category)
+      : readerThemeSel,
+  );
   const changeReaderTheme = useCallback(
     (sel: ReaderThemeSelection) => {
       if (!activeBookId) return;
@@ -468,7 +471,9 @@ function App() {
   const barDarkIcons = streaming
     ? (streamBar?.darkIcons ?? !isDarkTheme(themeKey))
     : readerForeground
-      ? !isDarkTheme(readerThemeKey)
+      ? // Over a PDF or DOCX the status bar sits on the reader's top bar,
+        // which wears the app's theme.
+        !isDarkTheme(loadedFixed && !loaded ? themeKey : readerThemeKey)
       : !isDarkTheme(themeKey);
 
   const uiLocale = detectLocale(
@@ -627,14 +632,13 @@ function App() {
     });
   }, []);
 
-  const reduced = useReducedMotion();
   // Hold a screen wake lock while actively reading (a book is open or a
   // stream is playing) and the user enabled it. Best-effort; no-ops where
   // the Wake Lock API is unavailable.
   useWakeLock(t.keepScreenAwake && (loaded !== null || streaming !== null));
   // Holds the deferred setLoading(false) so a rapid re-open of a different
   // book can clear it before it fires for the previous load.
-  const loadingTimeoutRef = useRef<number | null>(null);
+  const cancelReveal = useRef<(() => void) | null>(null);
   /** openBook is defined below switchDocxMode; a ref avoids reordering the
    *  file just to satisfy declaration order. */
   const openBookRef = useRef<((id: string) => Promise<void>) | null>(null);
@@ -643,11 +647,7 @@ function App() {
    *  layout toggle — and, crucially, the way back to pages. */
   const [flowDocxId, setFlowDocxId] = useState<string | null>(null);
   useEffect(() => {
-    return () => {
-      if (loadingTimeoutRef.current !== null) {
-        window.clearTimeout(loadingTimeoutRef.current);
-      }
-    };
+    return () => cancelReveal.current?.();
   }, []);
 
   /**
@@ -666,6 +666,8 @@ function App() {
       // switch would reparse the document twice and remount the reader for
       // nothing, losing up to 600ms of debounced scroll position on the way.
       if (to === from) return;
+      // The two modes count places differently, pages against chapters.
+      if (readAloud.state.bookId === id) stopReadAloud();
       try {
         const { blockMap } = await loadDocxFlowBook(id, (n) =>
           tr("reader.chapterNumber", { n }),
@@ -683,10 +685,7 @@ function App() {
 
   const openBook = useCallback(
     async (id: string) => {
-      if (loadingTimeoutRef.current !== null) {
-        window.clearTimeout(loadingTimeoutRef.current);
-        loadingTimeoutRef.current = null;
-      }
+      cancelReveal.current?.();
       setLoading(true);
       setLoadingTitle(undefined);
       setError(null);
@@ -696,7 +695,9 @@ function App() {
         // the Library's "Continue reading" hero picks the just-opened book.
         const entry = await getEntry(id);
         setLoadingTitle(entry?.title || undefined);
-        await markBookOpened(id);
+        // Written while the book loads, and waited for before it shows.
+        const marked = markBookOpened(id);
+        marked.catch(() => {}); // reported by the await below
         // A DOCX the reader has switched to flowing text goes down the
         // reflowable path instead, built from the same content.html the
         // fixed reader paginates. Absent readingMode means "pages", so
@@ -756,6 +757,8 @@ function App() {
             }
           }
         }
+        const epub = isFixed ? null : await loadBook(id);
+        await marked;
         if (flow) {
           setFlowDocxId(id);
           const { book, state } = flow;
@@ -772,9 +775,9 @@ function App() {
           setFlowDocxId(null);
           setLoaded(null);
           setLoadedFixed(fixed);
-        } else {
+        } else if (epub) {
           setFlowDocxId(null);
-          const { book, state } = await loadBook(id);
+          const { book, state } = epub;
           setLoadedFixed(null);
           setLoaded({
             book,
@@ -790,25 +793,29 @@ function App() {
         // lands on a fully-loaded view (no blank frame). A no-op push when
         // we're already on this reader entry (the restore path below).
         goReader(id);
-        // Keep the spinner up over the AnimatedSwap crossfade so the
-        // user doesn't catch the Library through the reader's fade-in.
-        // The delay matches the .riwaq-view-enter keyframe (MOTION.med
-        // = 240ms); reduced-motion users get the swap instantly, so
-        // there's nothing to wait for.
-        if (reduced) {
+        // The ring's surface covers the swap, so the swap is instant (see
+        // `instant` on AnimatedSwap below) and the surface only has to stay
+        // until the reader has painted: two frames. The timer is for a
+        // window that is not painting, where frames never come.
+        const reveal = () => {
+          cancelReveal.current?.();
           setLoading(false);
-        } else {
-          loadingTimeoutRef.current = window.setTimeout(() => {
-            loadingTimeoutRef.current = null;
-            setLoading(false);
-          }, MOTION.med);
-        }
+        };
+        let frame = requestAnimationFrame(() => {
+          frame = requestAnimationFrame(reveal);
+        });
+        const timer = window.setTimeout(reveal, MOTION.med);
+        cancelReveal.current = () => {
+          cancelReveal.current = null;
+          cancelAnimationFrame(frame);
+          window.clearTimeout(timer);
+        };
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
         setLoading(false);
       }
     },
-    [reduced],
+    [tr],
   );
   openBookRef.current = openBook;
   // Books opened from outside import here, whichever screen is up — see
@@ -1431,6 +1438,7 @@ function App() {
             book + layout so a layout change (e.g., rotating into landscape
             on mobile-landscape) ALSO crossfades cleanly. */}
         <AnimatedSwap
+          instant={loading}
           viewKey={
             // On the phone, Settings is a tab of the same home shell as the
             // Library (with the bottom bar): one key, so moving between
@@ -1492,10 +1500,13 @@ function App() {
                         void switchDocxMode(loadedFixed.book.id, m, "pages")
                     : undefined
                 }
-                theme={readerTheme}
-                themeKey={readerThemeKey}
+                theme={theme}
+                themeKey={themeKey}
+                pageTheme={readerTheme}
+                pageThemeKey={readerThemeKey}
                 readerThemeSel={readerThemeSel}
                 onReaderThemeChange={changeReaderTheme}
+                onManageVoices={manageVoices}
                 t={t}
                 setTweak={setTweak}
                 book={loadedFixed.book}
@@ -1506,14 +1517,15 @@ function App() {
                 onUpdateHighlightNote={editFixedHighlightNote}
                 layout={isMobile ? "mobile" : "desktop"}
                 uiDir={uiDir}
-                createSource={() => {
+                createSource={(signal) => {
                   const b = loadedFixed.book;
                   return b.kind === "pdf"
                     ? createPdfPageSource(b)
-                    : createDocxPageSource(b, {
-                        fontFamily: t.fontFamily,
-                        fontSize: t.fontSize,
-                      });
+                    : createDocxPageSource(
+                        b,
+                        { fontFamily: t.fontFamily, fontSize: t.fontSize },
+                        signal,
+                      );
                 }}
                 onLocationChange={(page, off, pageCount, blockId) =>
                   savePagePosition(

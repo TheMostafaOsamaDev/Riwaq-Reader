@@ -12,10 +12,17 @@ import {
   attachTextLayerSelection,
   detachTextLayerSelection,
 } from "../../pdf/textLayerSelection";
+import { orderTextLayer, storedTextNodes } from "../../pdf/textLayerOrder";
 import { bookDir, type Highlight, type PdfBook } from "../../store/library";
 import { hlBg, hlMark, Z_LOCAL, type ThemeKey } from "../../styles/tokens";
 
 import type { FixedPageSource, SelectMode } from "./FixedPageSource";
+import {
+  edgeKeys,
+  pdfParagraphs,
+  speechRange,
+  type SpeechParagraph,
+} from "./speechText";
 
 const BASE = BaseDirectory.AppData;
 // Never evict below this: the page on screen, the one sliding in, and one
@@ -26,6 +33,10 @@ const BASE = BaseDirectory.AppData;
  *  the words, at any page size or zoom. */
 const MARGIN_BAR_INSET = 1.6;
 const MARGIN_BAR_WIDTH = 0.45;
+
+/** While the size keeps changing (a window being resized, a held zoom), pages
+ *  are stretched, and redrawn once it has held still this long. */
+const RESCALE_SETTLE_MS = 150;
 
 const MIN_MOUNTED = 3;
 // Hard ceiling on the number of live canvases, independent of their size —
@@ -41,10 +52,15 @@ const MAX_MOUNTED = 14;
  *
  *  `deviceMemory` is coarse (rounded to a power of two, capped at 8) and absent
  *  outside Chromium, which is fine — it only has to separate a 2GB phone from
- *  an 8GB one. The clamp keeps both ends sane when it's missing or lying. */
+ *  an 8GB one. The clamp keeps both ends sane when it's missing or lying.
+ *
+ *  A Mac is WebKit too, so it was given a phone's 48MB: three Retina pages,
+ *  which is only what is on screen, and scrolling back redrew every page. No
+ *  touch points is what tells it from an iPhone or an iPad. */
 function canvasBudgetBytes(): number {
   const gb = (navigator as unknown as { deviceMemory?: number }).deviceMemory;
-  const guess = typeof gb === "number" && gb > 0 ? gb * 8 : 48; // MB
+  const unknown = navigator.maxTouchPoints === 0 ? 96 : 48;
+  const guess = typeof gb === "number" && gb > 0 ? gb * 8 : unknown; // MB
   return Math.min(96, Math.max(24, guess)) * 1024 * 1024;
 }
 
@@ -72,6 +88,8 @@ interface Mounted {
   links: HTMLDivElement;
   text: HTMLDivElement;
   scale: number;
+  /** When the scale last changed, to tell a drag from a single step. */
+  rescaledAt: number;
   /** Backing-store bytes, so eviction can budget by memory rather than count. */
   bytes: number;
   /** A render is in flight — its canvas is blank on purpose (see `heal`). */
@@ -104,7 +122,10 @@ export async function createPdfPageSource(
   const path = `${bookDir(book.id)}/book.pdf`;
   const info = await stat(path, { baseDir: BASE });
   return createPdfPageSourceFrom(
-    await openPdfDocument({ path, length: info.size }),
+    await openPdfDocument(
+      { path, length: info.size },
+      { outline: book.outline },
+    ),
   );
 }
 
@@ -140,6 +161,78 @@ export async function createPdfPageSourceFrom(
   // normalized to the page box like the marks.
   const linkCache = new Map<number, Promise<PdfLink[]>>();
 
+  // Read aloud's text, by page: rebuilt paragraphs, and how many characters
+  // the page's text layer must hold before they can be found in it.
+  const speech = new Map<
+    number,
+    { paragraphs: SpeechParagraph[]; chars: number }
+  >();
+  const pageEdges = new Map<number, string[]>();
+
+  async function edgesOf(i: number): Promise<string[]> {
+    if (i < 0 || i >= doc.pageCount) return [];
+    let keys = pageEdges.get(i);
+    if (!keys) {
+      keys = edgeKeys((await doc.pageText(i)).runs);
+      pageEdges.set(i, keys);
+    }
+    return keys;
+  }
+
+  function makeCanvas(i: number): HTMLCanvasElement {
+    const canvas = document.createElement("canvas");
+    canvas.style.display = "block";
+    // The browser's own word that the pixels went (where it gives one): the
+    // next render redraws the page rather than trusting the scale record.
+    canvas.addEventListener("contextlost", () => {
+      const m = mounted.get(i);
+      if (m && m.canvas === canvas) m.lost = true;
+    });
+    return canvas;
+  }
+
+  /** Show an already drawn page at another scale.
+   *
+   *  What is there is stretched at once — the text layer with it, whose every
+   *  size is a multiple of one property, so it keeps its spans and any
+   *  selection in them — and the sharp drawing replaces it when it is
+   *  finished. Drawing on the canvas in view would blank the page first. */
+  async function rescale(i: number, m: Mounted, scale: number) {
+    const want = quantize(scale);
+    const now = performance.now();
+    const settle = now - m.rescaledAt < RESCALE_SETTLE_MS;
+    m.rescaledAt = now;
+    m.scale = want;
+    const current = () => mounted.get(i) === m && m.scale === want;
+    const size = await doc.pageViewport(i, scale);
+    if (!current()) return;
+    m.canvas.style.width = `${Math.floor(size.width)}px`;
+    m.canvas.style.height = `${Math.floor(size.height)}px`;
+    m.text.style.setProperty("--scale-factor", String(scale));
+    if (settle) {
+      await new Promise((r) => setTimeout(r, RESCALE_SETTLE_MS));
+      if (!current()) return;
+    }
+    const fresh = makeCanvas(i);
+    m.drawing = true;
+    try {
+      await doc.renderPage(i, fresh, scale);
+    } finally {
+      m.drawing = false;
+    }
+    const old = current() ? m.canvas : fresh;
+    if (old !== fresh) {
+      m.canvas = fresh;
+      old.replaceWith(fresh);
+      m.bytes = canvasBytes(fresh);
+    }
+    // Whichever canvas is not in use gives its pixels back now.
+    old.width = 0;
+    old.height = 0;
+    // Dropped while drawing, when pdf.js won't let go of the page.
+    if (!mounted.has(i)) doc.releasePage(i);
+  }
+
   /** Build the three-layer page element. Empty until renderPage fills it. */
   function makeMount(i: number): Mounted {
     const wrap = document.createElement("div");
@@ -157,14 +250,7 @@ export async function createPdfPageSourceFrom(
     // selection's rects are built from.
     wrap.style.cssText =
       "position:relative; line-height:0; direction:ltr; font-size-adjust:none;";
-    const canvas = document.createElement("canvas");
-    canvas.style.display = "block";
-    // The browser's own word that the pixels went (where it gives one): the
-    // next render redraws the page rather than trusting the scale record.
-    canvas.addEventListener("contextlost", () => {
-      const m = mounted.get(i);
-      if (m && m.canvas === canvas) m.lost = true;
-    });
+    const canvas = makeCanvas(i);
     const marks = document.createElement("div");
     marks.style.cssText =
       "position:absolute; inset:0; pointer-events:none; overflow:hidden;";
@@ -188,7 +274,16 @@ export async function createPdfPageSourceFrom(
     wrap.append(canvas, marks, links, text);
     applySelectable(text);
     void paintLinks(i, links);
-    return { wrap, canvas, marks, links, text, scale: 0, bytes: 0 };
+    return {
+      wrap,
+      canvas,
+      marks,
+      links,
+      text,
+      scale: 0,
+      rescaledAt: 0,
+      bytes: 0,
+    };
   }
 
   /** Draw a mounted page at `scale`, marked as drawing while it runs. */
@@ -414,6 +509,32 @@ export async function createPdfPageSourceFrom(
       for (const m of mounted.values()) applySelectable(m.text);
     },
 
+    async speechParagraphs(i) {
+      const known = speech.get(i);
+      if (known) return known.paragraphs;
+      const { runs, height } = await doc.pageText(i);
+      // A running head repeats on the next page, or on every other one.
+      const around = await Promise.all(
+        [i - 2, i - 1, i + 1, i + 2].map((n) => edgesOf(n).catch(() => [])),
+      );
+      const paragraphs = pdfParagraphs(runs, height, new Set(around.flat()));
+      speech.set(i, {
+        paragraphs,
+        chars: runs.reduce((n, r) => n + r.str.length, 0),
+      });
+      return paragraphs;
+    },
+
+    speechRange(i, index, start, end, host) {
+      const known = speech.get(i);
+      const p = known?.paragraphs.find((x) => x.index === index);
+      const layer = host.querySelector(".textLayer");
+      // Fewer characters than the page has: the layer is still being built.
+      if (!p || !layer || layer.textContent?.length !== known?.chars)
+        return null;
+      return speechRange(storedTextNodes(layer), p, start, end);
+    },
+
     async pageSize(i) {
       const cached = sizeCache.get(i);
       if (cached) return cached;
@@ -442,11 +563,7 @@ export async function createPdfPageSourceFrom(
         mounted.set(i, entry);
         // Same scale → the bitmap is still correct, nothing to redraw.
         if (entry.scale === want) return;
-        entry.scale = want;
-        await draw(i, entry, scale);
-        await doc.renderTextLayer(i, entry.text, scale);
-        attachTextLayerSelection(entry.text);
-        entry.bytes = canvasBytes(entry.canvas); // scale changed the backing store
+        await rescale(i, entry, scale);
         evict(i);
         return;
       }
@@ -478,6 +595,10 @@ export async function createPdfPageSourceFrom(
         }
       }
       await doc.renderTextLayer(i, created.text, scale);
+      // Rescaled while its text was being fetched.
+      if (created.scale !== want && created.scale > 0)
+        created.text.style.setProperty("--scale-factor", String(created.scale));
+      orderTextLayer(created.text);
       attachTextLayerSelection(created.text);
       created.bytes = canvasBytes(created.canvas);
       evict(i);

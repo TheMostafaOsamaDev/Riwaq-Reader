@@ -52,6 +52,10 @@ interface BaseProps {
    *  can mount the panel without a book; every real reader passes both, and
    *  when omitted the picker falls back to the category's default + a no-op. */
   readerThemeSel?: ReaderThemeSelection;
+  /** The page's own theme where it differs from the panel's: a PDF or DOCX
+   *  wears its theme on the page only, and the reader around it, this panel
+   *  included, wears the app's. `themeKey` is then the page's too. */
+  pageTheme?: Theme;
   onReaderThemeChange?: (sel: ReaderThemeSelection) => void;
   t: Tweaks;
   setTweak: <K extends keyof Tweaks>(key: K, value: Tweaks[K]) => void;
@@ -91,6 +95,7 @@ export function SettingsPanel(props: Props) {
     onDocxModeChange,
     readerThemeSel,
     onReaderThemeChange,
+    pageTheme,
   } = props;
   const { tr } = useI18n();
   // Narrow off `props` (not a destructured copy) so TypeScript carries the
@@ -115,10 +120,14 @@ export function SettingsPanel(props: Props) {
         theme={theme}
         sel={readerThemeSel ?? categoryDefault(props.themeKey)}
         onChange={onReaderThemeChange ?? (() => {})}
+        // A fixed page takes the four main themes and no more: the named
+        // ones differ in their text and link colours, which it can't show.
+        mainOnly={fixed}
       />
       {(!fixed || docxMode != null) && (
         <TextColorField
           theme={theme}
+          pageTheme={pageTheme}
           themeKey={props.themeKey}
           picks={t.textColor}
           fontFamily={t.fontFamily}

@@ -19,6 +19,7 @@ import { mergeRects } from "./pdfHighlight";
 import {
   caretFromPoint,
   pointInside,
+  type Box,
   type TextEndpoint,
 } from "../selection/textCaret";
 
@@ -144,10 +145,90 @@ function textUnits(page: HTMLElement, kind: "pdf" | "docx"): HTMLElement[] {
 /** Squared distance from a point to a box, with vertical distance counting
  *  double — a finger between two lines belongs to the nearer LINE far more
  *  than to whatever is nearest sideways. */
-function distanceTo(r: DOMRect, x: number, y: number): number {
+function distanceTo(r: Box, x: number, y: number): number {
   const dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
   const dy = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
   return dx * dx + 4 * dy * dy;
+}
+
+const sameRow = (a: Box, b: Box) =>
+  Math.abs(a.top + a.bottom - b.top - b.bottom) / 2 <
+  0.5 * Math.max(a.bottom - a.top, b.bottom - b.top);
+
+/** Indexes of the boxes on the same line of text as `boxes[from]`, left to
+ *  right: its row, up to the first gap too wide for a space (a column gutter). */
+function lineOf(boxes: readonly Box[], from: number): number[] {
+  const at = boxes[from];
+  const gap = 1.5 * (at.bottom - at.top);
+  const row = boxes
+    .map((_, i) => i)
+    .filter((i) => sameRow(boxes[i], at))
+    .sort((a, b) => boxes[a].left - boxes[b].left);
+  let line: number[] = [];
+  let right = -Infinity;
+  for (const i of row) {
+    if (boxes[i].left - right > gap) {
+      if (line.includes(from)) break;
+      line = [];
+      right = -Infinity;
+    }
+    line.push(i);
+    right = Math.max(right, boxes[i].right);
+  }
+  return line;
+}
+
+/** Which run of a PDF page a point belongs to, or -1.
+ *
+ *  The nearest one, except past the end of a short line: there the long line
+ *  above is nearer than the short one's last word, but the point is on the
+ *  short one. So the nearest run only says which COLUMN the point is in, and
+ *  the run is then picked by height first. Exported for tests. */
+export function runAt(boxes: readonly Box[], x: number, y: number): number {
+  let near = -1;
+  let nearD = Infinity;
+  boxes.forEach((b, i) => {
+    const d = distanceTo(b, x, y);
+    if (d < nearD) {
+      nearD = d;
+      near = i;
+    }
+  });
+  if (near < 0 || nearD === 0) return near;
+  const line = lineOf(boxes, near).map((i) => boxes[i]);
+  const left = Math.min(...line.map((b) => b.left));
+  const right = Math.max(...line.map((b) => b.right));
+  let best = near;
+  let bestD = Infinity;
+  boxes.forEach((b, i) => {
+    if (b.right <= left || b.left >= right) return;
+    const dx = Math.max(b.left - x, x - b.right, 0);
+    const dy = Math.max(b.top - y, y - b.bottom, 0);
+    const d = dx + 60 * dy;
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  });
+  return best;
+}
+
+/** The whole line of text a position on a PDF page is in. */
+export function lineAt(at: TextEndpoint): [TextEndpoint, TextEndpoint] | null {
+  const layer =
+    at.node.parentElement?.closest<HTMLElement>("[data-page-index]");
+  if (!layer) return null;
+  const units = textUnits(layer, "pdf");
+  const from = units.findIndex((u) => u.contains(at.node));
+  if (from < 0) return null;
+  const line = lineOf(
+    units.map((u) => u.getBoundingClientRect()),
+    from,
+  );
+  // First and last as read, not left and right: a line may run either way.
+  const start = edgeOf(units[Math.min(...line)], "first");
+  const end = edgeOf(units[Math.max(...line)], "last");
+  return start && end ? [start, end] : null;
 }
 
 /** The on-screen page host nearest to `y`. */
@@ -202,20 +283,29 @@ export function caretNear(
 ): TextEndpoint | null {
   const page = pageAt(hosts, y);
   if (!page) return null;
-  let unit: HTMLElement | null = null;
-  let box: DOMRect | null = null;
-  let bestD = Infinity;
+  const units: HTMLElement[] = [];
+  const boxes: DOMRect[] = [];
   for (const el of textUnits(page, kind)) {
     const r = el.getBoundingClientRect();
     if (r.width <= 0 || r.height <= 0) continue;
-    const d = distanceTo(r, x, y);
-    if (d < bestD) {
-      bestD = d;
-      unit = el;
-      box = r;
-    }
+    units.push(el);
+    boxes.push(r);
   }
-  if (!unit || !box || bestD > reach * reach) return null;
+  let i = -1;
+  if (kind === "pdf") i = runAt(boxes, x, y);
+  else {
+    let bestD = Infinity;
+    boxes.forEach((b, k) => {
+      const d = distanceTo(b, x, y);
+      if (d < bestD) {
+        bestD = d;
+        i = k;
+      }
+    });
+  }
+  if (i < 0 || distanceTo(boxes[i], x, y) > reach * reach) return null;
+  const unit = units[i];
+  const box = boxes[i];
   const p = pointInside(box, x, y);
   const hit = caretFromPoint(p.x, p.y);
   if (hit && unit.contains(hit.node)) return hit;

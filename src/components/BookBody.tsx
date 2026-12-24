@@ -11,7 +11,6 @@ import { isImageItem, type ChapterItem, type EpubChapter } from "../epub/types";
 import { visibleParagraphs } from "../epub/visibleParagraphs";
 import { chapterImageSrcFor, type Highlight } from "../store/library";
 import { ensureEpubImages } from "../store/epubImages";
-import { open as openLightbox } from "../store/lightbox";
 import {
   readingStack,
   hlBg,
@@ -21,6 +20,7 @@ import {
 } from "../styles/tokens";
 import { useFontScale } from "../hooks/useFontScale";
 import { useI18n } from "../i18n/useI18n";
+import { ChapterImage } from "./ChapterImage";
 import { ChapterOpener } from "./ChapterOpener";
 import { NoteSpines } from "./NoteSpines";
 import { useNoteSpines } from "../hooks/useNoteSpines";
@@ -252,24 +252,11 @@ export function BookBody({
               textAlign: "center",
             }}
           >
-            <img
+            <ChapterImage
               src={imageUrls.get(p.src)}
               alt={p.alt ?? ""}
-              loading="lazy"
-              onClick={() => {
-                const url = imageUrls.get(p.src);
-                if (url) openLightbox(url, p.alt);
-              }}
-              style={{
-                maxWidth: "100%",
-                height: "auto",
-                // The image dimensions come from the file itself. We render a
-                // subtle placeholder background while loading + a corner
-                // radius so unstyled photos look intentional in-flow.
-                borderRadius: 6,
-                background: theme.chrome,
-                cursor: "zoom-in",
-              }}
+              background={theme.chrome}
+              releasable={!/^https?:/i.test(p.src)}
             />
           </figure>
         ) : (

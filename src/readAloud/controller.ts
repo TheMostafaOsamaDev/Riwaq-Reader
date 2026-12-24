@@ -28,7 +28,11 @@ import {
   voiceFor,
   voices,
 } from "../store/voices";
-import { bookReadAloudLang, type ReadAloudLang } from "./language";
+import {
+  bookReadAloudLang,
+  detectParagraphLang,
+  type ReadAloudLang,
+} from "./language";
 import { normalizeForSpeech } from "./normalize";
 import { chapterJobs, type ParagraphJob } from "./paragraphs";
 import {
@@ -76,6 +80,9 @@ export interface ReadAloudState {
    *  bring into view. */
   followNonce: number;
   chapterTitle: string;
+  /** What `chapter` counts: a book's chapters, or the pages of a PDF or
+   *  DOCX, which are read a page at a time. */
+  unit: "chapter" | "page";
   /** The book being read, for the media notification. */
   bookTitle: string;
   /** Characters from the start of the spoken paragraph to the chapter's
@@ -100,6 +107,9 @@ const RATE_KEY = "riwaq.readAloud.rate";
 const LOOKAHEAD = 2;
 const HEADING_PAUSE_MS = 400;
 const MAX_SKIPPED = 12;
+/** Pages without a word passed over before giving up: a scanned book has no
+ *  text to read, and looking through all of it would take minutes. */
+const MAX_EMPTY_PAGES = 40;
 
 function savedRate(): number {
   try {
@@ -129,6 +139,7 @@ function idle(): ReadAloudState {
     error: null,
     followNonce: 0,
     chapterTitle: "",
+    unit: "chapter",
     bookTitle: "",
     charsLeft: 0,
     curChars: 0,
@@ -159,7 +170,83 @@ interface Clip {
   cached: boolean;
 }
 
-let book: EpubBook | null = null;
+/** What is being read, whatever its format: a run of chapters or pages,
+ *  each giving its paragraphs when asked. */
+interface Script {
+  id: string;
+  title: string;
+  unit: "chapter" | "page";
+  count: number;
+  titleOf(i: number): string;
+  /** Pages are read out of their file on demand; chapters are at hand. */
+  jobs(i: number): ParagraphJob[] | Promise<ParagraphJob[]>;
+  /** Whether a chapter begins at `i`, for "stop at the end of the chapter". */
+  startsChapter(i: number): boolean;
+  /** Pages only: the page source behind this, and how to let it go when its
+   *  reader has already closed (see keepForReadAloud). */
+  owner?: object;
+  release?: () => void;
+}
+
+/** A PDF or DOCX as read aloud needs it, page by page. */
+export interface ReadAloudPages {
+  id: string;
+  title: string;
+  /** Unknown for a PDF: told from the first page read. */
+  lang?: ReadAloudLang;
+  pageCount: number;
+  titleOf(page: number): string;
+  paragraphs(
+    page: number,
+  ): Promise<readonly { index: number; text: string; heading: boolean }[]>;
+  startsChapter(page: number): boolean;
+  /** The page a paragraph is on now, where pagination can change. */
+  pageOf?(index: number): number | undefined;
+  /** The source the paragraphs come from. */
+  owner: object;
+  /** The reader closed the book while listening was being set up. */
+  closed?(): boolean;
+}
+
+function epubScript(b: EpubBook): Script {
+  return {
+    id: b.id,
+    title: b.title,
+    unit: "chapter",
+    count: b.chapters.length,
+    titleOf: (i) => b.chapters[i].title ?? "",
+    jobs: (i) => chapterJobs(b.chapters[i], i, bookLang),
+    startsChapter: () => true,
+  };
+}
+
+function pagesScript(p: ReadAloudPages): Script {
+  return {
+    id: p.id,
+    title: p.title,
+    unit: "page",
+    count: p.pageCount,
+    titleOf: p.titleOf,
+    jobs: async (i) =>
+      (await p.paragraphs(i)).map((x) => ({
+        chapter: i,
+        index: x.index,
+        text: x.text,
+        lang: detectParagraphLang(x.text, bookLang),
+        heading: x.heading,
+      })),
+    startsChapter: p.startsChapter,
+    owner: p.owner,
+  };
+}
+
+let script: Script | null = null;
+
+function setScript(next: Script | null) {
+  const old = script;
+  script = next;
+  if (old && old !== next) old.release?.();
+}
 let bookLang: ReadAloudLang = "en";
 let jobs: ParagraphJob[] = [];
 /** Generation: bumped by every seek/stop so stale loops and preparations
@@ -247,8 +334,10 @@ function voiceLabel(lang: ReadAloudLang): {
   };
 }
 
-function setAhead(index: number, s: PrepState) {
-  readAloud.set({ ahead: { ...readAloud.state.ahead, [index]: s } });
+function setAhead(job: ParagraphJob, s: PrepState) {
+  // A paragraph made ready for the next page isn't this page's to show.
+  if (job.chapter !== readAloud.state.chapter) return;
+  readAloud.set({ ahead: { ...readAloud.state.ahead, [job.index]: s } });
 }
 
 function prepare(job: ParagraphJob): Promise<Prepared> {
@@ -260,7 +349,7 @@ function prepare(job: ParagraphJob): Promise<Prepared> {
   if (isSystemVoice(ref)) {
     const p = Promise.resolve<Prepared>({ kind: "system" });
     prepared.set(key, p);
-    setAhead(job.index, "ready");
+    setAhead(job, "ready");
     return p;
   }
   // Nothing goes to Microsoft before the reader says yes; run() asks.
@@ -279,7 +368,7 @@ function prepare(job: ParagraphJob): Promise<Prepared> {
     oneClip || spans.length === 0
       ? [{ from: 0, to: Math.max(spans.length, 1) }]
       : groupSentences(spans);
-  setAhead(job.index, "waiting");
+  setAhead(job, "waiting");
   const parts: Part[] = groups.map((g, n) => {
     const slice =
       spans.length === 0
@@ -289,7 +378,7 @@ function prepare(job: ParagraphJob): Promise<Prepared> {
     const jobId = `${key}#${n}#${mine}`;
     const url = prepChain.then(async (): Promise<string> => {
       if (mine !== gen) throw new Error("cancelled");
-      if (n === 0) setAhead(job.index, "preparing");
+      if (n === 0) setAhead(job, "preparing");
       inFlight.add(jobId);
       try {
         const clip = await invoke<Clip>("tts_synthesize", {
@@ -313,11 +402,11 @@ function prepare(job: ParagraphJob): Promise<Prepared> {
   });
   const p = parts[0].url.then((): Prepared => ({ kind: "clips", parts }));
   p.then(
-    () => setAhead(job.index, "ready"),
+    () => setAhead(job, "ready"),
     () => {
       // A cancelled preparation is forgotten, so a later seek retries it.
       prepared.delete(key);
-      if (mine === gen) setAhead(job.index, "failed");
+      if (mine === gen) setAhead(job, "failed");
     },
   );
   prepared.set(key, p);
@@ -328,6 +417,20 @@ function prepareAround(pos: number) {
   for (let i = pos; i < Math.min(jobs.length, pos + 1 + LOOKAHEAD); i++) {
     void prepare(jobs[i]).catch(() => undefined);
   }
+  // A page ends mid-thought: have the next one's first words ready too, so
+  // the voice doesn't stop at every page.
+  const over = pos + LOOKAHEAD - (jobs.length - 1);
+  const next = readAloud.state.chapter + 1;
+  if (script?.unit !== "page" || over <= 0 || next >= script.count) return;
+  const mine = gen;
+  void Promise.resolve(script.jobs(next)).then(
+    (list) => {
+      if (mine !== gen) return;
+      for (const job of list.slice(0, over))
+        void prepare(job).catch(() => undefined);
+    },
+    () => undefined,
+  );
 }
 
 function cancelPreparations() {
@@ -447,15 +550,30 @@ function playClip(
   });
 }
 
-function loadChapter(order: number) {
-  if (!book) return;
-  jobs = chapterJobs(book.chapters[order], order, bookLang);
+/** Make chapter (or page) `order` the current one. False when the reader
+ *  has moved on while its text was being fetched. */
+async function loadChapter(order: number): Promise<boolean> {
+  const from = script;
+  if (!from) return false;
+  const mine = gen;
+  let list: ParagraphJob[];
+  try {
+    list = await from.jobs(order);
+  } catch (e) {
+    // Its reader reopened the book meanwhile and closed the old file.
+    if (mine === gen && script && script !== from) return loadChapter(order);
+    console.error("read aloud: couldn't read page", order, e);
+    list = [];
+  }
+  if (mine !== gen || !script) return false;
+  jobs = list;
   readAloud.set({
     chapter: order,
     total: jobs.length,
     ahead: {},
-    chapterTitle: book.chapters[order].title ?? "",
+    chapterTitle: from.titleOf(order),
   });
+  return true;
 }
 
 async function run(startPos: number) {
@@ -472,18 +590,33 @@ async function run(startPos: number) {
   // there, so choosing one starts where the reader pressed play rather
   // than a dozen paragraphs on.
   let skipFrom = pos;
+  let found = false; // anything to read yet
+  let emptyPages = 0;
   while (mine === gen) {
     if (pos >= jobs.length) {
       const next = readAloud.state.chapter + 1;
-      if (!book || next >= book.chapters.length) {
+      const paged = script?.unit === "page";
+      if (jobs.length === 0) emptyPages++;
+      const atEnd = !script || next >= script.count;
+      // Pictures of pages: say so rather than look on in silence.
+      if (paged && (atEnd ? !found : emptyPages >= MAX_EMPTY_PAGES)) {
+        pauseReadAloud();
+        loopAbort = null;
+        readAloud.set({ error: "noText", index: -1, pos: 0, progress: 0 });
+        return;
+      }
+      if (atEnd) {
         stopReadAloud();
         return;
       }
-      loadChapter(next);
+      if (!(await loadChapter(next))) return;
       pos = 0;
       skipFrom = 0; // a run of skipping that crossed into this chapter
       // "Stop at the end of the chapter": wait at the next one's start.
-      if (readAloud.state.sleep?.kind === "chapter") {
+      if (
+        readAloud.state.sleep?.kind === "chapter" &&
+        script?.startsChapter(next)
+      ) {
         pauseReadAloud();
         loopAbort = null;
         readAloud.set({ pos: 0, index: -1, sleep: null, progress: 0 });
@@ -492,6 +625,8 @@ async function run(startPos: number) {
       continue;
     }
     const job = jobs[pos];
+    found = true;
+    emptyPages = 0;
     const ref = voiceFor(voices.state, job.lang);
     if (!ref) {
       // The language that has no voice, so the bar offers one for it (a
@@ -536,6 +671,9 @@ async function run(startPos: number) {
     let prep: Prepared;
     try {
       prep = await prepare(job);
+      // Made ready while the page before was current.
+      if (mine === gen && readAloud.state.ahead[job.index] !== "ready")
+        setAhead(job, "ready");
     } catch (e) {
       if (mine !== gen) return;
       // The model couldn't say it: the system voice does, and says so.
@@ -577,12 +715,17 @@ async function run(startPos: number) {
 /** A streamed book fills in its chapters as they are fetched: hand the
  *  session the newer copy, so the next chapter has its text when reached. */
 export function updateReadAloudBook(b: EpubBook): void {
-  if (book && readAloud.state.active && b.id === book.id) book = b;
+  if (
+    script?.unit === "chapter" &&
+    readAloud.state.active &&
+    b.id === script.id
+  )
+    setScript(epubScript(b));
 }
 
 /** Load the voice that will read `b` while the reader is still looking at
  *  the page, so pressing listen doesn't wait for the model. Best effort. */
-export async function warmReadAloud(b: EpubBook): Promise<void> {
+export async function warmReadAloud(b: { language?: string }): Promise<void> {
   if (!hasListened()) return;
   try {
     if (!voices.state.snapshot) await refreshVoices();
@@ -604,6 +747,33 @@ export async function startReadAloud(
   fromIndex = 0,
 ): Promise<void> {
   if (!voices.state.snapshot) await refreshVoices();
+  bookLang = bookReadAloudLang(b.language);
+  await begin(epubScript(b), chapter, fromIndex);
+}
+
+/** Start reading a PDF or DOCX at `page`, from its first paragraph at or
+ *  after `fromIndex`. */
+export async function startReadAloudPages(
+  p: ReadAloudPages,
+  page: number,
+  fromIndex = 0,
+): Promise<void> {
+  if (!voices.state.snapshot) await refreshVoices();
+  let lang = p.lang;
+  if (!lang) {
+    const words = await p.paragraphs(page).catch(() => []);
+    lang = detectParagraphLang(words.map((w) => w.text).join(" "), "en");
+  }
+  if (p.closed?.()) return;
+  bookLang = lang;
+  await begin(pagesScript(p), page, fromIndex);
+}
+
+async function begin(
+  next: Script,
+  chapter: number,
+  fromIndex: number,
+): Promise<void> {
   stopPlayback();
   holdEngine();
   try {
@@ -611,22 +781,22 @@ export async function startReadAloud(
   } catch {
     // Not remembered: the next book just isn't warmed.
   }
-  book = b;
-  bookLang = bookReadAloudLang(b.language);
+  setScript(next);
   paused = false;
   readAloud.set({
     ...idle(),
     active: true,
     playing: true,
-    bookId: b.id,
-    bookTitle: b.title,
+    bookId: next.id,
+    bookTitle: next.title,
+    unit: next.unit,
     rate: readAloud.state.rate,
     lang: bookLang,
   });
-  void warmReadAloud(b);
+  void warmReadAloud({ language: bookLang });
   // The sleep timer chosen in Settings → Read aloud → Playback.
   setSleepTimer(sleepFromDefault(readAloudPrefs.state.sleepDefault));
-  loadChapter(chapter);
+  if (!(await loadChapter(chapter))) return;
   const pos = Math.max(
     0,
     jobs.findIndex((j) => j.index >= fromIndex),
@@ -643,7 +813,7 @@ export async function startReadAloud(
 
 /** Jump to the paragraph at `index` in the session's current chapter. */
 export function readFrom(index: number): void {
-  if (!book) return;
+  if (!script) return;
   const pos = jobs.findIndex((j) => j.index >= index);
   if (pos < 0) return;
   seek(pos);
@@ -659,24 +829,26 @@ function seek(pos: number) {
   void run(pos);
 }
 
-export function nextParagraph(): void {
-  if (!book) return;
+export async function nextParagraph(): Promise<void> {
+  if (!script) return;
   if (readAloud.state.pos + 1 < jobs.length) seek(readAloud.state.pos + 1);
-  else if (readAloud.state.chapter + 1 < book.chapters.length) {
-    loadChapter(readAloud.state.chapter + 1);
-    seek(0);
+  else if (readAloud.state.chapter + 1 < script.count) {
+    if (await loadChapter(readAloud.state.chapter + 1)) seek(0);
   }
 }
 
-export function previousParagraph(): void {
-  if (!book) return;
+export async function previousParagraph(): Promise<void> {
+  if (!script) return;
   // Like a music player: early in a paragraph goes back one, later
   // restarts the one playing.
   const back = readAloud.state.progress < 0.15 ? 1 : 0;
   const pos = readAloud.state.pos - back;
   if (pos >= 0) seek(pos);
   else if (readAloud.state.chapter > 0) {
-    loadChapter(readAloud.state.chapter - 1);
+    // Past any page with nothing on it, which would only lead back here.
+    do {
+      if (!(await loadChapter(readAloud.state.chapter - 1))) return;
+    } while (jobs.length === 0 && readAloud.state.chapter > 0);
     seek(Math.max(0, jobs.length - 1));
   } else seek(0);
 }
@@ -698,7 +870,7 @@ export function resumeReadAloud(): void {
   // has been installed since, or stay put.
   if (!loopAbort) {
     if (
-      book &&
+      script &&
       voiceFor(voices.state, jobs[readAloud.state.pos]?.lang ?? bookLang)
     ) {
       paused = false;
@@ -750,7 +922,7 @@ export async function changeVoice(
     return;
   }
   const s = readAloud.state;
-  if (!s.active || !book) return;
+  if (!s.active || !script) return;
   if (s.lang === lang || (s.lang === null && bookLang === lang)) {
     readAloud.set({ error: null });
     seek(s.pos);
@@ -791,7 +963,7 @@ export function extendSleepTimer(minutes: number): void {
 
 /** Jump to a position among the chapter's speakable paragraphs. */
 export function seekTo(pos: number): void {
-  if (!book || jobs.length === 0) return;
+  if (!script || jobs.length === 0) return;
   seek(Math.max(0, Math.min(jobs.length - 1, pos)));
 }
 
@@ -814,11 +986,67 @@ function stopPlayback() {
 
 export function stopReadAloud(): void {
   stopPlayback();
-  book = null;
+  setScript(null);
   jobs = [];
   paused = false;
   readAloud.set({ ...idle(), rate: readAloud.state.rate });
   releaseEngineSoon();
+}
+
+/** The reader is closing `owner`, a page source. While a session still reads
+ *  from it (the reader went to Settings to change the voice), it is kept, and
+ *  `release` runs when the session is done with it. False: close it now. */
+export function keepForReadAloud(owner: object, release: () => void): boolean {
+  if (!script || script.owner !== owner) return false;
+  script.release = release;
+  return true;
+}
+
+/** The book being read has been opened or laid out again: read on from the
+ *  new pages. A DOCX in another font has other pages, so the paragraph being
+ *  spoken is found again and started over. */
+export async function adoptReadAloudPages(p: ReadAloudPages): Promise<void> {
+  if (script?.unit !== "page" || script.id !== p.id || script.owner === p.owner)
+    return;
+  const next = pagesScript(p);
+  setScript(next);
+  const { chapter, index } = readAloud.state;
+  const page = Math.min(
+    (index >= 0 ? p.pageOf?.(index) : undefined) ?? chapter,
+    p.pageCount - 1,
+  );
+  const mine = gen;
+  let list: ParagraphJob[];
+  try {
+    list = await next.jobs(page);
+  } catch {
+    return;
+  }
+  if (mine !== gen || script !== next || readAloud.state.chapter !== chapter)
+    return;
+  if (
+    page === chapter &&
+    list.length === jobs.length &&
+    list.every((j, i) => j.index === jobs[i].index)
+  )
+    return;
+  gen++;
+  loopAbort?.abort();
+  loopAbort = null;
+  cancelPreparations();
+  jobs = list;
+  const pos = Math.max(
+    0,
+    jobs.findIndex((j) => j.index >= index),
+  );
+  readAloud.set({
+    chapter: page,
+    chapterTitle: next.titleOf(page),
+    total: jobs.length,
+    pos,
+    ahead: {},
+  });
+  if (!paused) seek(pos);
 }
 
 /** The first paragraph (original index) whose box is on screen: where

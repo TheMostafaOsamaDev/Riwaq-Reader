@@ -43,6 +43,9 @@ function fakeDoc(pageCount = 40): PdfDoc {
       canvas.width = Math.floor(PAGE_W * scale);
       canvas.height = Math.floor(PAGE_H * scale);
     },
+    async pageText() {
+      return { runs: [], height: 0 };
+    },
     async pageLinks() {
       return [];
     },
@@ -223,5 +226,66 @@ describe("a page whose canvas the browser reports lost", () => {
     await src.renderPage(0, host, 1);
     expect(draws).toBe(2);
     expect(src.heal?.()).toBe(false); // the flag is spent once redrawn
+  });
+});
+
+describe("a drawn page shown at another scale", () => {
+  it("stays in view until the new drawing is done, and keeps its text", async () => {
+    const doc = fakeDoc();
+    const src = await createPdfPageSourceFrom(doc);
+    const [page] = await renderPages(src, 1);
+    const span = page.text.querySelector("span");
+    let finish = () => {};
+    const render = doc.renderPage;
+    doc.renderPage = async (i, canvas, scale) => {
+      await new Promise<void>((r) => {
+        finish = r;
+      });
+      return render(i, canvas, scale);
+    };
+    const done = src.renderPage(0, page.host, 1.5);
+    await new Promise((r) => setTimeout(r, 5));
+    // Stretched, not blanked.
+    expect(page.host.querySelector("canvas")).toBe(page.canvas);
+    expect(page.canvas.width).toBe(PAGE_W);
+    expect(page.canvas.style.width).toBe(`${PAGE_W * 1.5}px`);
+    finish();
+    await done;
+    expect(page.host.querySelectorAll("canvas").length).toBe(1);
+    expect(page.host.querySelector("canvas")?.width).toBe(PAGE_W * 1.5);
+    expect(page.canvas.width).toBe(0); // the old pixels are given back
+    expect(page.text.querySelector("span")).toBe(span);
+    expect(page.text.style.getPropertyValue("--scale-factor")).toBe("1.5");
+  });
+
+  it("is redrawn once, not at every size, while the size keeps changing", async () => {
+    const drawn: number[] = [];
+    const doc = fakeDoc();
+    const render = doc.renderPage;
+    doc.renderPage = async (i, canvas, scale) => {
+      drawn.push(scale);
+      return render(i, canvas, scale);
+    };
+    const src = await createPdfPageSourceFrom(doc);
+    const [page] = await renderPages(src, 1);
+    await Promise.all(
+      [1.1, 1.2, 1.3, 1.4].map((s) => src.renderPage(0, page.host, s)),
+    );
+    expect(drawn[drawn.length - 1]).toBe(1.4);
+    expect(drawn).not.toContain(1.2);
+    expect(drawn).not.toContain(1.3);
+    expect(page.host.querySelector("canvas")?.width).toBe(
+      Math.floor(PAGE_W * 1.4),
+    );
+  });
+
+  it("gives everything back when it is closed mid-drawing", async () => {
+    const src = await createPdfPageSourceFrom(fakeDoc());
+    const [page] = await renderPages(src, 1);
+    const done = src.renderPage(0, page.host, 2);
+    src.destroy();
+    await done;
+    expect(page.canvas.width).toBe(0);
+    expect(page.host.querySelector("canvas")).toBeNull();
   });
 });

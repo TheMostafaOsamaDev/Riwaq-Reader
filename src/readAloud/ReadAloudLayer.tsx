@@ -14,7 +14,7 @@ import { type ReadAloudState, readAloud } from "./controller";
 import { Player } from "./Player";
 import type { Theme } from "../styles/tokens";
 
-const HIGHLIGHT_NAME = "riwaq-read-aloud";
+const SPOKEN_HIGHLIGHT = "riwaq-read-aloud";
 
 interface Props {
   theme: Theme;
@@ -35,6 +35,22 @@ export function ReadAloudLayer({
   const s = readAloud.use();
   useFollow(s, currentChapter, onFollow);
   useSentenceHighlight(s, currentChapter);
+  return (
+    <>
+      {s.active && s.chapter === currentChapter && (
+        <Thread s={s} theme={theme} />
+      )}
+      <ReadAloudPlayer theme={theme} onManageVoices={onManageVoices} />
+    </>
+  );
+}
+
+/** The player while a session runs, and a moment longer. */
+export function ReadAloudPlayer({
+  theme,
+  onManageVoices,
+}: Pick<Props, "theme" | "onManageVoices">) {
+  const s = readAloud.use();
   // After a stop the player stays a moment, showing where it was, so its bar
   // can slide away while the reader's own bar slides back.
   const last = useRef(s);
@@ -50,17 +66,12 @@ export function ReadAloudLayer({
   }, [s.active]);
   if (!s.active && !lingering) return null;
   return (
-    <>
-      {s.active && s.chapter === currentChapter && (
-        <Thread s={s} theme={theme} />
-      )}
-      <Player
-        s={s.active ? s : last.current}
-        theme={theme}
-        onManageVoices={onManageVoices}
-        leaving={!s.active}
-      />
-    </>
+    <Player
+      s={s.active ? s : last.current}
+      theme={theme}
+      onManageVoices={onManageVoices}
+      leaving={!s.active}
+    />
   );
 }
 
@@ -98,34 +109,30 @@ function useSentenceHighlight(s: ReadAloudState, currentChapter: number) {
   const show =
     highlight && s.active && s.chapter === currentChapter && start >= 0;
   useEffect(() => {
-    const registry = (
-      globalThis as unknown as {
-        CSS?: { highlights?: Map<string, unknown> };
-      }
-    ).CSS?.highlights;
-    const HighlightCtor = (
-      globalThis as unknown as { Highlight?: new (...r: Range[]) => unknown }
-    ).Highlight;
-    if (!registry || !HighlightCtor) return;
     if (!show) {
-      registry.delete(HIGHLIGHT_NAME);
+      showSpoken(null);
       return;
     }
     const el = document.querySelector<HTMLElement>(
       `[data-p-index="${s.index}"]`,
     );
-    const range = el ? rangeOf(el, start, end) : null;
-    if (range) registry.set(HIGHLIGHT_NAME, new HighlightCtor(range));
-    else registry.delete(HIGHLIGHT_NAME);
+    showSpoken(el ? rangeOf(el, start, end) : null);
   }, [show, s.index, start, end]);
-  useEffect(
-    () => () => {
-      (
-        globalThis as unknown as { CSS?: { highlights?: Map<string, unknown> } }
-      ).CSS?.highlights?.delete(HIGHLIGHT_NAME);
-    },
-    [],
-  );
+  useEffect(() => () => showSpoken(null), []);
+}
+
+/** Mark `range` as the words being spoken, or nothing. A no-op on webviews
+ *  without the CSS Custom Highlight API. */
+function showSpoken(range: Range | null): void {
+  const g = globalThis as unknown as {
+    CSS?: { highlights?: Map<string, unknown> };
+    Highlight?: new (...r: Range[]) => unknown;
+  };
+  const registry = g.CSS?.highlights;
+  if (!registry) return;
+  if (range && g.Highlight)
+    registry.set(SPOKEN_HIGHLIGHT, new g.Highlight(range));
+  else registry.delete(SPOKEN_HIGHLIGHT);
 }
 
 /** A DOM Range over characters [start, end) of `el`'s text, walking text
@@ -157,7 +164,7 @@ function Thread({ s, theme }: { s: ReadAloudState; theme: Theme }) {
   const css = useMemo(() => {
     const sel = (i: number) => `[data-p-index="${i}"]`;
     const rules: string[] = [
-      `::highlight(${HIGHLIGHT_NAME}) { background: color-mix(in srgb, ${theme.ink} 13%, transparent); }`,
+      `::highlight(${SPOKEN_HIGHLIGHT}) { background: color-mix(in srgb, ${theme.ink} 13%, transparent); }`,
       `${sel(s.index)} { position: relative; }`,
       `${sel(s.index)}::before { content: ""; position: absolute; inset-inline-start: calc(-1 * clamp(7px, 2vw, 16px)); top: 0.25em; bottom: 0.25em; width: 2px; border-radius: 2px; background: color-mix(in srgb, ${theme.ink} 14%, transparent); }`,
       `${sel(s.index)}::after { content: ""; position: absolute; inset-inline-start: calc(-1 * clamp(7px, 2vw, 16px)); top: 0.25em; width: 2px; border-radius: 2px; height: calc((100% - 0.5em) * var(--ra-progress, 0)); background: ${theme.ink}; transition: height 0.25s linear; }`,

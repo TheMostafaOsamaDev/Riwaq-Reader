@@ -38,6 +38,7 @@ import {
   onOpenDownloadQueue,
   takePendingEditBook,
 } from "../../store/uiIntents";
+import { deferPastPageLoad } from "../../lib/deferPastPageLoad";
 import { onLibraryChanged } from "../../store/backgroundImport";
 import {
   acquireImportLock,
@@ -46,6 +47,7 @@ import {
 } from "../../store/importProgress";
 import { draftDefaultCover } from "../../store/draftDefaults";
 import {
+  keepUnchanged,
   loadLibrarySnapshot,
   saveLibrarySnapshot,
 } from "../../store/libraryCache";
@@ -164,7 +166,7 @@ function useBooks() {
       // The list first, so the shelf never waits on covers: each cover's path
       // is an IPC round trip, and for a large library those used to hold the
       // whole screen on "Loading…".
-      setBooks(list);
+      setBooks((prev) => keepUnchanged(prev, list));
       setLoading(false);
       const entries = await Promise.all(
         list
@@ -184,8 +186,10 @@ function useBooks() {
     }
   }, [tr]);
 
+  // Past the page load: on a launch this is among the first file calls the app
+  // makes, and one that lands inside that window can hang Android (main.tsx).
   useEffect(() => {
-    refresh();
+    deferPastPageLoad(() => void refresh());
   }, [refresh]);
 
   return { books, covers, loading, error, refresh, setError };
@@ -337,7 +341,7 @@ export function Library({
     setShelvesState(next);
   }, []);
   useEffect(() => {
-    listShelves().then(setShelves);
+    deferPastPageLoad(() => void listShelves().then(setShelves));
   }, [setShelves]);
   const reloadShelves = useCallback(
     () => listShelves().then(setShelves),

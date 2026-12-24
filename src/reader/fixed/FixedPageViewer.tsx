@@ -33,6 +33,7 @@ import {
   type FixedSelection,
 } from "./fixedSelection";
 import { SelectionLayer } from "../../components/SelectionLayer";
+import { attachPdfMouseSelection } from "./pdfMouseSelection";
 import { useTouchSelection } from "./useTouchSelection";
 import {
   boxFromRects,
@@ -132,6 +133,8 @@ const VELOCITY_WINDOW_MS = 100;
 // in the gaps *between* a drag's frames, so the rasterization lands mid-gesture
 // and costs more than it saves (measured: ~20 fewer frames delivered per drag).
 const PREFETCH_DELAY_MS = 16;
+/** How far a selection may reach and still keep its first page loaded. */
+const MAX_HELD_PAGES = 8;
 // How many pages to keep warm ahead of the reader. Three covers a burst of
 // quick swipes without the incoming page ever arriving unrasterized.
 //
@@ -237,6 +240,16 @@ export interface FixedPageViewerHandle {
   selectionBox(): AnchorBox | null;
   /** A long-press drag or a handle drag is in progress. */
   isSelecting(): boolean;
+  /** A page turn is under way: another asked for now would be queued. */
+  isTurning(): boolean;
+  /** The element page `i` is drawn in, while it is mounted. */
+  pageHost(i: number): HTMLElement | null;
+  /** The pages showing between the bars, top one first. */
+  pagesOnScreen(): number[];
+  /** Whether some of `range` is still below the top of the reading area. */
+  isBelowTop(range: Range): boolean;
+  /** Scroll so the start of `range` can be read, unless it already can. */
+  reveal(range: Range): void;
 }
 
 let shimmerInjected = false;
@@ -321,7 +334,22 @@ export const FixedPageViewer = forwardRef<
       window.setTimeout(() => onSelect(selectionFromWindow(scroller, kind)), 0);
     };
     scroller.addEventListener("pointerup", onUp);
-    return () => scroller.removeEventListener("pointerup", onUp);
+    const detach =
+      kind === "pdf"
+        ? attachPdfMouseSelection({
+            scroller,
+            hosts: () => Array.from(hostRefs.current.values()),
+            insets: () => insetsRef.current,
+            onReleasedOutside: onUp,
+            onStartPage: (page) => {
+              selectionPage.current = page;
+            },
+          })
+        : null;
+    return () => {
+      scroller.removeEventListener("pointerup", onUp);
+      detach?.();
+    };
   }, [touchSelect, kind, flow, onSelect]);
 
   // Reading colours come straight from the theme now. The page is the theme's
@@ -349,6 +377,7 @@ export const FixedPageViewer = forwardRef<
   >(() => new Array(pageCount).fill(undefined));
   const [container, setContainer] = useState({ w: 0, h: 0 });
   const [current, setCurrent] = useState(resume?.page ?? 0);
+  const selectionPage = useRef<number | null>(null);
   const [win, setWin] = useState({ start: 0, end: Math.min(pageCount - 1, 2) });
   const [rendered, setRendered] = useState<Set<number>>(() => new Set());
 
@@ -673,6 +702,14 @@ export const FixedPageViewer = forwardRef<
       end = Math.min(pageCount - 1, 2);
     }
     anchorRef.current = anchorAt(layout.top, layout.displayH, st + insetTop);
+    // A mouse selection keeps the page it began on: unloading it would take
+    // the selection's start away. Not from any distance, though — every page
+    // in between is held too.
+    const held = selectionPage.current;
+    if (held !== null && Math.abs(held - cur) <= MAX_HELD_PAGES) {
+      start = Math.min(start, held);
+      end = Math.max(end, held);
+    }
     setWin((w) => (w.start === start && w.end === end ? w : { start, end }));
     setCurrent((c) => (c === cur ? c : cur));
     sweepBlankHosts();
@@ -817,13 +854,26 @@ export const FixedPageViewer = forwardRef<
   // its top gutter scrolled away. Same guard as `prevFlow` above.
   // The insets join them: they move every page's offset (top) and, at fit
   // page, its scale.
-  const scaleKey = `${zoom}|${fit}|${usableW}|${container.h}|${insetTop}|${insetBottom}`;
+  const pageScale = `${zoom}|${fit}|${usableW}|${container.h}`;
+  const scaleKey = `${pageScale}|${insetTop}|${insetBottom}`;
   const prevScale = useRef(scaleKey);
+  const prevPages = useRef({ pageScale, insetTop });
   useLayoutEffect(() => {
     if (prevScale.current === scaleKey) return;
     prevScale.current = scaleKey;
+    const before = prevPages.current;
+    prevPages.current = { pageScale, insetTop };
     if (flow !== "scroll") return;
     const el = scrollRef.current;
+    // Only the bars came or went (focus mode), and at fit width that moves
+    // the whole column by the top inset: scroll by as much, and the words
+    // being read stay exactly where they are on the screen.
+    if (el && fit === "width" && before.pageScale === pageScale) {
+      const top = el.scrollTop + insetTop - before.insetTop;
+      el.scrollTop = top;
+      if (resumeTopRef.current != null) resumeTopRef.current = el.scrollTop;
+      return;
+    }
     const anchor = anchorRef.current;
     if (!el || !anchor) return;
     el.scrollTop =
@@ -2140,6 +2190,14 @@ export const FixedPageViewer = forwardRef<
     onHoldChange?.(held);
   }, [held, onHoldChange]);
 
+  /** The part of the screen the bars leave clear, in viewport px. */
+  const readingArea = useCallback(() => {
+    const r = scrollRef.current?.getBoundingClientRect();
+    if (!r) return null;
+    const { top, bottom } = insetsRef.current;
+    return { top: r.top + top, bottom: r.bottom - bottom };
+  }, []);
+
   useImperativeHandle(
     ref,
     () => ({
@@ -2155,8 +2213,46 @@ export const FixedPageViewer = forwardRef<
         );
       },
       isSelecting: () => selectingRef.current || handleDragRef.current !== null,
+      isTurning: () =>
+        turning.current || peekDir.current !== 0 || peekHold.current != null,
+      pageHost: (i) => hostRefs.current.get(i) ?? null,
+      pagesOnScreen() {
+        const area = readingArea();
+        if (!area) return [];
+        return [...hostRefs.current]
+          .filter(([, host]) => {
+            const r = host.getBoundingClientRect();
+            return r.bottom > area.top + 24 && r.top < area.bottom - 24;
+          })
+          .map(([i]) => i)
+          .sort((a, b) => a - b);
+      },
+      isBelowTop(range) {
+        const area = readingArea();
+        return !!area && range.getBoundingClientRect().bottom > area.top + 12;
+      },
+      reveal(range) {
+        const el = scrollRef.current;
+        const area = readingArea();
+        const r = range.getBoundingClientRect();
+        if (!el || !area || r.height === 0) return;
+        const room = area.bottom - area.top;
+        const readable =
+          r.top >= area.top && r.bottom <= area.top + room * 0.75;
+        const by = r.top - (area.top + room * 0.15);
+        if (!readable) {
+          resumeTopRef.current = null;
+          el.scrollBy({
+            top: by,
+            behavior:
+              reducedMotion || Math.abs(by) > 2 * el.clientHeight
+                ? "auto"
+                : "smooth",
+          });
+        }
+      },
     }),
-    [goToPage, clearTouchSelection],
+    [goToPage, clearTouchSelection, readingArea, reducedMotion],
   );
 
   // The colour of the page once it is drawn, so an undrawn page is the same
@@ -2182,7 +2278,12 @@ export const FixedPageViewer = forwardRef<
     // rule around it just reads as chrome. The drop shadow is what separates
     // the page from the background, so it's kept wherever there's a gutter for
     // it to fall into; full-bleed (fit: width) has none, so it's dropped too.
-    boxShadow: padX > 0 ? "0 8px 30px rgba(0,0,0,0.22)" : "none",
+    // The tint filter covers the shadow too: under "invert" a black one came
+    // out as a white glow, so there it starts white and comes out black.
+    boxShadow:
+      padX > 0
+        ? `0 8px 30px ${tint === "invert" ? "rgba(255,255,255,0.22)" : "rgba(0,0,0,0.22)"}`
+        : "none",
     backgroundColor: sheetColor,
     ...(lines && !animate
       ? {

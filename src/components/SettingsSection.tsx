@@ -686,8 +686,12 @@ export function ReaderThemeField({
   theme,
   sel,
   onChange,
+  mainOnly = false,
 }: {
   theme: Theme;
+  /** Offer the four categories alone, without the themes inside them. Used
+   *  for PDF and DOCX pages. */
+  mainOnly?: boolean;
   sel: ReaderThemeSelection;
   onChange: (next: ReaderThemeSelection) => void;
 }) {
@@ -698,7 +702,11 @@ export function ReaderThemeField({
   return (
     <Field
       label={tr("settings.readerTheme")}
-      hint={tr("settings.readerTheme.hint")}
+      hint={tr(
+        mainOnly
+          ? "settings.readerTheme.hint.fixed"
+          : "settings.readerTheme.hint",
+      )}
       theme={theme}
     >
       <div
@@ -708,7 +716,7 @@ export function ReaderThemeField({
           display: "grid",
           gridTemplateColumns: "repeat(4, 1fr)",
           gap: 6,
-          marginBottom: 8,
+          marginBottom: mainOnly ? 0 : 8,
         }}
       >
         {READER_CATEGORY_ORDER.map((c) => {
@@ -741,106 +749,108 @@ export function ReaderThemeField({
           );
         })}
       </div>
-      <div
-        role="group"
-        aria-label={tr("settings.readerTheme")}
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(2, 1fr)",
-          gap: 6,
-        }}
-      >
-        {def.order.map((id) => {
-          const entry = def.themes[id];
-          const rt = entry.theme;
-          const on = sel.theme === id;
-          const isDef = def.default === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onChange({ category: cat, theme: id })}
-              aria-pressed={on}
-              aria-label={entry.label}
-              style={{
-                border: on
-                  ? `1.5px solid ${theme.ink}`
-                  : `1px solid ${theme.rule}`,
-                background: rt.paper,
-                color: rt.ink,
-                borderRadius: 8,
-                padding: "10px 10px 8px",
-                cursor: "pointer",
-                display: "flex",
-                flexDirection: "column",
-                gap: 6,
-                minWidth: 0,
-                textAlign: "start",
-              }}
-            >
-              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span
-                  aria-hidden="true"
-                  style={{
-                    fontFamily: FONT_STACKS.sans,
-                    fontSize: 16,
-                    fontWeight: 700,
-                    lineHeight: 1,
-                    color: rt.ink,
-                  }}
-                >
-                  {previewGlyph}
-                </span>
-                <span
-                  aria-hidden="true"
-                  style={{ fontSize: 11, lineHeight: 1, color: rt.link }}
-                >
-                  ●
-                </span>
-              </span>
-              <span
+      {!mainOnly && (
+        <div
+          role="group"
+          aria-label={tr("settings.readerTheme")}
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(2, 1fr)",
+            gap: 6,
+          }}
+        >
+          {def.order.map((id) => {
+            const entry = def.themes[id];
+            const rt = entry.theme;
+            const on = sel.theme === id;
+            const isDef = def.default === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onChange({ category: cat, theme: id })}
+                aria-pressed={on}
+                aria-label={entry.label}
                 style={{
+                  border: on
+                    ? `1.5px solid ${theme.ink}`
+                    : `1px solid ${theme.rule}`,
+                  background: rt.paper,
+                  color: rt.ink,
+                  borderRadius: 8,
+                  padding: "10px 10px 8px",
+                  cursor: "pointer",
                   display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 4,
+                  flexDirection: "column",
+                  gap: 6,
+                  minWidth: 0,
+                  textAlign: "start",
                 }}
               >
+                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      fontFamily: FONT_STACKS.sans,
+                      fontSize: 16,
+                      fontWeight: 700,
+                      lineHeight: 1,
+                      color: rt.ink,
+                    }}
+                  >
+                    {previewGlyph}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    style={{ fontSize: 11, lineHeight: 1, color: rt.link }}
+                  >
+                    ●
+                  </span>
+                </span>
                 <span
                   style={{
-                    fontFamily: FONT_STACKS.sans,
-                    fontSize: 11,
-                    fontWeight: 600,
-                    color: rt.ink,
-                    whiteSpace: "nowrap",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 4,
                   }}
                 >
-                  {entry.label}
-                </span>
-                {isDef && (
                   <span
                     style={{
                       fontFamily: FONT_STACKS.sans,
-                      fontSize: 8.5,
-                      fontWeight: 700,
-                      letterSpacing: "0.04em",
-                      color: rt.muted,
-                      border: `1px solid ${rt.rule}`,
-                      borderRadius: 4,
-                      padding: "1px 4px",
-                      flex: "0 0 auto",
+                      fontSize: 11,
+                      fontWeight: 600,
+                      color: rt.ink,
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
                     }}
                   >
-                    {tr("settings.readerTheme.default")}
+                    {entry.label}
                   </span>
-                )}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+                  {isDef && (
+                    <span
+                      style={{
+                        fontFamily: FONT_STACKS.sans,
+                        fontSize: 8.5,
+                        fontWeight: 700,
+                        letterSpacing: "0.04em",
+                        color: rt.muted,
+                        border: `1px solid ${rt.rule}`,
+                        borderRadius: 4,
+                        padding: "1px 4px",
+                        flex: "0 0 auto",
+                      }}
+                    >
+                      {tr("settings.readerTheme.default")}
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </Field>
   );
 }
@@ -851,12 +861,15 @@ export function ReaderThemeField({
  *  edits (and names) whichever theme System landed on. */
 export function TextColorField({
   theme,
+  pageTheme = theme,
   themeKey,
   picks,
   fontFamily,
   onChange,
 }: {
   theme: Theme;
+  /** The page's theme, where it isn't the panel's. */
+  pageTheme?: Theme;
   themeKey: ThemeKey;
   picks: TextColorPicks;
   fontFamily: FontFamilyKey;
@@ -864,7 +877,7 @@ export function TextColorField({
 }) {
   const { tr } = useI18n();
   const { previewGlyph } = useThemePreviewGlyph();
-  const page = readingSurfaces(theme).page;
+  const page = readingSurfaces(pageTheme).page;
   const current = picks[themeKey];
   return (
     <Field
@@ -927,7 +940,7 @@ export function TextColorField({
                 style={{
                   fontFamily: FONT_STACKS.sans,
                   fontSize: 9,
-                  color: theme.muted,
+                  color: pageTheme.muted,
                   whiteSpace: "nowrap",
                 }}
               >

@@ -26,9 +26,11 @@ interface SwapSlot {
 interface Props {
   viewKey: string;
   children: ReactNode;
+  /** Swap without the cross-fade: something opaque is covering it. */
+  instant?: boolean;
 }
 
-export function AnimatedSwap({ viewKey, children }: Props) {
+export function AnimatedSwap({ viewKey, children, instant = false }: Props) {
   const reduced = useReducedMotion();
   const [slots, setSlots] = useState<SwapSlot[]>(() => [
     { key: viewKey, content: children, phase: "idle" },
@@ -50,6 +52,9 @@ export function AnimatedSwap({ viewKey, children }: Props) {
             : s,
         );
       }
+      if (instant) {
+        return [{ key: viewKey, content: children, phase: "idle" as const }];
+      }
       // viewKey changed → exit the active slot, mount a new entering one.
       return [
         ...prev
@@ -58,7 +63,7 @@ export function AnimatedSwap({ viewKey, children }: Props) {
         { key: viewKey, content: children, phase: "enter" as const },
       ];
     });
-  }, [viewKey, children]);
+  }, [viewKey, children, instant]);
 
   // Once enough time has passed for both keyframes to finish, drop the
   // exiting slots and promote the entering one to idle. Use MOTION.med

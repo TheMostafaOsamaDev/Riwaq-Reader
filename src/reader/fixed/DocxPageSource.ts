@@ -17,6 +17,13 @@ import type { TocEntry } from "../../types/reader";
 import type { FixedPageSource } from "./FixedPageSource";
 import { applyHighlightsToBlock, type BlockMark } from "./docxHighlight";
 import { paintDocxNoteSpines, type SpineTarget } from "./docxNoteSpines";
+import {
+  BLOCK_STRIDE,
+  docxBlockParagraphs,
+  speechRange,
+  type SpeechParagraph,
+} from "./speechText";
+import { textNodes } from "../../pdf/textLayerOrder";
 
 const BASE = BaseDirectory.AppData;
 
@@ -30,6 +37,10 @@ const CH = PAGE_H - MARGIN * 2;
 const DEFAULT_FONT = FONT_STACKS.serif;
 const DEFAULT_FONT_SIZE = 17;
 const LINE_HEIGHT = 1.7;
+/** Blocks laid out at a time, and how long to go on before letting the app
+ *  draw a frame and answer the reader. */
+const LAYOUT_BATCH = 100;
+const LAYOUT_SLICE_MS = 20;
 
 /** Reading typography for a DOCX page. The text is real HTML, so the page
  *  honours the same font settings the reflowable reader does — a PDF page is
@@ -48,6 +59,9 @@ interface DocxParts {
   html: string;
   dir: "ltr" | "rtl";
   outline: { title: string; level: number; anchorId: string }[];
+  /** Aborted when nobody wants the result any more: the font size changed
+   *  again, or the book was closed. */
+  signal?: AbortSignal;
 }
 
 const IMG_CONSTRAIN = (img: HTMLImageElement) => {
@@ -72,9 +86,12 @@ export async function createDocxPageSourceFromParts(
   meas.style.cssText =
     `position:fixed; left:-100000px; top:0; width:${CW}px; visibility:hidden; ` +
     `font-family:${FONT}; font-size:${FONT_SIZE}px; line-height:${LINE_HEIGHT}; box-sizing:border-box;`;
-  while (parsed.body.firstChild) meas.appendChild(parsed.body.firstChild);
-  meas.querySelectorAll("img").forEach(IMG_CONSTRAIN);
-  document.body.appendChild(meas);
+  // The document waits here, not laid out, while its images load.
+  const waiting = document.createElement("div");
+  waiting.style.display = "none";
+  while (parsed.body.firstChild) waiting.appendChild(parsed.body.firstChild);
+  waiting.querySelectorAll("img").forEach(IMG_CONSTRAIN);
+  document.body.append(waiting, meas);
 
   // Correct heights need the reading font + images loaded first (both bounded
   // so a slow font/broken image can't hang pagination).
@@ -85,7 +102,7 @@ export async function createDocxPageSourceFromParts(
     /* fonts API unavailable — fall through */
   }
   await Promise.all(
-    [...meas.querySelectorAll("img")].map((img) =>
+    [...waiting.querySelectorAll("img")].map((img) =>
       (img as HTMLImageElement).complete
         ? Promise.resolve()
         : new Promise<void>((res) => {
@@ -98,7 +115,7 @@ export async function createDocxPageSourceFromParts(
   );
 
   // Greedy element-boundary pagination.
-  const blocks = [...meas.children] as HTMLElement[];
+  const blocks = [...waiting.children] as HTMLElement[];
   const pages: Node[][] = [[]];
   const headingPage: Record<string, number> = {};
   // Every id in the document → its page, for in-document links: a Word
@@ -109,7 +126,7 @@ export async function createDocxPageSourceFromParts(
   // changes — it just resolves to a different page.
   const blockPage: Record<string, number> = {};
   let curH = 0;
-  blocks.forEach((blk, blockIndex) => {
+  const place = (blk: HTMLElement, blockIndex: number) => {
     const rect = blk.getBoundingClientRect();
     const cs = getComputedStyle(blk);
     const h =
@@ -132,10 +149,32 @@ export async function createDocxPageSourceFromParts(
     blk.querySelectorAll("[id]").forEach((el) => {
       idPage[el.id] ??= pageIdx;
     });
-    pages[pageIdx].push(blk.cloneNode(true));
+    pages[pageIdx].push(blk);
     curH += h;
-  });
-  document.body.removeChild(meas);
+  };
+  // Laying out a long document takes seconds, and in one go the app stood
+  // frozen for all of it. A block's height doesn't depend on its neighbours,
+  // so it is done a batch at a time, letting the app through in between.
+  try {
+    let since = performance.now();
+    for (let at = 0; at < blocks.length; at += LAYOUT_BATCH) {
+      const batch = blocks.slice(at, at + LAYOUT_BATCH);
+      meas.replaceChildren(...batch);
+      batch.forEach((blk, k) => {
+        place(blk, at + k);
+      });
+      if (performance.now() - since > LAYOUT_SLICE_MS) {
+        await delay(0);
+        parts.signal?.throwIfAborted();
+        since = performance.now();
+      }
+    }
+  } finally {
+    // The blocks themselves are the pages from here on.
+    meas.replaceChildren();
+    meas.remove();
+    waiting.remove();
+  }
 
   // page -> its topmost block, built once from the same walk that assigned
   // the ids. `blocks.forEach` above visits in document order, so the first
@@ -197,6 +236,20 @@ export async function createDocxPageSourceFromParts(
     orphans.clear();
   };
 
+  const speech = new Map<number, SpeechParagraph[]>();
+  const speechOf = (page: number): SpeechParagraph[] => {
+    let list = speech.get(page);
+    if (!list) {
+      list = (pages[page] ?? []).flatMap((n) => {
+        const block = n as Element;
+        const id = block.getAttribute("data-block-id") ?? "b0";
+        return docxBlockParagraphs(block, Number(id.slice(1)));
+      });
+      speech.set(page, list);
+    }
+    return list;
+  };
+
   return {
     kind: "docx",
     pageCount: pages.length,
@@ -219,6 +272,19 @@ export async function createDocxPageSourceFromParts(
       curHighlights = hs;
       curThemeKey = themeKey;
       clearCards();
+    },
+    async speechParagraphs(page) {
+      return speechOf(page);
+    },
+    speechRange(page, index, start, end, host) {
+      const p = speechOf(page).find((x) => x.index === index);
+      const block = host.querySelector(
+        `[data-block-id="b${Math.floor(index / BLOCK_STRIDE)}"]`,
+      );
+      return p && block ? speechRange(textNodes(block), p, start, end) : null;
+    },
+    speechPage(index) {
+      return blockPage[`b${Math.floor(index / BLOCK_STRIDE)}`];
     },
     async pageSize() {
       return { w: PAGE_W, h: PAGE_H };
@@ -323,6 +389,7 @@ function delay(ms: number): Promise<void> {
 export async function createDocxPageSource(
   book: DocxBook,
   typography?: DocxTypography,
+  signal?: AbortSignal,
 ): Promise<FixedPageSource> {
   const html = await readTextFile(`${bookDir(book.id)}/content.html`, {
     baseDir: BASE,
@@ -339,5 +406,6 @@ export async function createDocxPageSource(
     dir: book.dir,
     outline: book.outline,
     typography,
+    signal,
   });
 }
