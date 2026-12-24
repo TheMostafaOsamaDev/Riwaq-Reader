@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="sepia">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Riwaq · Profile in the side panel</title>
+<link rel="icon" href="../../../public/brand/icon-light.webp" />
+<style>
+@font-face{font-family:"Readex Pro";src:url("../../../public/fonts/ReadexPro-Variable.woff2") format("woff2");font-weight:200 700}
+:root{--accent:#c96442}
+[data-theme=sepia]{--bg:#f4ecd8;--paper:#f4ecd8;--ink:#3a2f1f;--muted:#6f5a3d;--rule:rgba(58,47,31,.14);--rule2:rgba(58,47,31,.22);--chrome:#ebe0c5;--hover:rgba(58,47,31,.06);color-scheme:light}
+[data-theme=light]{--bg:#faf8f3;--paper:#fff;--ink:#1f1a14;--muted:#6e6250;--rule:rgba(31,26,20,.10);--rule2:rgba(31,26,20,.18);--chrome:#f0ece2;--hover:rgba(31,26,20,.05);color-scheme:light}
+[data-theme=dark]{--bg:#1a1614;--paper:#1a1614;--ink:#d8cbb0;--muted:#9c8e70;--rule:rgba(216,203,176,.14);--rule2:rgba(216,203,176,.22);--chrome:#24201c;--hover:rgba(216,203,176,.06);color-scheme:dark}
+[data-theme=oled]{--bg:#000;--paper:#000;--ink:#b8ad94;--muted:#8a7f61;--rule:rgba(184,173,148,.10);--rule2:rgba(184,173,148,.18);--chrome:#0c0a08;--hover:rgba(184,173,148,.05);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13.5px/1.5 "Readex Pro",system-ui,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:start;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg{display:block;flex:none}
+p,h2{margin:0}
+#bar{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:14px 28px;border-bottom:1px solid var(--rule)}
+.seg{display:flex;border:1px solid var(--rule);border-radius:10px;padding:3px;background:var(--chrome)}
+.seg button{padding:5px 13px;border-radius:7px;font-size:13px}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--paper);font-weight:500}
+main{display:flex;flex-wrap:wrap;justify-content:center;gap:36px 64px;padding:32px 28px 60px}
+.col{width:264px}
+.col h2{font-size:17px;font-weight:500}
+.col>p{color:var(--muted);font-size:12.5px;min-height:76px;margin:2px 0 16px}
+.said{min-height:22px;margin-top:12px;font-size:12.5px;color:var(--muted);text-align:center}
+aside{width:252px;height:680px;margin:auto;display:flex;flex-direction:column;padding:16px 12px 14px;background:var(--chrome);border:1px solid var(--rule);border-radius:14px;position:relative}
+.brand{display:flex;align-items:center;gap:11px;padding:4px 8px 16px}
+.brand img{width:34px;height:34px;object-fit:contain}
+.brand>span{flex:1;font-size:21px;font-weight:500;line-height:1.1}
+.search{display:flex;align-items:center;gap:9px;margin:0 4px 12px;background:var(--bg);border:1px solid var(--rule);border-radius:11px;padding:9px 11px;color:var(--muted);font-size:13px}
+.nav{flex:1;overflow:hidden;padding:0 4px}
+.row{display:flex;align-items:center;gap:11px;width:100%;padding:9px 12px;border-radius:10px;font-weight:500}
+.row svg{color:var(--muted)}
+.row:hover,.sub:hover,.who:hover,.ic:hover,.mi:hover{background:var(--hover)}
+.row.on{background:var(--ink);color:var(--paper);font-weight:600}.row.on svg{color:inherit}
+.sub{display:block;width:calc(100% - 38px);margin-inline-start:38px;padding:6px 10px;border-radius:8px;font-size:13px;color:var(--muted);font-weight:500}
+.foot{padding:10px 4px 0}
+.imp{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:40px;border-radius:11px;background:var(--ink);color:var(--paper);font-weight:600}
+/* the picture, ringed with today's goal */
+.pic{position:relative;display:block;flex:none;width:var(--s);height:var(--s)}
+.pic svg.ring{position:absolute;inset:0;transform:rotate(-90deg)}
+.pic .in{position:absolute;inset:4px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--ink);color:var(--paper);font-weight:500;font-size:calc(var(--s)*.36)}
+.txt{flex:1;min-width:0}
+.txt b,.txt small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
+.txt b{font-weight:600}
+.txt small{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.who{display:flex;align-items:center;gap:10px;border-radius:12px;padding:6px 8px;width:100%;min-height:54px}
+.ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;flex:none}
+/* A */
+.a-pic{border-radius:50%}
+.a-pic:hover{box-shadow:0 0 0 4px var(--hover)}
+/* B */
+.b-card{display:flex;align-items:center;gap:2px;margin-top:10px;padding-top:8px;border-top:1px solid var(--rule)}
+.b-card .who{flex:1;min-width:0}
+/* C */
+.c-row{margin-top:10px;padding-top:8px;border-top:1px solid var(--rule)}
+.menu{position:absolute;inset-inline:12px;bottom:80px;background:var(--bg);border:1px solid var(--rule2);border-radius:14px;padding:6px;box-shadow:0 16px 40px rgba(0,0,0,.24);transform-origin:bottom;animation:in .18s cubic-bezier(.32,.72,0,1)}
+@keyframes in{from{opacity:0;transform:translateY(8px) scale(.98)}}
+@media(prefers-reduced-motion:reduce){.menu{animation:none}}
+.today{padding:10px 10px 12px;border-bottom:1px solid var(--rule);margin-bottom:6px}
+.today div:first-child{display:flex;justify-content:space-between;font-size:12.5px}
+.today i{display:block;height:6px;border-radius:3px;background:rgba(201,100,66,.2);margin-top:7px;overflow:hidden}
+.today i:before{content:"";display:block;height:100%;width:var(--p);background:var(--accent);border-radius:3px}
+.mi{display:flex;align-items:center;gap:11px;width:100%;padding:9px 10px;border-radius:9px;font-weight:500}
+.mi svg{color:var(--muted)}
+</style>
+</head>
+<body>
+<header id="bar"></header>
+<main id="m"></main>
+<script>
+const I={search:"M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.35-4.35",grid:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",layers:"M12 2 2 7l10 5 10-5-10-5zM2 12l10 5 10-5M2 17l10 5 10-5",globe:"M12 22a10 10 0 100-20 10 10 0 000 20zM2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z",download:"M12 3v12M7 10l5 5 5-5M4 21h16",person:"M12 12a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4zM4 20.5c.6-4 3.8-6 8-6s7.4 2 8 6",heart:"M12 20.5S3.5 15.4 3.5 9.3A4.8 4.8 0 0 1 12 6.4a4.8 4.8 0 0 1 8.5 2.9C20.5 15.4 12 20.5 12 20.5z",plus:"M12 5v14M5 12h14",updown:"M8 9.5l4-4 4 4M8 14.5l4 4 4-4",settings:"M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"};
+const ic=(n,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${I[n]}"/></svg>`;
+const T={en:{brand:"Riwaq",name:"Layla Hassan",library:"Library",reading:"Reading",finished:"Finished",wishlist:"Wishlist",favorites:"Favorites",shelves:"Shelves",toread:"To read",store:"Store",downloads:"Downloads",search:"Search library",imp:"Import book",profile:"Profile",settings:"Settings",today:"Today",
+ st:{part:"24 of 30 min today",met:"Goal met · 11 days",none:"Set up your profile"},m:{part:"24 of 30 min",met:"36 of 30 min",none:"0 of 30 min"},opens:"Opens ",menu:"Account menu",
+ A:["A · In the header","Your picture sits across from the logo, ringed with today’s goal. It takes no room from the list, but shows no name or numbers, and Settings stays inside Profile."],
+ B:["B · Reading card","Today’s goal around your picture, your name and your minutes, always in view. Click it for Profile; the gear goes straight to Settings."],
+ C:["C · Account menu","A quiet row that opens a small menu: today’s goal, Profile, Favorites and Settings. The tidiest, but everything takes one more click."]},
+ar:{brand:"رواق",name:"ليلى حسن",library:"المكتبة",reading:"قيد القراءة",finished:"منتهية",wishlist:"قائمة الرغبات",favorites:"المفضلة",shelves:"الأرفف",toread:"للقراءة لاحقًا",store:"المتجر",downloads:"التنزيلات",search:"بحث في المكتبة",imp:"استيراد كتاب",profile:"الملف الشخصي",settings:"الإعدادات",today:"اليوم",
+ st:{part:"٢٤ من ٣٠ د اليوم",met:"تحقق الهدف · ١١ يومًا",none:"إعداد ملفك الشخصي"},m:{part:"٢٤ من ٣٠ د",met:"٣٦ من ٣٠ د",none:"٠ من ٣٠ د"},opens:"يفتح ",menu:"قائمة الحساب",
+ A:["أ · في الأعلى","صورتك مقابل الشعار وحولها هدف اليوم. لا تأخذ مكانًا من القائمة، لكنها لا تعرض اسمًا ولا أرقامًا، وتبقى الإعدادات داخل الملف."],
+ B:["ب · بطاقة القراءة","هدف اليوم حول صورتك مع اسمك ودقائقك، ظاهرة دائمًا. اضغطها لفتح الملف، والترس يفتح الإعدادات مباشرة."],
+ C:["ج · قائمة الحساب","صف هادئ يفتح قائمة صغيرة: هدف اليوم والملف والمفضلة والإعدادات. الأكثر ترتيبًا، لكن كل شيء يحتاج ضغطة إضافية."]}};
+const S={theme:"sepia",lang:"en",day:"part",menu:true,said:{}};
+const P={part:.8,met:1,none:0};
+const photo=`<svg viewBox="0 0 40 40" width="100%" height="100%"><rect width="40" height="40" fill="#e2b07a"/><circle cx="20" cy="16" r="7" fill="#7a4a30"/><path d="M6 40c1-10 7-14 14-14s13 4 14 14z" fill="#7a4a30"/></svg>`;
+const pic=s=>{const r=s/2-1.5,c=2*Math.PI*r;return `<span class="pic" style="--s:${s}px"><svg class="ring" width="${s}" height="${s}"><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="rgba(201,100,66,.22)" stroke-width="2.5"/>${P[S.day]?`<circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="#c96442" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="${c*P[S.day]} ${c}"/>`:""}</svg><span class="in">${S.day=="none"?ic("person",s*.42):photo}</span></span>`};
+function draw(){
+ const t=T[S.lang],go=k=>`data-go="${k}"`;
+ document.documentElement.dataset.theme=S.theme;document.documentElement.lang=S.lang;
+ const seg=(k,o)=>`<div class="seg">${o.map(([v,l])=>`<button data-set="${k}:${v}" aria-pressed="${S[k]==v}">${l}</button>`).join("")}</div>`;
+ bar.innerHTML=seg("theme",[["sepia","Sepia"],["light","Light"],["dark","Dark"],["oled","OLED"]])+seg("lang",[["en","English"],["ar","العربية"]])+seg("day",[["part","Partway today"],["met","Goal met"],["none","New reader"]]);
+ const named=S.day!="none",name=named?t.name:t.profile,st=t.st[S.day];
+ const frame=(k,head,foot)=>`<section class="col"><h2>${t[k][0]}</h2><p>${t[k][1]}</p><aside>
+ <div class="brand"><img src="../../../public/brand/${/dark|oled/.test(S.theme)?"mark-cream":"mark-ink"}.webp" alt=""><span>${t.brand}</span>${head}</div>
+ <div class="search">${ic("search",16)}${t.search}</div>
+ <div class="nav"><button class="row on">${ic("grid")}${t.library}</button>${["reading","finished","wishlist","favorites"].map(x=>`<button class="sub">${t[x]}</button>`).join("")}<button class="row">${ic("layers")}${t.shelves}</button><button class="sub">${t.toread}</button><button class="row">${ic("globe")}${t.store}</button><button class="row">${ic("download")}${t.downloads}</button></div>
+ <div class="foot"><button class="imp">${ic("plus",16)}${t.imp}</button>${foot}</div></aside><div class="said" role="status">${S.said[k]?t.opens+t[S.said[k]]:""}</div></section>`;
+ m.dir=S.lang=="ar"?"rtl":"ltr";
+ m.innerHTML=
+ frame("A",`<button class="a-pic" ${go("profile")} aria-label="${t.profile}" title="${t.profile} · ${st}">${pic(42)}</button>`,"")+
+ frame("B","",`<div class="b-card"><button class="who" ${go("profile")}>${pic(42)}<span class="txt"><b>${name}</b><small>${st}</small></span></button><button class="ic" ${go("settings")} aria-label="${t.settings}" title="${t.settings}">${ic("settings")}</button></div>`)+
+ frame("C","",`${S.menu?`<div class="menu" role="menu"><div class="today" style="--p:${P[S.day]*100}%"><div><span>${t.today}</span><span>${t.m[S.day]}</span></div><i></i></div>${[["person","profile"],["heart","favorites"],["settings","settings"]].map(([i,k])=>`<button class="mi" role="menuitem" ${go(k)}>${ic(i)}${t[k]}</button>`).join("")}</div>`:""}<div class="c-row"><button class="who" data-menu aria-expanded="${S.menu}" aria-label="${t.menu}">${pic(36)}<span class="txt"><b>${name}</b></span>${ic("updown",16)}</button></div>`);
+}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b){if(S.menu){S.menu=false;draw()}return}
+ if(b.dataset.set){const[k,v]=b.dataset.set.split(":");S[k]=v}
+ else if("menu" in b.dataset)S.menu=!S.menu;
+ else if(b.dataset.go){const k="ABC"[[...m.children].indexOf(b.closest(".col"))];S.said={[k]:b.dataset.go};if(k=="C")S.menu=false}
+ else return;draw()});
+draw();
+</script>
+</body>
+</html>

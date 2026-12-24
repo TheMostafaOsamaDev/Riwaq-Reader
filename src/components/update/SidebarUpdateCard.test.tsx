@@ -70,7 +70,10 @@ async function mount(locale: Locale = "en") {
           onImport={noop}
           onImportFolder={noop}
           onOpenQueue={noop}
+          onOpenProfile={noop}
           onOpenSettings={noop}
+          profileActive={false}
+          settingsActive={false}
           onOpenSearch={noop}
           shelfActive
           shelves={[]}

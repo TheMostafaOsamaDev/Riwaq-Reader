@@ -17,6 +17,7 @@
 
 import {
   type ReactNode,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -53,8 +54,8 @@ import {
 } from "../../store/libraryCache";
 import {
   useNav,
-  goBase,
   goLibrary,
+  goProfile,
   goShelf,
   goStorePage,
   openOverlay,
@@ -77,10 +78,10 @@ import {
   pickBooksForImport,
   pickFolderForImport,
   readImageFile,
-  deleteBook,
   rescanCover,
   setCoverFromFile,
   updateBookMeta,
+  setBookFavorite,
   updateBookStatus,
   addBookToShelf,
   removeBookFromShelf,
@@ -108,6 +109,9 @@ import { errorLabel } from "../../i18n/statusLabels";
 import { DesktopLibrary } from "./DesktopLibrary";
 import { MobileLibrary } from "./MobileLibrary";
 import type { LibraryTab } from "./tabs";
+import type { ProfileRoute } from "./types";
+import { BookStatsDialog } from "./lazyViews";
+import { removeBook } from "../../profile/activityStore";
 import type { HeroStyle, HomeBarStyle } from "../../types/reader";
 
 interface Props {
@@ -140,9 +144,13 @@ interface Props {
   heroStyle: HeroStyle;
   /** Style of the phone's bottom navigation (Settings ▸ Appearance). */
   homeBar: HomeBarStyle;
-  /** Phone only: the Settings page, when Settings is the open tab. It is
-   *  drawn inside the home shell, under the bottom bar. */
+  /** The Settings page, when it is open. It is
+   *  drawn inside the home shell, beside the sidebar or above the bottom
+   *  bar. */
   settingsTab?: ReactNode;
+  /** The Profile page or its Favorites page, when that is the destination.
+   *  Drawn here because it shows this library's books. */
+  profilePage?: ProfileRoute | null;
 }
 
 function useBooks() {
@@ -219,6 +227,7 @@ export function Library({
   heroStyle,
   homeBar,
   settingsTab,
+  profilePage = null,
 }: Props) {
   const { tr, locale } = useI18n();
   const { books, covers, loading, error, refresh, setError } = useBooks();
@@ -286,7 +295,7 @@ export function Library({
   // state — flipping a filter pill is not a navigation step, so it lives here
   // and is deliberately NOT recorded in history. Which *destination* shows
   // (shelf vs store vs shelves vs a novel detail) comes from the nav `view`.
-  const [filter, setFilter] = useState<"all" | BookStatus>("all");
+  const [filter, setFilter] = useState<Exclude<LibraryTab, "store">>("all");
   // Recombine the two for the existing readers (matchesTab, the pill row,
   // headings, active-state): "store" when that destination is active,
   // otherwise the current status filter.
@@ -483,9 +492,10 @@ export function Library({
         return;
       }
       setFilter(next);
-      if (view.kind !== "shelf") goLibrary({ kind: "shelf" });
+      if (view.kind !== "shelf" || profilePage || settingsTab)
+        goLibrary({ kind: "shelf" });
     },
-    [view.kind],
+    [view.kind, profilePage, settingsTab],
   );
   const onOpenShelves = useCallback(() => goLibrary({ kind: "shelves" }), []);
 
@@ -821,7 +831,7 @@ export function Library({
   };
 
   const onDelete = async (id: string) => {
-    await deleteBook(id);
+    await removeBook(id);
     await refresh();
   };
 
@@ -898,6 +908,23 @@ export function Library({
       await updateBookStatus(bookId, current === s ? undefined : s);
       await refresh();
       closeContextMenu();
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      setError(errorLabel(message, tr));
+    }
+  };
+  const [statsId, setStatsId] = useState<string | null>(null);
+  const onToggleFavorite = async (book: BookIndexEntry) => {
+    const on = book.favoriteAt === undefined;
+    try {
+      await setBookFavorite(book.id, on);
+      await refresh();
+      showToast(
+        "info",
+        tr(on ? "favorites.added" : "favorites.removed", {
+          title: book.title || tr("common.untitled"),
+        }),
+      );
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       setError(errorLabel(message, tr));
@@ -1064,17 +1091,18 @@ export function Library({
     return off;
   }, [refresh]);
 
-  // The switch bar hangs Downloads and Settings off a single home (library or
+  // The switch bar hangs Downloads and Profile off a single home (library or
   // store) as side-trips, not a stack: hopping straight from one to the other
   // should leave Back pointing at the home behind them, never at the side-trip
   // you were just on. So on that bar, opening one side-trip while the other is
   // already open REPLACES it in history instead of pushing a second entry —
   // history stays [home, side-trip], and Back (the page's own arrow or the
   // system gesture) returns to the home. The tabbed bars (raised, expanding)
-  // keep pushing: there Downloads and Settings are first-class tabs.
+  // keep pushing: there Downloads and Profile are first-class tabs.
   const onMobileSideTrip = () => {
     const base = getNavState().snapshot.base;
     return (
+      base.screen === "profile" ||
       base.screen === "settings" ||
       (base.screen === "library" && base.view.kind === "downloads")
     );
@@ -1125,12 +1153,19 @@ export function Library({
       setFilter("all");
       goLibrary({ kind: "shelf" });
     },
-    // On the phone, route Settings through the same side-trip collapse as
-    // Downloads (see sideTripNavOpts). Desktop keeps App's own handler.
-    onOpenSettings:
-      layout === "mobile"
-        ? () => goBase({ screen: "settings" }, sideTripNavOpts())
-        : onOpenSettings,
+    // The same side-trip collapse as Downloads, but only coming from there:
+    // Settings and Favorites sit on top of Profile, so from them this is a
+    // step back.
+    onOpenProfile: () =>
+      goProfile(
+        undefined,
+        getNavState().snapshot.base.screen === "library"
+          ? sideTripNavOpts()
+          : {},
+      ),
+    onOpenSettings,
+    profilePage,
+    onOpenStats: setStatsId,
     shelvesActive,
     onOpenShelves,
     shelves,
@@ -1207,6 +1242,15 @@ export function Library({
           coverSrc={covers[menuBook.id]}
           status={menuBook.status}
           onPickStatus={(s) => onPickStatus(menuBook.id, s)}
+          favorite={menuBook.favoriteAt !== undefined}
+          onToggleFavorite={() => {
+            closeContextMenu();
+            void onToggleFavorite(menuBook);
+          }}
+          onStats={() => {
+            closeContextMenu();
+            setStatsId(menuBook.id);
+          }}
           onEdit={() => {
             closeContextMenu();
             setEditingId(menuBook.id);
@@ -1223,6 +1267,22 @@ export function Library({
               : undefined
           }
         />
+      )}
+      {statsId !== null && (
+        <Suspense fallback={null}>
+          <BookStatsDialog
+            theme={theme}
+            themeKey={themeKey}
+            layout={layout}
+            bookId={statsId}
+            books={books}
+            covers={covers}
+            onOpen={handleOpen}
+            onToggleFavorite={(b) => void onToggleFavorite(b)}
+            onMarkFinished={(id) => void onPickStatus(id, "finished")}
+            onClose={() => setStatsId(null)}
+          />
+        </Suspense>
       )}
       {/* Dialog + full-screen wrappers manage their own enter/exit and stay
           mounted while the close animation plays. Keep the children
@@ -1285,7 +1345,7 @@ export function Library({
             onConfirm={async () => {
               const o = orphanRemoval;
               setOrphanRemoval(null);
-              await deleteBook(o.bookId);
+              await removeBook(o.bookId);
               await refresh();
             }}
           />

@@ -6,6 +6,8 @@ import type { Theme, ThemeKey } from "../../styles/tokens";
 import type { HeroStyle, HomeBarStyle } from "../../types/reader";
 import type { LibraryTab } from "./tabs";
 
+export type ProfileRoute = "main" | "favorites";
+
 export interface LayoutProps {
   theme: Theme;
   themeKey: ThemeKey;
@@ -20,7 +22,8 @@ export interface LayoutProps {
   onCloseSearch: () => void;
   /** Phone: the Downloads tab is open (a page of the shell, not a sheet). */
   downloadsTab: boolean;
-  /** Phone: the Settings page, when Settings is the open tab. */
+  /** The Settings page, when it is open. On the phone it is within the
+   *  Profile tab. */
   settingsTab: ReactNode;
   /** Phone: the Library tab — the whole library, from any tab. */
   onGoLibrary: () => void;
@@ -59,8 +62,12 @@ export interface LayoutProps {
   onOpenSourceDetailRangeDialog: () => void;
   /** Open the download-queue sheet. */
   onOpenQueue: () => void;
-  /** Open the settings sheet (mobile theme picker for now). */
+  onOpenProfile: () => void;
   onOpenSettings: () => void;
+  /** The Profile page or its Favorites page, when that is the destination. */
+  profilePage: ProfileRoute | null;
+  /** Open a book's reading stats. */
+  onOpenStats: (id: string) => void;
   /** True when the Shelves (collections) destination is active. */
   shelvesActive: boolean;
   /** Navigate to the Shelves destination. */

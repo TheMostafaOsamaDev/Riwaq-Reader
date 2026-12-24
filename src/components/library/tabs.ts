@@ -3,13 +3,14 @@ import type { MsgKey, Tr } from "../../i18n";
 
 /** "store" is a top-level destination, not a book filter — when the tab
  *  is set to "store" the body swaps out the shelf for the source browser. */
-export type LibraryTab = "all" | BookStatus | "store";
+export type LibraryTab = "all" | BookStatus | "favorites" | "store";
 
 export const TABS: { key: LibraryTab; msgKey: MsgKey }[] = [
   { key: "all", msgKey: "sidebar.library" },
   { key: "reading", msgKey: "sidebar.reading" },
   { key: "finished", msgKey: "sidebar.finished" },
   { key: "wishlist", msgKey: "sidebar.wishlist" },
+  { key: "favorites", msgKey: "sidebar.favorites" },
   { key: "store", msgKey: "sidebar.store" },
 ];
 
@@ -30,6 +31,7 @@ export function matchesTab(b: BookIndexEntry, tab: LibraryTab): boolean {
   // a visible list. Returning false keeps the filtered view empty in
   // case something does call this.
   if (tab === "store") return false;
+  if (tab === "favorites") return b.favoriteAt !== undefined;
   if (tab === "reading") return isReading(b);
   return b.status === tab;
 }
@@ -41,5 +43,6 @@ export function shelfHeadingFor(tab: LibraryTab, tr: Tr): string {
   if (tab === "reading") return tr("library.currentlyReading");
   if (tab === "finished") return tr("sidebar.finished");
   if (tab === "wishlist") return tr("sidebar.wishlist");
+  if (tab === "favorites") return tr("sidebar.favorites");
   return tr("library.shelf");
 }

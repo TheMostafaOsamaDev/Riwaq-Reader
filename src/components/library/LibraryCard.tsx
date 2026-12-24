@@ -71,6 +71,7 @@ export const LibraryCard = memo(function LibraryCard({
               book.kind === "pdf" ? "PDF" : book.kind === "docx" ? "DOCX" : null
             }
             cornerMarker={sourceCornerMarker(theme, book)}
+            favorite={book.favoriteAt !== undefined}
           />
           {book.progress === 0 && (
             <span

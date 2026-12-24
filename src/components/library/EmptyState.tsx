@@ -3,6 +3,7 @@ import { Button } from "../Button";
 import { useImportIndicator } from "../../store/importIndicator";
 import { FONT_SERIF_DISPLAY, type Theme } from "../../styles/tokens";
 import { useI18n } from "../../i18n/useI18n";
+import type { Tr } from "../../i18n";
 import type { LibraryTab } from "./tabs";
 
 export function EmptyState({
@@ -72,12 +73,19 @@ export function EmptyState({
   );
 }
 
+/** How to make a book a favorite, which differs by input. */
+export function favoritesHint(layout: "desktop" | "mobile", tr: Tr): string {
+  return tr(layout === "mobile" ? "favorites.hintHold" : "favorites.hintClick");
+}
+
 export function FilteredEmptyState({
   theme,
   tab,
+  layout,
 }: {
   theme: Theme;
   tab: LibraryTab;
+  layout: "desktop" | "mobile";
 }) {
   const { tr } = useI18n();
   const message =
@@ -87,7 +95,9 @@ export function FilteredEmptyState({
         ? tr("library.emptyFinished")
         : tab === "wishlist"
           ? tr("library.emptyWishlist")
-          : tr("library.emptyGeneric");
+          : tab === "favorites"
+            ? tr("library.emptyFavorites")
+            : tr("library.emptyGeneric");
   return (
     <div
       style={{
@@ -102,7 +112,9 @@ export function FilteredEmptyState({
     >
       {message}
       <div style={{ marginTop: 8, fontSize: 12 }}>
-        {tr("library.setStatusHint")}
+        {tab === "favorites"
+          ? favoritesHint(layout, tr)
+          : tr("library.setStatusHint")}
       </div>
     </div>
   );

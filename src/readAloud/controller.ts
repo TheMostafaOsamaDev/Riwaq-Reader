@@ -92,6 +92,14 @@ export interface ReadAloudState {
   sleep: SleepTimer | null;
 }
 
+/** Playing, but the voice for this paragraph is still being made: nothing is
+ *  heard yet. The system voice needs no preparing. */
+export function isPreparing(s: ReadAloudState): boolean {
+  return (
+    s.playing && !s.system && s.ahead[s.index] !== "ready" && s.progress === 0
+  );
+}
+
 export const RATES = [0.8, 1, 1.2, 1.5, 2] as const;
 
 /** Roughly how fast the voices speak at 1×, in characters a second. */

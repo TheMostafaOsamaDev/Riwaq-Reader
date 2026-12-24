@@ -39,7 +39,7 @@ function render(style: HomeBarStyle, tab: LibraryTab = "all") {
     onSetStore: vi.fn(),
     onOpenQueue: vi.fn(),
     onImport: vi.fn(),
-    onOpenSettings: vi.fn(),
+    onOpenProfile: vi.fn(),
     onGoLibrary: vi.fn(),
   };
   act(() =>
@@ -78,15 +78,15 @@ describe("the home bar styles", () => {
   );
 
   it.each(HOME_BAR_STYLES)(
-    "%s goes to the library, the store, downloads and settings",
+    "%s goes to the library, the store, downloads and the profile",
     (style) => {
       const fns = render(style, "store");
       act(() => named(en["sidebar.library"])?.click());
       expect(fns.onGoLibrary).toHaveBeenCalledTimes(1);
       act(() => named(en["sidebar.downloads"])?.click());
       expect(fns.onOpenQueue).toHaveBeenCalledTimes(1);
-      act(() => named(en["sidebar.settings"])?.click());
-      expect(fns.onOpenSettings).toHaveBeenCalledTimes(1);
+      act(() => named(en["sidebar.profile"])?.click());
+      expect(fns.onOpenProfile).toHaveBeenCalledTimes(1);
       // Already on the Store: tapping it again must not toggle back out, the
       // way the classic bar's globe does.
       act(() => named(en["sidebar.store"])?.click());

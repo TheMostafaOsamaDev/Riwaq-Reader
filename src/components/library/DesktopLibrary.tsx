@@ -1,6 +1,11 @@
 import { Suspense, useEffect, useState } from "react";
 import { LazyViewFallback } from "../LazyViewFallback";
-import { NovelDetailView, Store } from "./lazyViews";
+import {
+  FavoritesPage,
+  NovelDetailView,
+  ProfilePage,
+  Store,
+} from "./lazyViews";
 import { Icon } from "../Icon";
 import { Button } from "../Button";
 import { LibrarySidebar } from "../LibrarySidebar";
@@ -37,7 +42,12 @@ export function DesktopLibrary({
   onCloseSourceDetailView,
   onOpenSourceDetailRangeDialog,
   onOpenQueue,
+  onOpenProfile,
   onOpenSettings,
+  profilePage,
+  settingsTab,
+  onOpenStats,
+  onGoLibrary,
   shelvesActive,
   onOpenShelves,
   shelves,
@@ -90,7 +100,12 @@ export function DesktopLibrary({
   // resolved `activeShelf`, not the id: a deleted shelf's detail falls back
   // to the library grid, and then the Library highlight is right again.
   const shelfActive =
-    tab !== "store" && !shelvesActive && !activeShelf && !sourceDetailView;
+    tab !== "store" &&
+    !shelvesActive &&
+    !activeShelf &&
+    !sourceDetailView &&
+    !profilePage &&
+    !settingsTab;
   const shelfBooks = activeShelf ? booksOnShelf(books, activeShelf.id) : [];
   const visible = books
     .filter((b) => matchesTab(b, tab))
@@ -129,7 +144,10 @@ export function DesktopLibrary({
         onImport={onImport}
         onImportFolder={onImportFolder}
         onOpenQueue={onOpenQueue}
+        onOpenProfile={onOpenProfile}
         onOpenSettings={onOpenSettings}
+        profileActive={profilePage !== null}
+        settingsActive={settingsTab !== null}
         onOpenSearch={() => setSearchOpen(true)}
         shelfActive={shelfActive}
         shelves={shelves}
@@ -163,16 +181,49 @@ export function DesktopLibrary({
         >
           <AnimatedSwap
             viewKey={
-              activeShelf
-                ? `shelf:${activeShelf.id}`
-                : shelvesActive
-                  ? "shelves"
-                  : sourceDetailView
-                    ? `novel:${sourceDetailView.libraryEntryId ?? sourceDetailView.novelUrl}`
-                    : `tab:${tab}`
+              settingsTab
+                ? "settings"
+                : profilePage
+                  ? `profile:${profilePage}`
+                  : activeShelf
+                    ? `shelf:${activeShelf.id}`
+                    : shelvesActive
+                      ? "shelves"
+                      : sourceDetailView
+                        ? `novel:${sourceDetailView.libraryEntryId ?? sourceDetailView.novelUrl}`
+                        : `tab:${tab}`
             }
           >
-            {shelvesActive ? (
+            {settingsTab ? (
+              settingsTab
+            ) : profilePage ? (
+              <Suspense fallback={<LazyViewFallback background={theme.bg} />}>
+                {profilePage === "favorites" ? (
+                  <FavoritesPage
+                    theme={theme}
+                    themeKey={themeKey}
+                    layout="desktop"
+                    books={books}
+                    covers={covers}
+                    onStats={onOpenStats}
+                    onContextMenu={onCardContextMenu}
+                  />
+                ) : (
+                  <ProfilePage
+                    theme={theme}
+                    themeKey={themeKey}
+                    layout="desktop"
+                    books={books}
+                    covers={covers}
+                    onOpen={onOpen}
+                    onStats={onOpenStats}
+                    onContextMenu={onCardContextMenu}
+                    onOpenSettings={onOpenSettings}
+                    onGoLibrary={onGoLibrary}
+                  />
+                )}
+              </Suspense>
+            ) : shelvesActive ? (
               <ShelvesPage
                 theme={theme}
                 shelves={shelves}
@@ -376,7 +427,11 @@ export function DesktopLibrary({
                     importing={importing}
                   />
                 ) : visible.length === 0 ? (
-                  <FilteredEmptyState theme={theme} tab={tab} />
+                  <FilteredEmptyState
+                    theme={theme}
+                    tab={tab}
+                    layout="desktop"
+                  />
                 ) : (
                   <>
                     {hero && (
@@ -467,6 +522,7 @@ export function DesktopLibrary({
           onOpen={onOpen}
           setTab={setTab}
           setQuery={setQuery}
+          onOpenProfile={onOpenProfile}
           onOpenSettings={onOpenSettings}
           onOpenQueue={onOpenQueue}
           onOpenStoreSource={(sourceId) =>

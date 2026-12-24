@@ -1,7 +1,14 @@
 import { Suspense, useEffect, useState } from "react";
 import { SearchOverlay } from "../SearchOverlay";
 import { LazyViewFallback } from "../LazyViewFallback";
-import { NovelDetailView, preloadStore, Store } from "./lazyViews";
+import {
+  FavoritesPage,
+  NovelDetailView,
+  preloadProfile,
+  preloadStore,
+  ProfilePage,
+  Store,
+} from "./lazyViews";
 import { Icon } from "../Icon";
 import { Button } from "../Button";
 import { ShelvesPage, AddTile } from "../ShelvesPage";
@@ -60,7 +67,10 @@ export function MobileLibrary({
   onCloseSourceDetailView,
   onOpenSourceDetailRangeDialog,
   onOpenQueue,
+  onOpenProfile,
   onOpenSettings,
+  profilePage,
+  onOpenStats,
   shelvesActive,
   onOpenShelves,
   shelves,
@@ -123,11 +133,14 @@ export function MobileLibrary({
     tab === "all" ? visible.find((b) => b.lastReadAt !== undefined) : undefined;
   const others = hero ? visible.filter((b) => b.id !== hero.id) : visible;
 
-  // The Store tab's code, fetched once the shell has been idle a moment, so
-  // the first tap on the tab draws it at once instead of a blank frame while
+  // The Store and Profile tabs' code, fetched once the shell has been idle a
+  // moment, so the first tap on either draws it at once instead of a blank frame while
   // the chunk loads. Code only — extensions still load only on the visit.
   useEffect(() => {
-    const t = window.setTimeout(preloadStore, 1500);
+    const t = window.setTimeout(() => {
+      preloadStore();
+      preloadProfile();
+    }, 1500);
     return () => window.clearTimeout(t);
   }, []);
 
@@ -137,27 +150,29 @@ export function MobileLibrary({
   const [pageKey, pageGroup]: [string, NavKey] = settingsTab
     ? [
         `settings:${nav.snapshot.base.screen === "settings" ? (nav.snapshot.base.category ?? "") : ""}`,
-        "settings",
+        "profile",
       ]
-    : downloadsTab
-      ? ["downloads", "downloads"]
-      : activeShelf
-        ? [`shelf:${activeShelf.id}`, "library"]
-        : shelvesActive
-          ? ["shelves", "library"]
-          : sourceDetailView
-            ? [
-                `novel:${sourceDetailView.libraryEntryId ?? sourceDetailView.novelUrl}`,
-                "library",
-              ]
-            : tab === "store"
-              ? ["store", "store"]
-              : // One key for every filter pill: switching Reading/Pending/…
-                // only changes the list under the header, so the page (and
-                // its header) must not be swapped out and re-animated.
-                ["library", "library"];
+    : profilePage
+      ? [`profile:${profilePage}`, "profile"]
+      : downloadsTab
+        ? ["downloads", "downloads"]
+        : activeShelf
+          ? [`shelf:${activeShelf.id}`, "library"]
+          : shelvesActive
+            ? ["shelves", "library"]
+            : sourceDetailView
+              ? [
+                  `novel:${sourceDetailView.libraryEntryId ?? sourceDetailView.novelUrl}`,
+                  "library",
+                ]
+              : tab === "store"
+                ? ["store", "store"]
+                : // One key for every filter pill: switching Reading/Pending/…
+                  // only changes the list under the header, so the page (and
+                  // its header) must not be swapped out and re-animated.
+                  ["library", "library"];
 
-  // Which home tab the switch bar rests on. Downloads and Settings are
+  // Which home tab the switch bar rests on. Downloads and Profile are
   // side-trips that leave it where it was, so this tracks the last
   // library/store group the user was actually on and holds through them —
   // the bar reads it to keep its toggle on the right side (MobileBottomNav).
@@ -204,7 +219,7 @@ export function MobileLibrary({
       }}
     >
       {/* The body: one page at a time. Tabs (Library, Store, Downloads,
-          Settings) fade through; within a tab, going deeper slides in from
+          Profile) fade through; within a tab, going deeper slides in from
           the side and going back slides out again, following the navigation
           history — see MobilePageSwap. */}
       <MobilePageSwap
@@ -217,6 +232,34 @@ export function MobileLibrary({
       >
         {settingsTab ? (
           settingsTab
+        ) : profilePage ? (
+          <Suspense fallback={<LazyViewFallback background={theme.bg} />}>
+            {profilePage === "favorites" ? (
+              <FavoritesPage
+                theme={theme}
+                themeKey={themeKey}
+                layout="mobile"
+                books={books}
+                covers={covers}
+                onStats={onOpenStats}
+                onContextMenu={onCardContextMenu}
+              />
+            ) : (
+              <ProfilePage
+                theme={theme}
+                themeKey={themeKey}
+                layout="mobile"
+                books={books}
+                covers={covers}
+                onOpen={onOpen}
+                onStats={onOpenStats}
+                onContextMenu={onCardContextMenu}
+                onOpenSettings={onOpenSettings}
+                onGoLibrary={onGoLibrary}
+                showBack={homeBarSidePagesNeedBack(homeBar)}
+              />
+            )}
+          </Suspense>
         ) : downloadsTab ? (
           <DownloadQueueView
             theme={theme}
@@ -594,7 +637,7 @@ export function MobileLibrary({
                   importing={importing}
                 />
               ) : visible.length === 0 ? (
-                <FilteredEmptyState theme={theme} tab={tab} />
+                <FilteredEmptyState theme={theme} tab={tab} layout="mobile" />
               ) : (
                 <>
                   {hero && (
@@ -683,7 +726,7 @@ export function MobileLibrary({
             onSetStore={() => setTab(tab === "store" ? "all" : "store")}
             onOpenQueue={onOpenQueue}
             onImport={onImport}
-            onOpenSettings={onOpenSettings}
+            onOpenProfile={onOpenProfile}
             style={homeBar}
             current={pageGroup}
             homeTab={homeTab}
@@ -700,6 +743,7 @@ export function MobileLibrary({
           onOpen={onOpen}
           setTab={setTab}
           setQuery={setQuery}
+          onOpenProfile={onOpenProfile}
           onOpenSettings={onOpenSettings}
           onOpenQueue={onOpenQueue}
           onOpenStoreSource={(sourceId) =>

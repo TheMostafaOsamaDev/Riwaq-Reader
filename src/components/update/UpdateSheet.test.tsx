@@ -420,7 +420,7 @@ describe("UpdateToasts", () => {
   });
 });
 
-describe("MobileBottomNav settings dot", () => {
+describe("MobileBottomNav profile dot", () => {
   const nav = () =>
     render(
       <MobileBottomNav
@@ -432,25 +432,25 @@ describe("MobileBottomNav settings dot", () => {
         onSetStore={() => {}}
         onOpenQueue={() => {}}
         onImport={() => {}}
-        onOpenSettings={() => {}}
+        onOpenProfile={() => {}}
         current="library"
         homeTab="library"
         onGoLibrary={() => {}}
       />,
     );
 
-  it("marks Settings while an update waits", async () => {
+  it("marks Profile while an update waits", async () => {
     await setup();
     await nav();
     expect(
-      document.querySelector('[aria-label="Settings, update available"]'),
+      document.querySelector('[aria-label="Profile, update available"]'),
     ).toBeTruthy();
     expect(document.querySelector("[data-update-dot]")).toBeTruthy();
   });
 
   it("no dot without an offer", async () => {
     await nav();
-    expect(document.querySelector('[aria-label="Settings"]')).toBeTruthy();
+    expect(document.querySelector('[aria-label="Profile"]')).toBeTruthy();
     expect(document.querySelector("[data-update-dot]")).toBeNull();
   });
 });

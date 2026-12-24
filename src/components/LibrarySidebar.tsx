@@ -4,8 +4,8 @@
 // full-screen search, a "Main" nav with collapsible parents — Library (tree:
 // Reading/Finished/Wishlist) and Shelves (user collections; UI only for now,
 // the real feature lands on its own branch) — plus Store and a Downloads row
-// with a live badge + in-place progress. Settings and a primary Import
-// split-button are pinned to the bottom. Mobile keeps its bottom nav.
+// with a live badge + in-place progress. A primary Import split-button and
+// the reader's card (Profile, and a gear for Settings) are pinned to the bottom. Mobile keeps its bottom nav.
 
 import {
   useCallback,
@@ -41,6 +41,8 @@ import { useI18n } from "../i18n/useI18n";
 import type { Dir, MsgKey, Tr } from "../i18n";
 import { dotFor, useDesktopUpdateSelect } from "../store/desktopUpdate";
 import { SidebarUpdateCard } from "./update/SidebarUpdateCard";
+import { SettingsNav, SettingsSearchBox } from "./SettingsNav";
+import { SidebarProfile } from "./profile/SidebarProfile";
 
 interface Props {
   theme: Theme;
@@ -51,7 +53,12 @@ interface Props {
   onImport: () => void;
   onImportFolder: () => void;
   onOpenQueue: () => void;
+  onOpenProfile: () => void;
   onOpenSettings: () => void;
+  /** The Profile page (or its Favorites page) is the open destination. */
+  profileActive: boolean;
+  /** Settings is open: its sections take the main list's place. */
+  settingsActive: boolean;
   onOpenSearch: () => void;
   /** True only when the shelf itself is the active destination (not the
    *  Store, the Shelves page, or an open novel detail). Gates the Library
@@ -93,6 +100,7 @@ const TREE_KEYS: { key: LibraryTab; k: MsgKey }[] = [
   { key: "reading", k: "sidebar.reading" },
   { key: "finished", k: "sidebar.finished" },
   { key: "wishlist", k: "sidebar.wishlist" },
+  { key: "favorites", k: "sidebar.favorites" },
 ];
 
 export function LibrarySidebar({
@@ -104,7 +112,10 @@ export function LibrarySidebar({
   onImport,
   onImportFolder,
   onOpenQueue,
+  onOpenProfile,
   onOpenSettings,
+  profileActive,
+  settingsActive,
   onOpenSearch,
   shelfActive,
   shelves,
@@ -188,48 +199,54 @@ export function LibrarySidebar({
         </span>
       </div>
 
-      {/* Search — opens the full-screen search */}
-      <button
-        onClick={onOpenSearch}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 9,
-          width: "calc(100% - 8px)",
-          margin: `0 ${SIDEBAR_ROW_INSET}px 12px`,
-          background: theme.bg,
-          border: `1px solid ${theme.rule}`,
-          borderRadius: 11,
-          padding: "9px 11px",
-          cursor: "pointer",
-          font: "inherit",
-          color: theme.muted,
-          textAlign: "start",
-          transition: TRANSITION,
-        }}
-        onMouseEnter={(e) =>
-          (e.currentTarget.style.background = theme.chromeHover)
-        }
-        onMouseLeave={(e) => (e.currentTarget.style.background = theme.bg)}
-      >
-        <Icon name="search" size={16} />
-        <span style={{ flex: 1, fontSize: 13 }}>
-          {tr("sidebar.searchLibrary")}
-        </span>
-        <span
+      {/* Search — opens the full-screen search; in Settings, finds a setting */}
+      {settingsActive ? (
+        <div style={{ margin: `0 ${SIDEBAR_ROW_INSET}px 12px` }}>
+          <SettingsSearchBox theme={theme} />
+        </div>
+      ) : (
+        <button
+          onClick={onOpenSearch}
           style={{
-            fontSize: 10.5,
-            color: theme.muted,
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
+            width: "calc(100% - 8px)",
+            margin: `0 ${SIDEBAR_ROW_INSET}px 12px`,
+            background: theme.bg,
             border: `1px solid ${theme.rule}`,
-            borderRadius: 5,
-            padding: "2px 6px",
-            fontWeight: 600,
-            lineHeight: 1,
+            borderRadius: 11,
+            padding: "9px 11px",
+            cursor: "pointer",
+            font: "inherit",
+            color: theme.muted,
+            textAlign: "start",
+            transition: TRANSITION,
           }}
+          onMouseEnter={(e) =>
+            (e.currentTarget.style.background = theme.chromeHover)
+          }
+          onMouseLeave={(e) => (e.currentTarget.style.background = theme.bg)}
         >
-          ⌘K
-        </span>
-      </button>
+          <Icon name="search" size={16} />
+          <span style={{ flex: 1, fontSize: 13 }}>
+            {tr("sidebar.searchLibrary")}
+          </span>
+          <span
+            style={{
+              fontSize: 10.5,
+              color: theme.muted,
+              border: `1px solid ${theme.rule}`,
+              borderRadius: 5,
+              padding: "2px 6px",
+              fontWeight: 600,
+              lineHeight: 1,
+            }}
+          >
+            ⌘K
+          </span>
+        </button>
+      )}
 
       {/* Scrollable nav. A reserved-space scrollbar's gutter sits on the
           container's inline-end edge — physically right in LTR, physically
@@ -251,199 +268,196 @@ export function LibrarySidebar({
           overflowX: "hidden",
         }}
       >
-        <SectionLabel theme={theme}>{tr("sidebar.main")}</SectionLabel>
-        <nav
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 5,
-            padding: `0 ${SIDEBAR_ROW_INSET}px`,
-          }}
-        >
-          {/* Library (collapsible) — row + tree grouped so the nav gap stays uniform */}
-          <div>
-            <CollapsibleRow
-              theme={theme}
-              dark={dark}
-              icon="grid"
-              label={tr("sidebar.library")}
-              active={shelfActive}
-              open={openLib}
-              onActivate={() => setTab("all")}
-              setOpen={setOpenLib}
-              dir={dir}
-              tr={tr}
-            />
-            <Collapse open={openLib}>
-              <Tree theme={theme}>
-                {TREE_KEYS.map((t, i) => (
-                  <TreeButton
-                    key={t.key}
-                    theme={theme}
-                    label={tr(t.k)}
-                    active={i === libActiveIdx}
-                    onPath={i < libActiveIdx}
-                    onClick={() => setTab(t.key)}
-                  />
-                ))}
-              </Tree>
-            </Collapse>
-          </div>
-
-          {/* Shelves (collapsible) — row + tree grouped so the nav gap stays uniform */}
-          <div>
-            <CollapsibleRow
-              theme={theme}
-              dark={dark}
-              icon="layers"
-              label={tr("sidebar.shelves")}
-              active={shelvesActive || shelfActiveIdx >= 0}
-              open={openShelves}
-              onActivate={onOpenShelves}
-              setOpen={setOpenShelves}
-              dir={dir}
-              tr={tr}
-            />
-            <Collapse open={openShelves}>
-              <Tree theme={theme}>
-                {shelves.map((s, i) => (
-                  <TreeButton
-                    key={s.id}
-                    theme={theme}
-                    label={s.name}
-                    active={i === shelfActiveIdx}
-                    onPath={i < shelfActiveIdx}
-                    onClick={() => onOpenShelf(s.id)}
-                  />
-                ))}
-                <TreeButton
-                  theme={theme}
-                  icon="plus"
-                  label={tr("sidebar.newShelf")}
-                  onClick={onNewShelf}
-                />
-              </Tree>
-            </Collapse>
-          </div>
-
-          <NavRow
-            theme={theme}
-            icon="globe"
-            label={tr("sidebar.store")}
-            active={tab === "store"}
-            onClick={() => setTab("store")}
-          />
-
-          {/* Downloads — constant height, progress fills inside */}
-          <button
-            onClick={onOpenQueue}
-            title={tr("sidebar.downloads")}
-            style={{
-              position: "relative",
-              overflow: "hidden",
-              height: 38,
-              display: "flex",
-              alignItems: "center",
-              gap: 11,
-              padding: "0 12px",
-              border: 0,
-              borderRadius: 10,
-              background: "transparent",
-              color: theme.ink,
-              font: "inherit",
-              fontSize: 13.5,
-              fontWeight: 500,
-              cursor: "pointer",
-              transition: TRANSITION,
-            }}
-            onMouseEnter={(e) =>
-              (e.currentTarget.style.background = theme.hover)
-            }
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.background = "transparent")
-            }
-          >
-            <span
+        {settingsActive ? (
+          <SettingsNav theme={theme} />
+        ) : (
+          <>
+            <SectionLabel theme={theme}>{tr("sidebar.main")}</SectionLabel>
+            <nav
               style={{
-                position: "absolute",
-                insetInlineStart: 0,
-                top: 0,
-                bottom: 0,
-                width: dl.active ? `${Math.max(6, dl.pct)}%` : 0,
-                background: goldSoft,
-                borderRadius: 10,
-                transition: "width .35s ease",
-                zIndex: Z_LOCAL.under,
-              }}
-            />
-            <span
-              style={{
-                position: "relative",
-                zIndex: Z_LOCAL.base,
-                color: theme.muted,
                 display: "flex",
+                flexDirection: "column",
+                gap: 5,
+                padding: `0 ${SIDEBAR_ROW_INSET}px`,
               }}
             >
-              <Icon name="download" size={18} />
-            </span>
-            <span style={{ position: "relative", zIndex: Z_LOCAL.base }}>
-              {tr("sidebar.downloads")}
-            </span>
-            {dl.active ? (
-              <span
-                role="progressbar"
-                aria-valuenow={dl.pct}
-                aria-valuemin={0}
-                aria-valuemax={100}
+              {/* Library (collapsible) — row + tree grouped so the nav gap stays uniform */}
+              <div>
+                <CollapsibleRow
+                  theme={theme}
+                  dark={dark}
+                  icon="grid"
+                  label={tr("sidebar.library")}
+                  active={shelfActive}
+                  open={openLib}
+                  onActivate={() => setTab("all")}
+                  setOpen={setOpenLib}
+                  dir={dir}
+                  tr={tr}
+                />
+                <Collapse open={openLib}>
+                  <Tree theme={theme}>
+                    {TREE_KEYS.map((t, i) => (
+                      <TreeButton
+                        key={t.key}
+                        theme={theme}
+                        label={tr(t.k)}
+                        active={i === libActiveIdx}
+                        onPath={i < libActiveIdx}
+                        onClick={() => setTab(t.key)}
+                      />
+                    ))}
+                  </Tree>
+                </Collapse>
+              </div>
+
+              {/* Shelves (collapsible) — row + tree grouped so the nav gap stays uniform */}
+              <div>
+                <CollapsibleRow
+                  theme={theme}
+                  dark={dark}
+                  icon="layers"
+                  label={tr("sidebar.shelves")}
+                  active={shelvesActive || shelfActiveIdx >= 0}
+                  open={openShelves}
+                  onActivate={onOpenShelves}
+                  setOpen={setOpenShelves}
+                  dir={dir}
+                  tr={tr}
+                />
+                <Collapse open={openShelves}>
+                  <Tree theme={theme}>
+                    {shelves.map((s, i) => (
+                      <TreeButton
+                        key={s.id}
+                        theme={theme}
+                        label={s.name}
+                        active={i === shelfActiveIdx}
+                        onPath={i < shelfActiveIdx}
+                        onClick={() => onOpenShelf(s.id)}
+                      />
+                    ))}
+                    <TreeButton
+                      theme={theme}
+                      icon="plus"
+                      label={tr("sidebar.newShelf")}
+                      onClick={onNewShelf}
+                    />
+                  </Tree>
+                </Collapse>
+              </div>
+
+              <NavRow
+                theme={theme}
+                icon="globe"
+                label={tr("sidebar.store")}
+                active={tab === "store"}
+                onClick={() => setTab("store")}
+              />
+
+              {/* Downloads — constant height, progress fills inside */}
+              <button
+                onClick={onOpenQueue}
+                title={tr("sidebar.downloads")}
                 style={{
                   position: "relative",
-                  zIndex: Z_LOCAL.base,
-                  marginInlineStart: "auto",
-                  fontSize: 11.5,
-                  fontWeight: 600,
-                  color: theme.ink,
-                  fontVariantNumeric: "tabular-nums",
-                }}
-              >
-                {dl.pct}%
-              </span>
-            ) : dl.count > 0 ? (
-              <span
-                style={{
-                  position: "relative",
-                  zIndex: Z_LOCAL.base,
-                  marginInlineStart: "auto",
-                  minWidth: 20,
-                  height: 20,
-                  padding: "0 6px",
-                  borderRadius: 10,
-                  background: goldSoft,
-                  color: gold,
-                  fontSize: 11,
-                  fontWeight: 700,
+                  overflow: "hidden",
+                  height: 38,
                   display: "flex",
                   alignItems: "center",
-                  justifyContent: "center",
+                  gap: 11,
+                  padding: "0 12px",
+                  border: 0,
+                  borderRadius: 10,
+                  background: "transparent",
+                  color: theme.ink,
+                  font: "inherit",
+                  fontSize: 13.5,
+                  fontWeight: 500,
+                  cursor: "pointer",
+                  transition: TRANSITION,
                 }}
+                onMouseEnter={(e) =>
+                  (e.currentTarget.style.background = theme.hover)
+                }
+                onMouseLeave={(e) =>
+                  (e.currentTarget.style.background = "transparent")
+                }
               >
-                {dl.count}
-              </span>
-            ) : null}
-          </button>
-
-          <NavRow
-            theme={theme}
-            icon="settings"
-            label={tr("sidebar.settings")}
-            active={false}
-            onClick={onOpenSettings}
-            dot={updateDot}
-            ariaLabel={updateDot ? tr("sidebar.settingsUpdate") : undefined}
-          />
-        </nav>
+                <span
+                  style={{
+                    position: "absolute",
+                    insetInlineStart: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: dl.active ? `${Math.max(6, dl.pct)}%` : 0,
+                    background: goldSoft,
+                    borderRadius: 10,
+                    transition: "width .35s ease",
+                    zIndex: Z_LOCAL.under,
+                  }}
+                />
+                <span
+                  style={{
+                    position: "relative",
+                    zIndex: Z_LOCAL.base,
+                    color: theme.muted,
+                    display: "flex",
+                  }}
+                >
+                  <Icon name="download" size={18} />
+                </span>
+                <span style={{ position: "relative", zIndex: Z_LOCAL.base }}>
+                  {tr("sidebar.downloads")}
+                </span>
+                {dl.active ? (
+                  <span
+                    role="progressbar"
+                    aria-valuenow={dl.pct}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    style={{
+                      position: "relative",
+                      zIndex: Z_LOCAL.base,
+                      marginInlineStart: "auto",
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      color: theme.ink,
+                      fontVariantNumeric: "tabular-nums",
+                    }}
+                  >
+                    {dl.pct}%
+                  </span>
+                ) : dl.count > 0 ? (
+                  <span
+                    style={{
+                      position: "relative",
+                      zIndex: Z_LOCAL.base,
+                      marginInlineStart: "auto",
+                      minWidth: 20,
+                      height: 20,
+                      padding: "0 6px",
+                      borderRadius: 10,
+                      background: goldSoft,
+                      color: gold,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {dl.count}
+                  </span>
+                ) : null}
+              </button>
+            </nav>
+          </>
+        )}
       </div>
 
-      {/* Bottom: the update card (desktop), then primary Import */}
+      {/* Bottom, never scrolled away: the update card (desktop), primary Import,
+          and the reader's card */}
       <div style={{ padding: `10px ${SIDEBAR_ROW_INSET}px 0` }}>
         <SidebarUpdateCard theme={theme} />
         <div ref={importRef} style={{ position: "relative" }}>
@@ -569,6 +583,16 @@ export function LibrarySidebar({
             </div>
           )}
         </div>
+        <div style={{ marginTop: 10 }}>
+          <SidebarProfile
+            theme={theme}
+            active={profileActive}
+            settingsActive={settingsActive}
+            updateDot={updateDot}
+            onOpenProfile={onOpenProfile}
+            onOpenSettings={onOpenSettings}
+          />
+        </div>
       </div>
     </aside>
   );
@@ -577,7 +601,7 @@ export function LibrarySidebar({
 const COLLAPSE_MS = 220;
 
 /** A tree's open/closed state, kept in localStorage. The sidebar unmounts
- *  whenever Settings or the reader is open, so component state alone
+ *  whenever the reader is open, so component state alone
  *  reopened every collapsed tree on the way back. Blocked storage (private
  *  mode, a locked-down webview) just means the tree starts open and the
  *  choice lasts for this mount. */
@@ -945,23 +969,16 @@ function NavRow({
   label,
   active,
   onClick,
-  dot,
-  ariaLabel,
 }: {
   theme: Theme;
   icon: IconProps["name"];
   label: string;
   active: boolean;
   onClick: () => void;
-  /** A small attention dot at the row's end. The words are in ariaLabel;
-   *  the dot only repeats them. */
-  dot?: boolean;
-  ariaLabel?: string;
 }) {
   return (
     <button
       onClick={onClick}
-      aria-label={ariaLabel}
       style={{
         position: "relative",
         display: "flex",
@@ -997,20 +1014,6 @@ function NavRow({
         <Icon name={icon} size={18} />
       </span>
       {label}
-      {dot && (
-        <span
-          data-update-dot
-          aria-hidden="true"
-          style={{
-            marginInlineStart: "auto",
-            width: 8,
-            height: 8,
-            borderRadius: "50%",
-            background: theme.danger,
-            flex: "none",
-          }}
-        />
-      )}
     </button>
   );
 }

@@ -1,0 +1,237 @@
+// The reader's profile (riwaq/profile.json): name, picture, cover, goals. The
+// two images are files beside it, under riwaq/profile/.
+
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { appDataDir, join } from "@tauri-apps/api/path";
+import { BaseDirectory, mkdir, remove, writeFile } from "@tauri-apps/plugin-fs";
+import { thumbSize } from "../store/coverThumb";
+import { ROOT } from "../store/paths";
+import { createStore } from "../store/updateStore";
+import { jsonFile } from "./jsonFile";
+
+export type ProfileCover =
+  | { kind: "pattern"; v: number }
+  /** `y`: which part of a tall image shows, 0 top to 100 bottom. */
+  | { kind: "image"; file: string; y: number };
+
+export interface Profile {
+  name: string;
+  /** File name under riwaq/profile/, or null for the initial. */
+  picture: string | null;
+  cover: ProfileCover;
+  goalMinutes: number;
+  goalBooks: number;
+  /** One missed day in seven doesn't end the streak. */
+  restDays: boolean;
+  /** Record reading time. */
+  track: boolean;
+  /** When the profile was first made. */
+  since: number;
+}
+
+export const COVER_PATTERNS = 4;
+export const GOAL_MINUTES = { min: 5, max: 480, step: 5 } as const;
+export const GOAL_BOOKS = { min: 1, max: 365, step: 1 } as const;
+export const NAME_MAX = 40;
+
+const DIR = `${ROOT}/profile`;
+const CACHE_KEY = "riwaq:profile-cache:v1";
+
+export function defaultProfile(now = Date.now()): Profile {
+  return {
+    name: "",
+    picture: null,
+    cover: { kind: "pattern", v: 0 },
+    goalMinutes: 30,
+    goalBooks: 15,
+    restDays: false,
+    track: true,
+    since: now,
+  };
+}
+
+const whole = (v: unknown, lo: number, hi: number, or: number): number =>
+  typeof v === "number" && Number.isFinite(v)
+    ? Math.min(hi, Math.max(lo, Math.round(v)))
+    : or;
+/** A plain file name: the file could be edited by hand, and this becomes part
+ *  of a path. */
+const isFileName = (v: unknown): v is string =>
+  typeof v === "string" && /^[\w-]+\.\w+$/.test(v);
+
+/** A profile from its file, field by field; null when it is not one. */
+export function parseProfile(raw: unknown): Profile | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return null;
+  }
+  const r = raw as Record<string, unknown>;
+  const d = defaultProfile();
+  const c = r.cover as Record<string, unknown> | null | undefined;
+  return {
+    name: typeof r.name === "string" ? r.name.slice(0, NAME_MAX) : d.name,
+    picture: isFileName(r.picture) ? r.picture : null,
+    cover:
+      c?.kind === "image" && isFileName(c.file)
+        ? { kind: "image", file: c.file, y: whole(c.y, 0, 100, 50) }
+        : { kind: "pattern", v: whole(c?.v, 0, COVER_PATTERNS - 1, 0) },
+    goalMinutes: whole(
+      r.goalMinutes,
+      GOAL_MINUTES.min,
+      GOAL_MINUTES.max,
+      d.goalMinutes,
+    ),
+    goalBooks: whole(r.goalBooks, GOAL_BOOKS.min, GOAL_BOOKS.max, d.goalBooks),
+    restDays: r.restDays === true,
+    track: r.track !== false,
+    since: whole(r.since, 1, d.since, d.since),
+  };
+}
+
+export interface ProfileState {
+  loaded: boolean;
+  data: Profile;
+  /** Loadable URLs of the picture and the cover image, when there are any. */
+  pictureSrc: string | null;
+  coverSrc: string | null;
+}
+
+/** Last session's profile, so the picture in the sidebar and the bottom bar is
+ *  there from the first frame. Only a cache: the file is the truth. */
+function cached(): ProfileState {
+  const fresh: ProfileState = {
+    loaded: false,
+    data: defaultProfile(),
+    pictureSrc: null,
+    coverSrc: null,
+  };
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null");
+    const data = parseProfile(c?.data);
+    if (!data) return fresh;
+    const src = (v: unknown) => (typeof v === "string" ? v : null);
+    return {
+      loaded: false,
+      data,
+      pictureSrc: src(c.pictureSrc),
+      coverSrc: src(c.coverSrc),
+    };
+  } catch {
+    return fresh;
+  }
+}
+
+export const profile = createStore<ProfileState>(cached);
+
+const file = jsonFile<Profile>("profile", parseProfile);
+let loading: Promise<void> | null = null;
+
+async function srcOf(name: string | null): Promise<string | null> {
+  if (!name) return null;
+  return convertFileSrc(await join(await appDataDir(), ROOT, "profile", name));
+}
+
+async function show(data: Profile): Promise<void> {
+  const [pictureSrc, coverSrc] = await Promise.all([
+    srcOf(data.picture),
+    srcOf(data.cover.kind === "image" ? data.cover.file : null),
+  ]);
+  profile.set({ loaded: true, data, pictureSrc, coverSrc });
+  try {
+    localStorage.setItem(
+      CACHE_KEY,
+      JSON.stringify({ data, pictureSrc, coverSrc }),
+    );
+  } catch {
+    // Without the cache the picture appears a moment later. No more than that.
+  }
+}
+
+export function loadProfile(): Promise<void> {
+  loading ??= (async () => {
+    const saved = await file.read();
+    const data = saved ?? defaultProfile();
+    // Written once at the start, so `since` holds still.
+    if (!saved) await file.write(data);
+    await show(data);
+  })().catch((e) => {
+    loading = null;
+    console.error("[profile] could not read the profile:", e);
+  });
+  return loading;
+}
+
+/** Change the profile. Rejects, changing nothing, when it can't be saved. */
+export async function updateProfile(patch: Partial<Profile>): Promise<void> {
+  await loadProfile();
+  if (!profile.state.loaded) throw new Error("The profile is not available.");
+  const before = profile.state.data;
+  const data = parseProfile({ ...before, ...patch }) ?? before;
+  await file.write(data);
+  await show(data);
+  // Only once nothing points at them.
+  const files = (p: Profile) => [
+    p.picture,
+    p.cover.kind === "image" ? p.cover.file : null,
+  ];
+  for (const old of files(before)) {
+    if (old && !files(data).includes(old)) {
+      await remove(`${DIR}/${old}`, {
+        baseDir: BaseDirectory.AppData,
+      }).catch(() => {});
+    }
+  }
+}
+
+/** Longest side kept of each image: the largest it is drawn, at 2x. */
+const BOX = { picture: 320, cover: 2160 } as const;
+
+/** Shrink a picked image, or null when it isn't one the app can draw. */
+export async function prepareImage(
+  kind: keyof typeof BOX,
+  bytes: Uint8Array,
+): Promise<{ blob: Blob; ext: string } | null> {
+  const url = URL.createObjectURL(new Blob([bytes.slice().buffer]));
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const size = thumbSize(img.naturalWidth, img.naturalHeight, BOX[kind]);
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    if (!size || !ctx) return null;
+    canvas.width = size.width;
+    canvas.height = size.height;
+    // JPEG has no transparency; without this a cut-out turns black.
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, size.width, size.height);
+    ctx.drawImage(img, 0, 0, size.width, size.height);
+    const blob = await new Promise<Blob | null>((done) =>
+      canvas.toBlob(done, "image/jpeg", 0.86),
+    );
+    return blob && { blob, ext: "jpg" };
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** Save an image from `prepareImage`; returns its file name. A new name each
+ *  time, so no cache can show the old picture. */
+export async function saveImage(
+  kind: keyof typeof BOX,
+  image: { blob: Blob; ext: string },
+): Promise<string> {
+  const name = `${kind}-${Date.now()}.${image.ext}`;
+  const base = { baseDir: BaseDirectory.AppData };
+  await mkdir(DIR, { ...base, recursive: true });
+  const bytes = new Uint8Array(await image.blob.arrayBuffer());
+  await writeFile(`${DIR}/${name}`, bytes, base);
+  return name;
+}
+
+/** Test-only. */
+export function resetProfileForTests(): void {
+  loading = null;
+  profile.reset();
+}

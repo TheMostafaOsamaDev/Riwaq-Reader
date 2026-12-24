@@ -38,10 +38,10 @@ import { loadNovel, peekNovel, setNovel } from "../../sources/sessionCache";
 import {
   addNovelToLibrary,
   coverSrcFor,
-  deleteBook,
   findSourceEntry,
   getEntry,
 } from "../../store/library";
+import { removeBook } from "../../profile/activityStore";
 import type { Source, SourceNovel } from "../../sources/types";
 
 import {
@@ -416,12 +416,12 @@ export function NovelDetailView({
     }
     setWorking(true);
     try {
-      await deleteBook(libraryEntryId);
+      await removeBook(libraryEntryId);
       setLibraryEntryId(null);
       onImportComplete();
     } catch (e) {
       // eslint-disable-next-line no-console
-      console.error("deleteBook failed:", e);
+      console.error("removeBook failed:", e);
     } finally {
       setWorking(false);
     }

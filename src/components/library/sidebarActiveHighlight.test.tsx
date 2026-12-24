@@ -3,7 +3,7 @@
 // Exactly one sidebar destination is highlighted at a time.
 //
 // Opening a single shelf left the Library status filter you came from lit as
-// well: click Wishlist, then Favorites, and both rows wore the active fill.
+// well: click Wishlist, then a shelf, and both rows wore the active fill.
 // `tab` keeps its last value while a shelf is open (it is the Library's own
 // filter, not the current destination), and the "is the Library the
 // destination?" gate didn't count a single shelf as somewhere else.
@@ -31,7 +31,7 @@ const noop = () => {};
 const noopAsync = async () => {};
 
 const SHELVES: Shelf[] = [
-  { id: "fav", name: "Favorites", createdAt: 0, order: 0 },
+  { id: "fav", name: "Summer", createdAt: 0, order: 0 },
   { id: "later", name: "To read", createdAt: 0, order: 1 },
 ];
 
@@ -63,7 +63,10 @@ function props(over: Partial<LayoutProps>): LayoutProps {
     onCloseSourceDetailView: noop,
     onOpenSourceDetailRangeDialog: noop,
     onOpenQueue: noop,
+    onOpenProfile: noop,
     onOpenSettings: noop,
+    profilePage: null,
+    onOpenStats: noop,
     shelvesActive: false,
     onOpenShelves: noop,
     shelves: SHELVES,
@@ -139,7 +142,7 @@ describe("sidebar active highlight", () => {
   });
 
   it("lights only the open shelf, not the filter it was opened from", () => {
-    expect(activeTreeRows({ activeShelfId: "fav" })).toEqual(["Favorites"]);
+    expect(activeTreeRows({ activeShelfId: "fav" })).toEqual(["Summer"]);
   });
 
   it("falls back to the filter when the open shelf no longer exists", () => {
@@ -170,7 +173,7 @@ describe("parent row of the current page", () => {
     const rows = [
       ...host.querySelectorAll<HTMLElement>("aside .riwaq-tree-item"),
     ];
-    const fav = rows.find((r) => r.textContent === "Favorites")!;
+    const fav = rows.find((r) => r.textContent === "Summer")!;
     const toRead = rows.find((r) => r.textContent === "To read")!;
     // No fill of its own: a row's only fill is the CSS hover tint.
     expect(fav.style.background).toBe("");
@@ -183,7 +186,7 @@ describe("parent row of the current page", () => {
 
   it("lights the rail through every row between parent and destination", () => {
     render({ activeShelfId: "later" });
-    expect(treeRows("path")).toEqual(["Favorites"]);
+    expect(treeRows("path")).toEqual(["Summer"]);
     render({ tab: "wishlist" });
     expect(treeRows("path")).toEqual(["Reading", "Finished"]);
   });
