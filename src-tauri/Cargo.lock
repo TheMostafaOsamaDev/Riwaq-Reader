@@ -3765,7 +3765,7 @@ dependencies = [
 
 [[package]]
 name = "riwaq"
-version = "0.8.2"
+version = "0.9.0-beta1"
 dependencies = [
  "base64 0.22.1",
  "block2",

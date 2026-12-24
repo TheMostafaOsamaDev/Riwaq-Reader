@@ -125,6 +125,23 @@ set after the first signed Android release:
 5. **Press Publish.** Nothing reaches any user before this — `latest.json` is
    served from `/releases/latest/`, which ignores drafts.
 
+## Beta releases
+
+A beta lets volunteers try a version before everyone gets it. Name it after the
+release it leads to: `0.9.0-beta1`, then `0.9.0-beta2`, then `0.9.0`.
+
+- Bump the four version fields as in step 1. `versionCode` is the final
+  release's (9000 for 0.9.0). Leave the F-Droid recipe, the fastlane changelogs
+  and `release-notes/` alone: they belong to the stable release, and F-Droid
+  ignores tags with a hyphen.
+- Push the tag, check the draft, write its notes by hand, and publish it as a
+  **pre-release**. Never mark it "latest": that is what the app reads.
+- Nobody is offered a beta in the app. Testers install each one by hand, and
+  the app offers them the stable release when it is out.
+- A beta replaces the installed app and keeps its library. Android won't go
+  back to an older version without an uninstall, which deletes the library:
+  say so in the notes.
+
 ## Rollback is forward-only
 
 The updater moves users forward and never down.
