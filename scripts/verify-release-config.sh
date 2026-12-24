@@ -68,7 +68,9 @@ check_config() {
   vc_conf="$(jq -r '.bundle.android.versionCode // empty' "$conf")"
   if [ -n "$v_conf" ]; then
     local maj min pat want_vc
-    IFS=. read -r maj min pat <<<"$v_conf"
+    # A prerelease (0.9.0-beta1) has the code of the release it leads to.
+    # Android installs an equal code over it, so testers can move on to it.
+    IFS=. read -r maj min pat <<<"${v_conf%%-*}"
     want_vc=$((maj * 1000000 + min * 1000 + pat))
     if [ "$vc_conf" != "$want_vc" ]; then
       echo "tauri.conf.json bundle.android.versionCode is '${vc_conf}' but version $v_conf needs $want_vc"
@@ -172,6 +174,12 @@ check_config() {
     done
   fi
 
+  # A prerelease never reaches F-Droid: the recipe's UpdateCheckMode only
+  # matches tags of digits and dots. So the recipe stays on the last stable
+  # release and there is no changelog to write.
+  local stable=1
+  case "$tag" in *-*) stable="" ;; esac
+
   # ...and the recipe must name the release being cut.
   #
   # Its Builds entry is the copy fdroiddata carries, and F-Droid's checkupdates
@@ -185,7 +193,7 @@ check_config() {
   local want_code=""
   [ -n "$tag" ] && want_code="$(printf '%s' "$tag" | awk -F. '{printf "%d", $1*1000000 + $2*1000 + $3}')"
 
-  if [ -f "$recipe" ] && [ -n "$tag" ]; then
+  if [ -f "$recipe" ] && [ -n "$tag" ] && [ -n "$stable" ]; then
     local rec_name rec_code rec_commit cur_name cur_code
     rec_name="$(sed -n 's/^[[:space:]]*-[[:space:]]*versionName:[[:space:]]*\(.*\)/\1/p' "$recipe" | head -n1)"
     rec_code="$(sed -n 's/^[[:space:]]*versionCode:[[:space:]]*\(.*\)/\1/p' "$recipe" | head -n1)"
@@ -228,7 +236,7 @@ check_config() {
   # in both languages — and the file can only be added by cutting ANOTHER
   # release, because the name is the code. Over 500 characters it is truncated
   # mid-sentence in the client.
-  if [ -n "$tag" ] && [ -d "$root/fastlane/metadata/android" ]; then
+  if [ -n "$tag" ] && [ -n "$stable" ] && [ -d "$root/fastlane/metadata/android" ]; then
     local lang notes chars
     for lang in en-US ar; do
       notes="$root/fastlane/metadata/android/$lang/changelogs/$want_code.txt"
@@ -260,7 +268,7 @@ if [ "${1:-}" = "--self-test" ]; then
     printf 'name = "riwaq"\nversion = "%s"\n' "$2" > "$d/src-tauri/Cargo.lock"
     jq -n --arg v "$2" --arg pk "$3" --argjson ua "$4" \
       '{version:$v, bundle:{createUpdaterArtifacts:$ua,
-        android:{versionCode:($v|split(".")|map(tonumber)|.[0]*1000000+.[1]*1000+.[2])}},
+        android:{versionCode:($v|split("-")[0]|split(".")|map(tonumber)|.[0]*1000000+.[1]*1000+.[2])}},
         plugins:{updater:{pubkey:$pk}}}' \
       > "$d/src-tauri/tauri.conf.json"
     echo "$d"
@@ -283,6 +291,10 @@ if [ "${1:-}" = "--self-test" ]; then
   expect 1 "no Android versionCode in tauri.conf.json" "$d5"                          v0.2.0
   d6="$(mk vcbad 0.2.0 KEY true)"; jq '.bundle.android.versionCode = 1999' "$d6/src-tauri/tauri.conf.json" > "$d6/c" && mv "$d6/c" "$d6/src-tauri/tauri.conf.json"
   expect 1 "a versionCode that is not the version's"  "$d6"                           v0.2.0
+
+  expect 0 "a prerelease has its release's versionCode" "$(mk beta 0.2.0-beta1 KEY true)" v0.2.0-beta1
+  expect 0 "a dotted prerelease too"                  "$(mk beta2 0.2.0-beta.2 KEY true)" v0.2.0-beta.2
+  expect 1 "a prerelease tag on a stable version"     "$(mk beta3 0.2.0 KEY true)"    v0.2.0-beta1
 
   # toolchain pinning
   mktc() { # dir channel workflow-ref
@@ -362,6 +374,12 @@ if [ "${1:-}" = "--self-test" ]; then
   d7="$(mkfd fdlong 26.1.1 1.97.1 "$ok" 26.1.1 "$ok")"
   head -c 501 /dev/zero | tr '\0' 'x' > "$d7/fastlane/metadata/android/en-US/changelogs/2000.txt"
   expect 1 "a changelog past F-Droid's 500 chars"    "$d7"                                                   v0.2.0
+  d8="$(mkfd fdbeta 26.1.1 1.97.1 "$ok" 26.1.1 "$ok" 0.1.0 1000)"
+  for f in package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock; do
+    sed -i.bak 's/0\.2\.0/0.2.0-beta1/' "$d8/$f"
+  done
+  rm "$d8"/fastlane/metadata/android/*/changelogs/2000.txt
+  expect 0 "a prerelease leaves F-Droid on the last release" "$d8"                                          v0.2.0-beta1
   [ "$fails" -eq 0 ] || die "$fails self-test failure(s) — the guard itself is broken"
   echo "verify-release-config: self-test passed"
   exit 0
