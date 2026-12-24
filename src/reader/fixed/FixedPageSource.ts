@@ -1,6 +1,7 @@
 import type { TocEntry } from "../../types/reader";
 import type { Highlight } from "../../store/library";
 import type { ThemeKey } from "../../styles/tokens";
+import type { SpeechParagraph } from "./speechText";
 
 /** How a page's text takes the pointer.
  *
@@ -68,5 +69,19 @@ export interface FixedPageSource {
   heal?(): boolean;
   /** PDF only — how the text layer takes the pointer (see SelectMode). */
   setSelectable?(mode: SelectMode): void;
+  /** The page's words as paragraphs, for read aloud. Empty for a page with
+   *  no text (a scan, a picture). Needs nothing drawn. */
+  speechParagraphs?(page: number): Promise<SpeechParagraph[]>;
+  /** Characters [start, end) of one of those paragraphs, on the page as drawn
+   *  in `host`. Null while the page or its text isn't there yet. */
+  speechRange?(
+    page: number,
+    index: number,
+    start: number,
+    end: number,
+    host: HTMLElement,
+  ): Range | null;
+  /** DOCX only — the page a paragraph is on now, after a new pagination. */
+  speechPage?(index: number): number | undefined;
   destroy(): void;
 }

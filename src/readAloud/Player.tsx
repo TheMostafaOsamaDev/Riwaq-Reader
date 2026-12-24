@@ -177,6 +177,7 @@ function useStatus(s: ReadAloudState) {
   }, [vstate.snapshot?.edge, vstate.edgeVoices.length]);
   const voice = currentVoice(vstate, lang, tr);
   const noVoice = !s.playing && s.error === "noArabicVoice";
+  const noText = !s.playing && s.error === "noText";
   // Online voices need no download: with none installed, the way to a
   // voice is the list in the player, not the library.
   const online = !!vstate.snapshot?.edge;
@@ -189,8 +190,17 @@ function useStatus(s: ReadAloudState) {
     s.total === 0 || s.index < 0
       ? ""
       : secs < 60
-        ? tr("readAloud.timeLeft.lessThanOne")
-        : tr("readAloud.timeLeft", { n: Math.round(secs / 60) });
+        ? tr(
+            s.unit === "page"
+              ? "readAloud.timeLeft.page.lessThanOne"
+              : "readAloud.timeLeft.lessThanOne",
+          )
+        : tr(
+            s.unit === "page"
+              ? "readAloud.timeLeft.page"
+              : "readAloud.timeLeft",
+            { n: Math.round(secs / 60) },
+          );
   const who = s.system
     ? tr("readAloud.systemVoice")
     : (voice?.name ?? s.voiceName ?? "");
@@ -201,6 +211,7 @@ function useStatus(s: ReadAloudState) {
   return {
     voice,
     noVoice,
+    noText,
     online,
     preparing,
     fraction,
@@ -267,9 +278,11 @@ function Dock({
       : starter
         ? `${starter.view.model.name} · ${formatBytes(modelBytes(starter.view.model), locale)}`
         : tr("readAloud.getVoice")
-    : st.preparing
-      ? tr("readAloud.preparing")
-      : "";
+    : st.noText
+      ? tr("readAloud.noText")
+      : st.preparing
+        ? tr("readAloud.preparing")
+        : "";
   const ink = theme.chromeInk;
   // Mounted away, then brought in on the next frame, so starting read aloud
   // slides the bar up as the reader's own bar slides down.
@@ -1346,7 +1359,9 @@ function SheetBody({
               overflow: "hidden",
             }}
           >
-            {s.chapterTitle || tr("readAloud.listen")}
+            {st.noText
+              ? tr("readAloud.noText")
+              : s.chapterTitle || tr("readAloud.listen")}
           </div>
         </div>
         <RoundButton

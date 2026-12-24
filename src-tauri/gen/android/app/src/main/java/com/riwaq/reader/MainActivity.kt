@@ -281,10 +281,8 @@ class MainActivity : TauriActivity() {
      *
      *  Read, not derived. `setBarAppearance` is handed the frontend's own
      *  `isDarkTheme()` answer on every theme change and stashes it here, so
-     *  this is the same value the web splash will use rather than a second
-     *  opinion about it — and a disagreement would show as the mark changing
-     *  colour at the native-to-webview handover, which is exactly the seam the
-     *  size and gravity contract exists to hide.
+     *  this is the theme the app will open in rather than a second opinion
+     *  about it.
      *
      *  Luminance is the fallback for a first-ever launch only, where nothing
      *  has been stashed yet. */
@@ -295,8 +293,8 @@ class MainActivity : TauriActivity() {
         )
 
     /** The launch window: the reading theme's colour with the phoenix centred
-     *  on it, matching what index.html's boot splash paints once the webview
-     *  finally has a frame.
+     *  on it. index.html keeps the page see-through until the library is
+     *  drawn, so this is what the screen shows until then.
      *
      *  Colour alone was not enough. Measured on the emulator, a healthy cold
      *  start dismisses the system splash at ~1.55s and the webview's FIRST
@@ -308,13 +306,6 @@ class MainActivity : TauriActivity() {
      *
      *  Drawing the mark here closes that, because this window is what fills
      *  the screen for exactly that stretch.
-     *
-     *  Gravity.CENTER is the contract with the web side, which centres its own
-     *  mark at `top: 50%` for this reason — centre is the one position both
-     *  can compute without agreeing on screen metrics, insets or where the
-     *  status bar ended up. 104x112dp matches the CSS, and dp and CSS px are
-     *  the same unit here because the webview's devicePixelRatio is the
-     *  display density.
      *
      *  Falls back to the plain colour if the drawable cannot be loaded: a
      *  launch window is not worth risking a crash over. */
@@ -357,9 +348,8 @@ class MainActivity : TauriActivity() {
      *
      *  TRANSPARENT rather than the theme colour, now that the window below
      *  carries the phoenix: an opaque webview would hide it for precisely the
-     *  stretch it exists to cover. The page itself is opaque (html, body and
-     *  #root all paint --boot-bg in global.css), so this shows through only
-     *  while there is genuinely nothing to show. */
+     *  stretch it exists to cover. The page is see-through until its first
+     *  render (data-boot-wait in index.html) and opaque from then on. */
     override fun onWebViewCreate(webView: android.webkit.WebView) {
         super.onWebViewCreate(webView)
         webView.setBackgroundColor(Color.TRANSPARENT)
@@ -509,10 +499,7 @@ class MainActivity : TauriActivity() {
          *  it. */
         private const val COVER_MS = 1500L
 
-        /** The boot mark's size on the launch window, in dp. Must equal the
-         *  `#boot-mark` width/height in index.html, which are CSS px — the
-         *  same unit, since the webview's devicePixelRatio is the display
-         *  density. bootSplash.test.ts pins the two together. */
+        /** The mark's size on the launch window, in dp. */
         private const val MARK_WIDTH_DP = 104f
         private const val MARK_HEIGHT_DP = 112f
 

@@ -19,9 +19,8 @@ import { fileURLToPath } from "node:url";
 const BRAND_DIR = fileURLToPath(new URL("../../public/brand", import.meta.url));
 
 /** Everything that names a brand file by path. index.html is in the list
- *  because the boot splash uses the transparent marks as both its picture and
- *  its CSS mask — and being inline HTML, a typo there is checked by nothing
- *  else in the toolchain. */
+ *  because a brand path in inline HTML would be checked by nothing else in the
+ *  toolchain. */
 const SOURCES = [
   "./BrandMark.tsx",
   "./LibrarySidebar.tsx",
@@ -32,8 +31,8 @@ const SOURCES = [
 
 const IMAGE_EXT = /\.(webp|png|jpg|jpeg|avif|svg)$/i;
 
-/** Android resources cannot reference anything outside `res/`, so the boot
- *  splash's launch-window mark is a byte copy of the web one. The copy is
+/** Android resources cannot reference anything outside `res/`, so the
+ *  launch window's mark is a byte copy of the web one. The copy is
  *  unavoidable; the copy drifting is not. */
 const ANDROID_MARK_COPIES: [string, string][] = [
   ["mark-ink.webp", "boot_mark_ink.webp"],
@@ -86,10 +85,8 @@ describe("the Android launch window's copy of the mark", () => {
     "%s is byte-identical to its drawable %s",
     (web, android) => {
       // MainActivity draws this on the activity window for the stretch between
-      // the system splash dismissing and the webview's first paint, and
-      // index.html draws the web one immediately after. If they differ, the
-      // phoenix visibly changes mid-launch — the exact seam the whole feature
-      // exists to close.
+      // the system splash dismissing and the webview's first paint, and the
+      // library that follows shows the web one. It is one brand mark.
       const fromWeb = readFileSync(`${BRAND_DIR}/${web}`);
       const fromAndroid = readFileSync(`${ANDROID_DRAWABLE_DIR}/${android}`);
       expect(fromAndroid.equals(fromWeb)).toBe(true);

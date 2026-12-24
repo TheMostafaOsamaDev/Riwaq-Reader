@@ -10,6 +10,7 @@ import {
   RANGE_CHUNK,
   readFileRange,
 } from "./rangeSource";
+import type { PdfTextRun } from "../reader/fixed/speechText";
 
 let pdfjsPromise: Promise<typeof import("pdfjs-dist")> | null = null;
 
@@ -84,6 +85,9 @@ export interface PdfDoc {
    *  link in a book was dead print. Internal destinations are resolved to a
    *  page index here so the caller never sees pdf.js's dest shapes. */
   pageLinks(i: number): Promise<PdfLink[]>;
+  /** Page `i`'s text runs with their places on the page, for read aloud. The
+   *  same runs, in the same order, the text layer is built from. */
+  pageText(i: number): Promise<{ runs: PdfTextRun[]; height: number }>;
   /** Let go of page `i`'s cached resources.
    *
    *  pdf.js holds on to every page it has handed out until the document is
@@ -102,12 +106,19 @@ export interface PdfDoc {
  *  which hold a buffer and no Tauri. */
 export type PdfSource = Uint8Array | { path: string; length: number };
 
-export async function openPdfDocument(source: PdfSource): Promise<PdfDoc> {
+/** `outline` is the table of contents saved with the book at import. Without
+ *  it every entry is looked up here, and finding which page one points at
+ *  means reading that page's object: on a long book, most of the file before
+ *  the first page is drawn. */
+export async function openPdfDocument(
+  source: PdfSource,
+  { outline: saved }: { outline?: TocEntry[] } = {},
+): Promise<PdfDoc> {
   const pdfjs = await loadPdfjs();
   const doc = await loadDocument(pdfjs, source);
 
   const meta = await readMeta(doc);
-  const outline = await buildOutline(doc);
+  const outline = saved?.length ? saved : await buildOutline(doc);
   const hasTextLayer = await probeTextLayer(doc);
 
   // pdf.js forbids concurrent render() on the same canvas — cancel a canvas's
@@ -254,6 +265,32 @@ export async function openPdfDocument(source: PdfSource): Promise<PdfDoc> {
         });
       }
       return out;
+    },
+
+    async pageText(i) {
+      const page = await doc.getPage(i + 1);
+      const vp = page.getViewport({ scale: 1 });
+      const [a, b, c, d, e, f] = vp.transform as number[];
+      const { items } = await page.getTextContent();
+      const runs: PdfTextRun[] = [];
+      for (const it of items) {
+        if (!("str" in it)) continue;
+        const [ta, tb, tc, td, tx, ty] = it.transform as number[];
+        // The run's own direction on the page as shown (a page may be
+        // stored turned, which the viewport undoes).
+        const dx = a * ta + c * tb;
+        const dy = b * ta + d * tb;
+        runs.push({
+          str: it.str,
+          x: a * tx + c * ty + e,
+          y: b * tx + d * ty + f,
+          w: it.width,
+          h: Math.hypot(tc, td) || it.height,
+          eol: it.hasEOL,
+          sideways: Math.abs(dy) > Math.abs(dx),
+        });
+      }
+      return { runs, height: vp.height };
     },
 
     releasePage(i) {

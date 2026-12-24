@@ -36,6 +36,8 @@ export const en = {
   "settings.readerTheme": "Reader theme",
   "settings.readerTheme.hint":
     "The colours of this book's pages. Saved per book — other books and the app keep their own.",
+  "settings.readerTheme.hint.fixed":
+    "The background of this document. Saved for it alone — the app and other books keep their own.",
   "settings.readerTheme.category": "Theme family",
   "settings.readerTheme.default": "Default",
   "settings.readerTheme.cat.dark": "Dark",
@@ -255,6 +257,10 @@ export const en = {
   "readAloud.voicesStorage.none": "Download voices to read aloud",
   "readAloud.sleep.atChapterEnd": "Stops at chapter end",
   "readAloud.timeLeft": "{n} min left in chapter",
+  "reader.pageNumber": "Page {n}",
+  "readAloud.timeLeft.page": "{n} min left on page",
+  "readAloud.timeLeft.page.lessThanOne": "Under a minute left on page",
+  "readAloud.noText": "No text to read — these pages are images",
   "readAloud.timeLeft.lessThanOne": "Under a minute left in chapter",
   "readAloud.expand": "Open the player",
   "readAloud.collapse": "Close the player",

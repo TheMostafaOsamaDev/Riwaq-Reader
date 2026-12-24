@@ -245,13 +245,25 @@ interface LibraryFile {
 
 // ── low-level fs helpers ──────────────────────────────────────────────────
 
-export async function ensureRoot() {
-  await migrateLegacyRoot();
-  for (const dir of [ROOT, BOOKS, STAGING]) {
-    if (!(await exists(dir, { baseDir: BASE }))) {
-      await mkdir(dir, { baseDir: BASE, recursive: true });
+let rootReady: Promise<void> | null = null;
+
+/** Make sure the library's folders exist. Checked once per session: every
+ *  read and write of the index comes through here, and three round trips
+ *  each time was most of the wait when opening a book on a phone. A failed
+ *  check is forgotten, so the next call tries again. */
+export function ensureRoot(): Promise<void> {
+  rootReady ??= (async () => {
+    await migrateLegacyRoot();
+    for (const dir of [ROOT, BOOKS, STAGING]) {
+      if (!(await exists(dir, { baseDir: BASE }))) {
+        await mkdir(dir, { baseDir: BASE, recursive: true });
+      }
     }
-  }
+  })().catch((e) => {
+    rootReady = null;
+    throw e;
+  });
+  return rootReady;
 }
 
 async function readIndex(): Promise<LibraryFile> {
@@ -410,8 +422,7 @@ export async function listBooks(): Promise<BookIndexEntry[]> {
 export async function loadBook(
   id: string,
 ): Promise<{ book: EpubBook; state: BookState }> {
-  const book = await readBookJson(id);
-  const state = await readState(id);
+  const [book, state] = await Promise.all([readBookJson(id), readState(id)]);
   return { book, state };
 }
 
@@ -757,10 +768,11 @@ export type FixedBook = PdfBook | DocxBook;
 export async function loadFixedBook(
   id: string,
 ): Promise<{ book: FixedBook; state: BookState }> {
-  const raw = await readTextFile(`${bookDir(id)}/book.json`, { baseDir: BASE });
-  const book = JSON.parse(raw) as FixedBook;
-  const state = await readState(id);
-  return { book, state };
+  const [raw, state] = await Promise.all([
+    readTextFile(`${bookDir(id)}/book.json`, { baseDir: BASE }),
+    readState(id),
+  ]);
+  return { book: JSON.parse(raw) as FixedBook, state };
 }
 
 /** A DOCX loaded for the reflowable reader.
@@ -1406,6 +1418,28 @@ async function getAppDataDir(): Promise<string> {
   return cachedAppDataDir;
 }
 
+/** The books folder's absolute path, looked up once. Every cover sits under
+ *  it, and asking for each one's full path cost two round trips per book
+ *  whenever the library was shown. */
+let booksRoot: Promise<string> | null = null;
+function getBooksRoot(): Promise<string> {
+  booksRoot ??= getAppDataDir()
+    .then((root) => join(root, ROOT, "books"))
+    .catch((e) => {
+      booksRoot = null;
+      throw e;
+    });
+  return booksRoot;
+}
+
+async function resolveCoverPath(id: string, file: string): Promise<string> {
+  const root = await getBooksRoot();
+  // The separator the platform's own join() used, so the path (and the URL
+  // made from it) is exactly what joining the whole of it gives.
+  const sep = root.includes("\\") ? "\\" : "/";
+  return [root, id, ...file.split("/")].join(sep);
+}
+
 /** Build a webview-loadable URL for an entry's cover, or null if it has none. */
 export async function coverSrcFor(
   entry: BookIndexEntry,
@@ -1416,8 +1450,7 @@ export async function coverSrcFor(
   // would look better, only places it would decode slower. It stays on disk.
   const file = entry.thumbFile ?? entry.coverFile;
   if (!file) return null;
-  const root = await getAppDataDir();
-  const abs = await join(root, ROOT, "books", entry.id, file);
+  const abs = await resolveCoverPath(entry.id, file);
   // Cache-bust on coverBust first (bumps when the cover is replaced via
   // rescanCover / setCoverFromFile), else on addedAt.
   const v = entry.coverBust ?? entry.addedAt;
@@ -1430,7 +1463,7 @@ export async function coverPathFor(id: string): Promise<string | null> {
   const entry = await getEntry(id);
   const file = entry?.thumbFile ?? entry?.coverFile;
   if (!file) return null;
-  return join(await getAppDataDir(), ROOT, "books", id, file);
+  return resolveCoverPath(id, file);
 }
 
 /** Resolve a chapter image's storage-relative `src` (e.g. `images/img-001.jpg`)

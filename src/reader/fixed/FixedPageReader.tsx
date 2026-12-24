@@ -24,6 +24,7 @@ import {
   FONT_SERIF_DISPLAY,
   resolveBookTextColor,
   titleFontFor,
+  withAlpha,
   type HighlightColor,
   type Theme,
   type ThemeKey,
@@ -55,6 +56,20 @@ import { copyText } from "../../lib/clipboard";
 import { boxFromRect } from "../../lib/selectionAnchor";
 import { HANDLE_CLEARANCE } from "../../components/SelectionLayer";
 import { fractionToWidth } from "../../components/readerProgress";
+import {
+  adoptReadAloudPages,
+  keepForReadAloud,
+  readAloud,
+  startReadAloudPages,
+  stopReadAloud,
+  warmReadAloud,
+} from "../../readAloud/controller";
+import { readerChrome } from "../../readAloud/chrome";
+import {
+  firstPlaceOnScreen,
+  FixedReadAloud,
+  readAloudPages,
+} from "./FixedReadAloud";
 import { FocusRail } from "../chrome/FocusRail";
 import { FOCUS_TOAST_MS, FocusLock, FocusPill } from "../chrome/FocusSigns";
 import { isDoubleTap, type Tap } from "../chrome/focusGesture";
@@ -67,7 +82,7 @@ import { ReaderBottomBar } from "../chrome/ReaderBottomBar";
 import { DesktopReaderBar } from "../chrome/DesktopReaderBar";
 import { LoadingRing } from "../../components/LoadingRing";
 import { PanelSwitcher } from "../chrome/PanelSwitcher";
-import { panelsInContents } from "../chrome/barStyles";
+import { barHasListen, contentsPanels } from "../chrome/barStyles";
 import { ReaderIconButton } from "../chrome/ReaderIconButton";
 import { SettingsPanel } from "../../panels/SettingsPanel";
 import {
@@ -76,7 +91,6 @@ import {
   FocusHint,
   useFocusChrome,
 } from "../chrome/focusChrome";
-import { FOCUS_INSET } from "../chrome/focusInsets";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import {
   DOCK_QUERY,
@@ -100,9 +114,21 @@ export interface NewFixedHighlight {
   fixed: DocxHighlightAnchor | PdfHighlightAnchor;
 }
 
+/** How solid the bars are over a fixed page. They wear the app's theme while
+ *  the page wears its own, so a dark bar can lie over a white page, and at the
+ *  usual half-clear frost the page would wash its labels out. */
+const BAR_FILL = 0.88;
+
 export interface FixedPageReaderProps {
+  /** The app's theme, worn by the bars and panels. */
   theme: Theme;
   themeKey: ThemeKey;
+  /** This book's own theme, worn by the page's background (and by a DOCX's
+   *  page) and nothing else. */
+  pageTheme: Theme;
+  pageThemeKey: ThemeKey;
+  /** Open the Read aloud settings page. */
+  onManageVoices: () => void;
   t: Tweaks;
   setTweak: SetTweak;
   book: FixedBook;
@@ -116,7 +142,8 @@ export interface FixedPageReaderProps {
   /** Chrome (UI) direction — follows the app language. */
   uiDir: "ltr" | "rtl";
   /** Build the page source (PDF from disk, DOCX from disk, or bytes in tests). */
-  createSource: () => Promise<FixedPageSource>;
+  /** `signal` is aborted once the result is no longer wanted. */
+  createSource: (signal: AbortSignal) => Promise<FixedPageSource>;
   /** Changes whenever something `createSource` closes over changes, which is
    *  the signal to re-paginate. The factory itself is a fresh closure every
    *  render, so it cannot be an effect dependency. */
@@ -148,8 +175,11 @@ export interface FixedPageReaderProps {
 
 export function FixedPageReader(props: FixedPageReaderProps) {
   const {
-    theme,
+    theme: appTheme,
     themeKey,
+    pageTheme,
+    pageThemeKey,
+    onManageVoices,
     t,
     setTweak,
     readerThemeSel,
@@ -171,6 +201,10 @@ export function FixedPageReader(props: FixedPageReaderProps) {
     onDocxModeChange,
     onBack,
   } = props;
+  const theme = useMemo(
+    () => ({ ...appTheme, chromeGlass: withAlpha(appTheme.chrome, BAR_FILL) }),
+    [appTheme],
+  );
   const { tr, locale } = useI18n();
   const reduced = useReducedMotion();
   const isMobile = layout === "mobile";
@@ -329,13 +363,15 @@ export function FixedPageReader(props: FixedPageReaderProps) {
     dockInset: tocDocked ? DOCK_WIDTH : 0,
   });
 
-  // The phone's top bar, measured for the same reason as the bottom one: the
+  // The top bar, measured for the same reason as the bottom one: the
   // page runs full-bleed under both and needs to know what they cover.
   const topBarRef = useRef<HTMLDivElement>(null);
   const [topBarHeight, setTopBarHeight] = useState<number | null>(null);
   useEffect(() => {
     const el = topBarRef.current;
-    if (!isMobile || !el || typeof ResizeObserver === "undefined") {
+    // In focus mode this is the window the bar slides through, not the bar.
+    if (focus.floating) return;
+    if (!el || typeof ResizeObserver === "undefined") {
       setTopBarHeight(null);
       return;
     }
@@ -347,7 +383,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
     const ro = new ResizeObserver(read);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [isMobile]);
+  }, [isMobile, focus.floating]);
 
   // The phone bar's real height, whichever style it is in.
   const barRef = useRef<HTMLDivElement>(null);
@@ -368,11 +404,8 @@ export function FixedPageReader(props: FixedPageReaderProps) {
     return () => ro.disconnect();
   }, [isMobile, t.readerBar]);
 
-  // How much room the two floating bars take, for the page area to inset
-  // itself by. Unlike the reflow reader — where text simply scrolls under the
-  // bars — a fitted page has to sit BETWEEN them: at `fit: "page"` the sheet
-  // is sized to the space it is given, so anything not reserved here is page
-  // that ends up behind a bar with no way to scroll it out.
+  // How much room the two floating bars take, for the desktop's side panels to
+  // keep clear of. (The page runs under the bars; see `pageInsets`.)
   //
   // The top bar's own padding carries `env(safe-area-inset-top)`, so this
   // does too — an Android tablet in landscape reports `isMobile === false`
@@ -391,19 +424,6 @@ export function FixedPageReader(props: FixedPageReaderProps) {
       ? `${barHeight}px`
       : `calc(${8 + (showProgress ? 50 : 0) + 44 + 6}px + var(--safe-bottom))`
     : `${CHROME_INSET_BOTTOM}px`;
-  // What the PAGE reserves, which is the same thing only while the bars are
-  // in the layout. In focus mode they are not, and reserving their height
-  // anyway is what left a blank band above and below every page — permanently
-  // blank here, since a fitted sheet has nothing to scroll through it. The
-  // page takes the space instead, down to the plain margin FOCUS_INSET keeps
-  // so the sheet does not touch the window edge. `focus.floating` is always
-  // false on a phone, so the tab-bar arithmetic above is untouched.
-  const pageTop = focus.floating
-    ? `calc(${FOCUS_INSET}px + env(safe-area-inset-top, 0px))`
-    : padTop;
-  const pageBottom = focus.floating
-    ? `calc(${FOCUS_INSET}px + var(--safe-bottom))`
-    : padBottom;
   // Where the floating bars sit relative to an open panel, which differs by
   // platform because the panels do. Desktop keeps `pin`'s default `Z.focusBar`,
   // above SideSheet's scrim — that is what leaves a revealed bar undimmed with
@@ -412,31 +432,35 @@ export function FixedPageReader(props: FixedPageReaderProps) {
   // reader, so the bars drop to `Z.readerChrome` and go under it.
   const barLayer = isMobile ? { zIndex: Z.readerChrome } : null;
 
-  // The phone runs the page FULL-BLEED, under both bars, the way the EPUB
-  // reader runs its text. Reserving the bars' height around the page instead
-  // left an opaque band of reader background behind them — which showed as a
-  // solid strip behind the floating bar styles, whose whole point is the page
-  // showing around them. The viewer is told what the bars cover instead
-  // (`insets`), and keeps the first and last page clear of them.
+  // The page runs FULL-BLEED, under both bars, the way the EPUB reader runs its
+  // text. Reserving room around the page instead cut it off short of the
+  // window: a solid strip of background along the top and the bottom, plainly
+  // visible in focus mode, where there is no bar to hide it. The viewer is
+  // told what the bars cover instead (`insets`), and keeps the first and last
+  // page, and a fitted page, clear of them.
   //
-  // The insets hold still while the bars come and go, as the EPUB reader's
-  // padding does: a page that re-fitted on every tap would jump under the
-  // reader. Focus mode is the exception, in paged flow only — a mode entered
-  // on purpose, where a sheet seated between bars that are not there would
-  // sit in a band of empty margin for the whole session.
+  // On a phone the insets hold still while the bars come and go, as the EPUB
+  // reader's padding does: a page that re-fitted on every tap would jump
+  // under the reader. Focus mode is the exception, in paged flow only — a
+  // mode entered on purpose, where a sheet seated between bars that are not
+  // there would sit in a band of empty margin for the whole session. On the
+  // desktop focus mode always gives the bars' room to the page.
   const EDGE_AIR = 12;
-  const mobileInsets = isMobile
+  const pageInsets = isMobile
     ? focusOn && t.fixedFlow === "paged"
       ? { top: EDGE_AIR, bottom: EDGE_AIR }
       : {
           top: topBarHeight ?? 0,
           bottom: barHeight ?? 8 + (showProgress ? 50 : 0) + 44 + 6,
         }
-    : undefined;
+    : focus.floating
+      ? { top: 0, bottom: 0 }
+      : { top: topBarHeight ?? CHROME_INSET_TOP, bottom: CHROME_INSET_BOTTOM };
   /** Show/hide for a phone bar: slide off its edge and give up the pointer.
    *  No fade, or the frost cuts out while the bar moves — see glass.ts. */
-  const barMotion = (edge: "top" | "bottom") =>
-    isMobile ? phoneBarMotion(edge, chromeHidden, reduced) : null;
+  const topBarMotion = isMobile
+    ? phoneBarMotion("top", chromeHidden, reduced)
+    : null;
 
   // Moving the page takes the bars with it — reading is the gesture, the
   // furniture is what you ask for in between. A scroll or a page-turn swipe,
@@ -470,21 +494,77 @@ export function FixedPageReader(props: FixedPageReaderProps) {
   // Content/page-flip direction: DOCX carries its own; PDF follows the UI.
   const contentDir = book.kind === "docx" ? book.dir : uiDir;
 
+  // ── Read aloud ────────────────────────────────────────────────────────────
+  const readAloudOn = readAloud.useSelect((r) => r.active);
+  const pageInk = resolveBookTextColor(pageTheme, pageThemeKey, t.textColor);
+  const pagesOf = (s: FixedPageSource, closed: () => boolean) =>
+    readAloudPages(
+      book,
+      s,
+      (page) => tr("reader.pageNumber", { n: formatNum(page + 1, locale) }),
+      closed,
+    );
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
+  const openRef = useRef(true);
+  useEffect(() => {
+    openRef.current = true;
+    return () => {
+      openRef.current = false;
+    };
+  }, []);
+  const toggleListen = async () => {
+    if (readAloudOn) {
+      stopReadAloud();
+      return;
+    }
+    if (!source) return;
+    const closed = () => !openRef.current || sourceRef.current !== source;
+    const at = await firstPlaceOnScreen(
+      source,
+      viewerRef.current,
+      progress.page,
+    );
+    if (closed()) return;
+    await startReadAloudPages(pagesOf(source, closed), at.page, at.index);
+  };
+  // While it runs its player stands in for the bottom bar, and follows the
+  // bars in and out (readAloud/chrome.ts).
+  const barsAway = isMobile ? chromeHidden : !focus.showBottom;
+  useEffect(() => {
+    readerChrome.set({ barsHidden: barsAway });
+  }, [barsAway]);
+  useEffect(() => () => readerChrome.set({ barsHidden: false }), []);
+  const listenLabel = readAloudOn
+    ? tr("readAloud.stop")
+    : tr("readAloud.start");
+
   // Create + own the page source lifecycle.
   useEffect(() => {
     let live = true;
     let created: FixedPageSource | null = null;
-    void createSource().then((s) => {
+    const unwanted = new AbortController();
+    const opening = createSource(unwanted.signal).then((s) => {
       if (!live) {
         s.destroy();
         return;
       }
       created = s;
       setSource(s);
+      // Opened again (back from Settings) or laid out again while it was
+      // being read aloud: the voice goes on from these pages.
+      void adoptReadAloudPages(pagesOf(s, () => !live));
+      if (book.kind === "docx")
+        void warmReadAloud({ language: book.dir === "rtl" ? "ar" : "en" });
+    });
+    opening.catch((e) => {
+      if (live) throw e;
     });
     return () => {
       live = false;
-      created?.destroy();
+      unwanted.abort();
+      const s = created;
+      if (s && !keepForReadAloud(s, () => s.destroy())) s.destroy();
     };
     // Re-paginate when the reading font changes: a DOCX page is real text, so
     // the font decides how much lands on a page. Safe to throw the pagination
@@ -613,7 +693,8 @@ export function FixedPageReader(props: FixedPageReaderProps) {
           <SettingsPanel
             variant="fixed"
             theme={theme}
-            themeKey={themeKey}
+            themeKey={pageThemeKey}
+            pageTheme={pageTheme}
             readerThemeSel={readerThemeSel}
             onReaderThemeChange={onReaderThemeChange}
             t={t}
@@ -730,7 +811,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
       style={{
         position: "absolute",
         inset: 0,
-        background: theme.bg,
+        background: pageTheme.bg,
         overflow: "hidden",
         display: "flex",
         flexDirection: "column",
@@ -746,7 +827,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
         style={
           focus.floating
             ? focus.clip("top", focus.showTop)
-            : { ...focus.pin("top"), ...barLayer, ...barMotion("top") }
+            : { ...focus.pin("top"), ...barLayer, ...topBarMotion }
         }
       >
         <div
@@ -762,7 +843,18 @@ export function FixedPageReader(props: FixedPageReaderProps) {
             progressFraction={progress.fraction}
             fillRtl={contentDir === "rtl"}
             navButtons={
-              isMobile ? undefined : (
+              isMobile ? (
+                // With the bottom bar given over to the player, the panels
+                // a listener still reaches for move up here.
+                readAloudOn && (
+                  <ReaderIconButton
+                    theme={theme}
+                    icon="list"
+                    label={tr("reader.toc")}
+                    onClick={() => openPanel("toc")}
+                  />
+                )
+              ) : (
                 <>
                   <ReaderIconButton
                     theme={theme}
@@ -785,14 +877,40 @@ export function FixedPageReader(props: FixedPageReaderProps) {
               isMobile ? (
                 // The way IN to focus mode, as in the EPUB phone reader's
                 // header. The way out is the lock, or a double-tap.
-                <ReaderIconButton
-                  theme={theme}
-                  icon="focus"
-                  label={tr("reader.focusMode")}
-                  onClick={enterFocus}
-                />
+                <>
+                  {readAloudOn && (
+                    <ReaderIconButton
+                      theme={theme}
+                      icon="type"
+                      label={tr("settings.title")}
+                      onClick={() => openPanel("settings")}
+                    />
+                  )}
+                  {!barHasListen(t.readerBar) && (
+                    <ReaderIconButton
+                      theme={theme}
+                      icon="headphones"
+                      label={listenLabel}
+                      onClick={() => void toggleListen()}
+                      active={readAloudOn}
+                    />
+                  )}
+                  <ReaderIconButton
+                    theme={theme}
+                    icon="focus"
+                    label={tr("reader.focusMode")}
+                    onClick={enterFocus}
+                  />
+                </>
               ) : (
                 <>
+                  <ReaderIconButton
+                    theme={theme}
+                    icon="headphones"
+                    label={listenLabel}
+                    onClick={() => void toggleListen()}
+                    active={readAloudOn}
+                  />
                   <ReaderIconButton
                     theme={theme}
                     icon="focus"
@@ -858,24 +976,11 @@ export function FixedPageReader(props: FixedPageReaderProps) {
             layer, so it fills whatever width is left once Contents has taken
             its strip. */}
         <div
-          // MARGINS, not padding. The viewer's scroll layer is `position:
-          // absolute; inset: 0`, and an absolutely positioned box resolves its
-          // offsets against its containing block's PADDING box — which
-          // includes the padding. Padding here therefore left the page
-          // full-bleed under both bars (measured: the layer's rect stayed
-          // identical to this element's), so at `fit: "page"` the head and
-          // foot of every page sat behind a bar with no way to scroll them
-          // out. Margins shrink this element's own box instead, which is what
-          // the `inset: 0` then lands inside — and the viewer's fit/zoom maths
-          // needs no changes, since it measures this container.
           style={{
             flex: 1,
             position: "relative",
             minHeight: 0,
             minWidth: 0,
-            // Full-bleed on the phone — see `mobileInsets`.
-            marginTop: isMobile ? 0 : pageTop,
-            marginBottom: isMobile ? 0 : pageBottom,
           }}
         >
           {source ? (
@@ -890,16 +995,16 @@ export function FixedPageReader(props: FixedPageReaderProps) {
               // Turns follow the gesture that drives them: a sideways swipe on
               // mobile, the wheel on desktop.
               turnAxis={isMobile ? "x" : "y"}
-              theme={theme}
-              textInk={resolveBookTextColor(theme, themeKey, t.textColor)}
-              themeKey={themeKey}
+              theme={pageTheme}
+              textInk={pageInk}
+              themeKey={pageThemeKey}
               highlights={highlights}
               onSelect={setSel}
               onHighlightClick={(id, rect) => {
                 setSel(null);
                 setActiveHl({ id, rect });
               }}
-              insets={mobileInsets}
+              insets={pageInsets}
               touchSelect={isMobile}
               onTap={onPageTap}
               onHoldChange={setSelHeld}
@@ -937,7 +1042,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
           ) : (
             // The same ring as every other book and chapter load.
             <LoadingRing
-              theme={theme}
+              theme={pageTheme}
               title={book.title || undefined}
               label={tr("app.loadingBook")}
               surface={{ position: "absolute", inset: 0 }}
@@ -960,11 +1065,15 @@ export function FixedPageReader(props: FixedPageReaderProps) {
           theme={theme}
           style={t.readerBar}
           rootRef={barRef}
-          hidden={chromeHidden}
+          hidden={chromeHidden || readAloudOn}
           frame={{
             ...focus.pin("bottom"),
             ...barLayer,
-            ...barMotion("bottom"),
+            ...phoneBarMotion("bottom", chromeHidden || readAloudOn, reduced),
+          }}
+          listen={{
+            active: readAloudOn,
+            onToggle: () => void toggleListen(),
           }}
           slider={progressBar}
           place={{
@@ -991,12 +1100,14 @@ export function FixedPageReader(props: FixedPageReaderProps) {
           theme={theme}
           style={t.readerBar}
           outer={
-            focus.floating
-              ? focus.clip("bottom", focus.showBottom)
+            focus.floating || readAloudOn
+              ? focus.clip("bottom", focus.showBottom && !readAloudOn)
               : focus.pin("bottom")
           }
           inner={
-            focus.floating ? focus.slide("bottom", focus.showBottom) : null
+            focus.floating || readAloudOn
+              ? focus.slide("bottom", focus.showBottom && !readAloudOn)
+              : null
           }
           slider={progressBar}
           bigSlider={cloneElement(progressBar, {
@@ -1037,7 +1148,8 @@ export function FixedPageReader(props: FixedPageReaderProps) {
       {chromeHidden && (
         <FocusRail
           fillRef={focusFillRef}
-          theme={theme}
+          // Drawn straight on the page, with no bar behind it.
+          theme={pageTheme}
           rtl={contentDir === "rtl"}
           initialFraction={progress.fraction}
         />
@@ -1099,7 +1211,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
         >
           <PanelSwitcher
             theme={theme}
-            panels={panelsInContents(t.readerBar)}
+            panels={contentsPanels(t.readerBar, true)}
             active={panel}
             onSelect={setPanel}
           />
@@ -1108,6 +1220,17 @@ export function FixedPageReader(props: FixedPageReaderProps) {
           </div>
         </MobileSheet>
       )}
+
+      <FixedReadAloud
+        theme={theme}
+        // A PDF's print is black on white, and "Invert" turns the mark over
+        // along with it.
+        ink={book.kind === "pdf" ? "#000000" : pageInk}
+        bookId={book.id}
+        source={source}
+        viewerRef={viewerRef}
+        onManageVoices={onManageVoices}
+      />
 
       {/* Highlighting popovers. Positioned from viewport-coordinate rects. */}
       {sel && (

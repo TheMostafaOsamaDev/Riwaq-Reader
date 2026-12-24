@@ -24,6 +24,8 @@ export const ar: Messages = {
   "settings.readerTheme": "سمة القارئ",
   "settings.readerTheme.hint":
     "ألوان صفحات هذا الكتاب. تُحفظ لكل كتاب على حدة — وتحتفظ الكتب الأخرى والتطبيق بسماتها.",
+  "settings.readerTheme.hint.fixed":
+    "خلفية هذا المستند. تُحفظ له وحده، ويحتفظ التطبيق والكتب الأخرى بسماتها.",
   "settings.readerTheme.category": "عائلة السمة",
   "settings.readerTheme.default": "الافتراضية",
   "settings.readerTheme.cat.dark": "داكن",
@@ -234,6 +236,10 @@ export const ar: Messages = {
   "readAloud.voicesStorage.none": "نزّل أصواتًا للقراءة الصوتية",
   "readAloud.sleep.atChapterEnd": "يتوقف عند نهاية الفصل",
   "readAloud.timeLeft": "بقي {n} د من الفصل",
+  "reader.pageNumber": "صفحة {n}",
+  "readAloud.timeLeft.page": "بقي {n} د من الصفحة",
+  "readAloud.timeLeft.page.lessThanOne": "بقي أقل من دقيقة من الصفحة",
+  "readAloud.noText": "لا يوجد نص لقراءته، فهذه الصفحات صور",
   "readAloud.timeLeft.lessThanOne": "بقي أقل من دقيقة من الفصل",
   "readAloud.expand": "افتح المشغّل",
   "readAloud.collapse": "أغلق المشغّل",
