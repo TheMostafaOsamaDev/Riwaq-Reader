@@ -8,8 +8,8 @@
 //  - "scroll": a native vertical scroll of the sheet's list. The browser owns
 //    it, but the sheet watches a downward one: if the list reaches its top
 //    with the finger still pulling, the sheet takes the rest of the pull.
-//  - "pass": anything else the browser handles — a sideways swipe, a slider
-//    drag, a text selection, a scroll inside an inner list. Never watched.
+//  - "pass": anything else the browser handles — a sideways swipe (a
+//    slider's drag among them), a text selection, a scroll inside an inner list. Never watched.
 //
 // The rules are the ownership table in
 // docs/superpowers/specs/2026-11-04-native-feel-sheets-design.md:
@@ -25,7 +25,7 @@ import { canScrollY } from "../../lib/scrollable";
 import { gestureAxis } from "../../reader/gestureAxis";
 
 export type Region = "chrome" | "body" | "nested";
-export type TargetKind = "plain" | "slider" | "editing";
+export type TargetKind = "plain" | "editing";
 export type Owner = "sheet" | "scroll" | "pass";
 
 export interface OwnerInput {
@@ -52,11 +52,8 @@ export function decideOwner(i: OwnerInput): Owner {
   // The reader's own axis rule, so a sheet and the page under it can never
   // disagree about which way a finger is going.
   if (gestureAxis(i.dx, i.dy) !== "y") return "pass";
-  // A slider takes horizontal drags; only a clearly vertical move is the
-  // sheet's, so a slightly diagonal slider drag still moves the slider.
-  if (i.kind === "slider" && !(Math.abs(i.dy) > 2 * Math.abs(i.dx))) {
-    return "pass";
-  }
+  // Sliders need no rule here: theirs only take a clearly sideways drag
+  // (hooks/useSliderGesture.ts), and that has passed already.
   if (i.region === "nested") return "pass";
   if (i.region === "chrome") return "sheet";
   if (i.dy < 0) {
@@ -107,7 +104,6 @@ function kindOf(target: Element): TargetKind {
   if (field && field === document.activeElement && !isRange(field)) {
     return "editing";
   }
-  if (target.closest('input[type="range"], [role="slider"]')) return "slider";
   return "plain";
 }
 

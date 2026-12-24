@@ -38,6 +38,13 @@ export interface Samples {
 export const FLICK_PX_PER_S = 700;
 /** How far ahead a release is projected to pick its snap: y + v × this. */
 export const PROJECTION_S = 0.15;
+/** Pulled down by this much of its default height, a sheet closes. A quarter,
+ *  as in vaul: halfway is further than a thumb comfortably pulls. */
+export const CLOSE_FRACTION = 0.25;
+/** The sheet's top corner radius. */
+export const SHEET_RADIUS_PX = 18;
+/** The last stretch before full, over which the cap fades in. */
+export const CAP_FADE_PX = 40;
 /** iOS's rubber-band constant. */
 export const RUBBER_COEFF = 0.55;
 /** Sheet-coloured box below the screen edge, so overshoot past the top never
@@ -77,6 +84,16 @@ export function scrimOpacity(y: number, g: SheetGeometry): number {
   return Math.min(1, Math.max(0, visible / g.defaultVisibleH));
 }
 
+/** Opacity of the cap: the sheet-coloured strip behind the status bar and the
+ *  rounded corners that makes full mean the whole screen. Only over the last
+ *  few pixels, so a sheet below full still reads as a sheet. */
+export function capOpacity(y: number, g: SheetGeometry): number {
+  if (!g.expandable) return 0;
+  const fade = Math.min(CAP_FADE_PX, snapY("default", g));
+  if (fade <= 0) return 0;
+  return Math.min(1, Math.max(0, 1 - y / fade));
+}
+
 /** translateY for the pinned footer. Between full and default it cancels the
  *  sheet's own offset, so the footer stays on the screen bottom; below default
  *  it stops cancelling, and leaves with the sheet. */
@@ -105,21 +122,18 @@ export function displayY(rawY: number, g: SheetGeometry): number {
 }
 
 /** Which snap a release at `y` with `velocity` settles to. The release is
- *  projected forward and the nearest snap wins; a flick also always reaches
+ *  projected forward: past CLOSE_FRACTION below default it closes, above that
+ *  the nearer of full and default wins. A flick also always reaches
  *  at least the next snap in its direction, however short the drag. */
 export function pickSnap(y: number, velocity: number, g: SheetGeometry): Snap {
   const snaps: Snap[] = g.expandable
     ? ["full", "default", "dismissed"]
     : ["default", "dismissed"];
   const projected = y + velocity * PROJECTION_S;
-  let best = snaps[0];
-  for (const s of snaps) {
-    if (
-      Math.abs(snapY(s, g) - projected) < Math.abs(snapY(best, g) - projected)
-    ) {
-      best = s;
-    }
-  }
+  const def = snapY("default", g);
+  let best: Snap = "default";
+  if (projected > def + CLOSE_FRACTION * g.defaultVisibleH) best = "dismissed";
+  else if (g.expandable && projected < def / 2) best = "full";
   if (Math.abs(velocity) >= FLICK_PX_PER_S) {
     const dir = Math.sign(velocity);
     const ahead = snaps

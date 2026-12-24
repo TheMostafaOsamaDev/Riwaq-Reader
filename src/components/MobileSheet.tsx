@@ -29,7 +29,7 @@ import {
   readSafeAreaInsetTop,
   type SheetSizing,
 } from "./sheet/measure";
-import { OVERDRAW_PX } from "./sheet/physics";
+import { OVERDRAW_PX, SHEET_RADIUS_PX } from "./sheet/physics";
 import { SheetController } from "./sheet/SheetController";
 import { type SheetApi, SheetProvider } from "./sheet/SheetContext";
 
@@ -129,6 +129,7 @@ function SheetFrame({
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
+  const capRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLDivElement | null>(null);
@@ -166,11 +167,12 @@ function SheetFrame({
   useLayoutEffect(() => {
     const box = boxRef.current;
     const scrim = scrimRef.current;
+    const cap = capRef.current;
     const content = contentRef.current;
     const footer = footerRef.current;
-    if (!box || !scrim || !content || !footer) return;
+    if (!box || !scrim || !cap || !content || !footer) return;
     const ctrl = new SheetController(
-      { box, scrim, content, footer },
+      { box, scrim, cap, content, footer },
       { onDismiss: () => onCloseRef.current(), onExitFinished: onExited },
     );
     ctrlRef.current = ctrl;
@@ -277,6 +279,23 @@ function SheetFrame({
           background: "rgba(0,0,0,0.3)",
         }}
       />
+      {/* Behind the sheet's top edge: at full it covers the strip the sheet
+          leaves for the status bar and fills in behind the rounded corners,
+          so the sheet takes the whole screen. opacity and height are written
+          by the engine. */}
+      <div
+        ref={capRef}
+        aria-hidden
+        data-sheet-cap
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          background: theme.bg,
+          pointerEvents: "none",
+        }}
+      />
       {/* transform and height are written by the engine, never by React. */}
       <div
         ref={boxRef}
@@ -295,9 +314,8 @@ function SheetFrame({
           flexDirection: "column",
           background: theme.bg,
           color: theme.ink,
-          borderTopLeftRadius: 18,
-          borderTopRightRadius: 18,
-          boxShadow: "0 -10px 40px rgba(0,0,0,0.25)",
+          borderTopLeftRadius: SHEET_RADIUS_PX,
+          borderTopRightRadius: SHEET_RADIUS_PX,
           overflow: "hidden",
           willChange: "transform",
         }}

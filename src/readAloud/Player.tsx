@@ -16,6 +16,7 @@ import { Icon } from "../components/Icon";
 import { MobileSheet } from "../components/MobileSheet";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { useSliderGesture } from "../hooks/useSliderGesture";
 import { useI18n } from "../i18n/useI18n";
 import { glassBar } from "../reader/chrome/glass";
 import {
@@ -129,15 +130,16 @@ export function Player({
           height="86%"
           label={tr("readAloud.listen")}
         >
-          <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-            <SheetBody
-              s={s}
-              theme={theme}
-              atSleep={atSleep}
-              onClose={close}
-              onManageVoices={onManageVoices}
-            />
-          </div>
+          {/* No scroll box of its own: the sheet's is the list a swipe moves.
+              One in here would read as an inner list, and the sheet leaves
+              those alone — it could only be dragged by its grabber. */}
+          <SheetBody
+            s={s}
+            theme={theme}
+            atSleep={atSleep}
+            onClose={close}
+            onManageVoices={onManageVoices}
+          />
         </MobileSheet>
       )}
     </>
@@ -605,13 +607,28 @@ function Chip({
   );
 }
 
-/** A paragraph slider that previews while it moves and seeks once, when
- *  let go. The seek rides the input's native `change` event, which fires on
- *  release for mouse, keyboard and touch alike: on Android a drag ends in
- *  pointercancel rather than pointerup, so listening for the pointer left
- *  the handle stranded where the finger lifted. */
-function useParagraphScrub() {
+/** A paragraph slider that previews while it moves and seeks once, when let
+ *  go. Fingers and mouse arrive through the track around the input; the
+ *  keyboard through the input itself, whose native `change` fires once the
+ *  key's step has landed. */
+function useParagraphScrub(s: ReadAloudState, thumb: number) {
   const [drag, setDrag] = useState<number | null>(null);
+  const max = Math.max(0, s.total - 1);
+  const seek = (n: number) => {
+    seekTo(n);
+    setDrag(null);
+  };
+  const { track } = useSliderGesture({
+    min: 0,
+    max,
+    value: drag ?? Math.max(0, s.pos),
+    disabled: s.total <= 1,
+    thumb,
+    tapToSet: true,
+    onSlide: setDrag,
+    onCommit: seek,
+    onCancel: () => setDrag(null),
+  });
   const node = useRef<HTMLInputElement | null>(null);
   const commit = useRef((e: Event) => {
     seekTo(Number((e.target as HTMLInputElement).value));
@@ -624,6 +641,7 @@ function useParagraphScrub() {
   }, []);
   return {
     drag,
+    track,
     bind: {
       ref,
       onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -636,7 +654,8 @@ function useParagraphScrub() {
  *  over its paragraphs. Follows the voice except while being dragged. */
 function SeekLine({ s, theme }: { s: ReadAloudState; theme: Theme }) {
   const { tr } = useI18n();
-  const { drag, bind } = useParagraphScrub();
+  // Its handle is drawn over the full width, so nothing is taken off the run.
+  const { drag, bind, track } = useParagraphScrub(s, 0);
   const max = Math.max(0, s.total - 1);
   const value = drag ?? Math.max(0, s.pos);
   const st = useStatus(s);
@@ -682,28 +701,30 @@ function SeekLine({ s, theme }: { s: ReadAloudState; theme: Theme }) {
             drag !== null ? undefined : "inset-inline-start 0.3s linear",
         }}
       />
-      <input
-        type="range"
-        min={0}
-        max={max}
-        step={1}
-        value={value}
-        disabled={s.total <= 1}
-        aria-label={tr("readAloud.position", {
-          n: value + 1,
-          total: s.total,
-        })}
-        {...bind}
-        style={{
-          position: "absolute",
-          inset: 0,
-          width: "100%",
-          height: "100%",
-          margin: 0,
-          opacity: 0,
-          cursor: s.total > 1 ? "pointer" : "default",
-        }}
-      />
+      <div {...track} style={{ position: "absolute", inset: 0 }}>
+        <input
+          type="range"
+          min={0}
+          max={max}
+          step={1}
+          value={value}
+          disabled={s.total <= 1}
+          aria-label={tr("readAloud.position", {
+            n: value + 1,
+            total: s.total,
+          })}
+          {...bind}
+          style={{
+            position: "absolute",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            margin: 0,
+            opacity: 0,
+            cursor: s.total > 1 ? "pointer" : "default",
+          }}
+        />
+      </div>
     </div>
   );
 }
@@ -1269,7 +1290,7 @@ function SheetBody({
   const { tr } = useI18n();
   const st = useStatus(s);
   // The scrubber follows the voice, except while a finger is on it.
-  const { drag, bind } = useParagraphScrub();
+  const { drag, bind, track } = useParagraphScrub(s, 22);
   const shown = drag ?? Math.max(0, s.pos);
   const ink = theme.chromeInk;
   return (
@@ -1344,20 +1365,22 @@ function SheetBody({
         <>
           {/* Scrubber over the chapter's paragraphs */}
           <div>
-            <input
-              type="range"
-              min={0}
-              max={Math.max(0, s.total - 1)}
-              step={1}
-              value={shown}
-              disabled={s.total <= 1}
-              aria-label={tr("readAloud.position", {
-                n: shown + 1,
-                total: s.total,
-              })}
-              {...bind}
-              style={{ width: "100%", accentColor: ink, margin: 0 }}
-            />
+            <div {...track}>
+              <input
+                type="range"
+                min={0}
+                max={Math.max(0, s.total - 1)}
+                step={1}
+                value={shown}
+                disabled={s.total <= 1}
+                aria-label={tr("readAloud.position", {
+                  n: shown + 1,
+                  total: s.total,
+                })}
+                {...bind}
+                style={{ width: "100%", accentColor: ink, margin: 0 }}
+              />
+            </div>
             <div
               style={{
                 display: "flex",

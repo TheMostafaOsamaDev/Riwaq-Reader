@@ -19,6 +19,17 @@ path), `src/components/DownloadRangeDialog.tsx`,
 `src/components/MobileReader.tsx`, `src/reader/fixed/FixedPageReader.tsx`, and
 their tests.
 
+**Revised 2026-12-24** (branch `better-bottom-sheet`). Where the text below
+disagrees, this wins:
+
+- *Full* covers the whole screen. A sheet-coloured cap fades in behind the
+  status bar and the rounded corners over the last 40px.
+- A sheet closes once it is pulled 25% of its default height below default
+  (it was half way), from full in one pull.
+- Sliders are ordinary content to the sheet. They only take a drag that is
+  clearly sideways (`|dx| > 2·|dy|`, after 12px), move relative to the finger,
+  and ignore taps in Settings: see `src/hooks/useSliderGesture.ts`.
+
 ## Why
 
 The owner reads on a phone (Galaxy A73) and a tablet (Redmi Pad SE, portrait

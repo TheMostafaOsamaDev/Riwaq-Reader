@@ -31,6 +31,7 @@ const G: SheetGeometry = {
 
 let box: HTMLDivElement;
 let scrim: HTMLDivElement;
+let cap: HTMLDivElement;
 let content: HTMLDivElement;
 let footer: HTMLDivElement;
 let grabber: HTMLDivElement;
@@ -57,6 +58,7 @@ beforeEach(() => {
   setReduceMotionOverride("on");
   box = document.createElement("div");
   scrim = document.createElement("div");
+  cap = document.createElement("div");
   content = document.createElement("div");
   footer = document.createElement("div");
   grabber = document.createElement("div");
@@ -77,7 +79,7 @@ beforeEach(() => {
   box.append(grabber, content, footer);
   document.body.append(scrim, box);
   cb = { onDismiss: vi.fn<() => void>(), onExitFinished: vi.fn<() => void>() };
-  c = new SheetController({ box, scrim, content, footer }, cb);
+  c = new SheetController({ box, scrim, cap, content, footer }, cb);
   c.setGeometry(G);
 });
 
@@ -98,6 +100,26 @@ describe("snaps", () => {
     expect(c.y).toBe(160);
     expect(box.style.transform).toBe("translateY(160px)");
     expect(scrim.style.opacity).toBe("1");
+  });
+
+  it("at full the cap covers the strip above the sheet, and only there", () => {
+    c.open();
+    expect(cap.style.opacity).toBe("0");
+    expect(cap.style.height).toBe("58px");
+    expect(box.hasAttribute("data-full")).toBe(false);
+    c.settleTo("full", 0);
+    expect(cap.style.opacity).toBe("1");
+    expect(box.hasAttribute("data-full")).toBe(true);
+  });
+
+  it("one long slow pull from full closes the sheet", () => {
+    c.open();
+    c.settleTo("full", 0);
+    c.touchStart(pt(0, 100, 0, grabber));
+    c.touchMove(mv(0, 300, 200));
+    c.touchMove(mv(0, 440, 500));
+    c.touchEnd({ id: 1, t: 900 });
+    expect(cb.onDismiss).toHaveBeenCalledOnce();
   });
 
   it("setGeometry keeps the current snap when the viewport shrinks", () => {

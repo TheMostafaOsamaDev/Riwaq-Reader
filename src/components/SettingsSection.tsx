@@ -34,6 +34,7 @@ import {
   type ReaderThemeSelection,
   switchReaderCategory,
 } from "../styles/readerThemes";
+import { useSliderGesture } from "../hooks/useSliderGesture";
 import { EASE, MOTION, useReducedMotion } from "../styles/motion";
 import type { Tweaks } from "../types/reader";
 import { useI18n } from "../i18n/useI18n";
@@ -436,8 +437,17 @@ export function Slider({
 }) {
   const span = max - min;
   const pct = span > 0 ? ((value - min) / span) * 100 : 0;
+  const { track } = useSliderGesture({
+    min,
+    max,
+    step,
+    value,
+    thumb: SLIDER_THUMB,
+    onSlide: onChange,
+    onCancel: onChange,
+  });
   return (
-    <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
+    <div {...track} style={{ position: "relative", flex: 1, minWidth: 0 }}>
       <input
         type="range"
         aria-label={ariaLabel}
