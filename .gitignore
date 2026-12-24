@@ -24,6 +24,10 @@ vite.config.d.ts
 
 # Tauri
 src-tauri/target
+# scripts/build-onnxruntime.sh: ONNX Runtime from source, and the cargo
+# config that links it (absolute paths, so per machine)
+src-tauri/.onnxruntime
+/.cargo
 src-tauri/gen/schemas
 src-tauri/gen/android/.gradle
 src-tauri/gen/android/build

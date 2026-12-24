@@ -13,6 +13,14 @@ import type { Theme } from "../../styles/tokens";
 
 export type ReaderPanel = "toc" | "highlights" | "progress" | "settings";
 
+/** Read aloud's button, for a reader that can read aloud. Where a bar has
+ *  one, it takes the Progress tab's place, and Progress moves into the
+ *  Contents sheet as its second tab (see contentsPanels in barStyles). */
+export interface ListenSlot {
+  active: boolean;
+  onToggle: () => void;
+}
+
 /** 44×44 — the platform minimum, and wide enough that the five tabs spread
  *  evenly across a phone without crowding. */
 export function readerTabStyle(theme: Theme, active = false): CSSProperties {
@@ -38,6 +46,7 @@ interface Props {
   /** Whether the progress bar above is showing. */
   showProgress: boolean;
   onToggleProgress: () => void;
+  listen?: ListenSlot;
 }
 
 export function ReaderTabBar({
@@ -46,6 +55,7 @@ export function ReaderTabBar({
   onOpen,
   showProgress,
   onToggleProgress,
+  listen,
 }: Props) {
   const { tr } = useI18n();
   return (
@@ -78,14 +88,27 @@ export function ReaderTabBar({
       >
         <Icon name="slider" size={18} />
       </button>
-      <button
-        onClick={() => onOpen("progress")}
-        style={readerTabStyle(theme, active === "progress")}
-        aria-label={tr("reader.progress")}
-        aria-pressed={active === "progress"}
-      >
-        <Icon name="clock" size={18} />
-      </button>
+      {listen ? (
+        <button
+          onClick={listen.onToggle}
+          style={readerTabStyle(theme, listen.active)}
+          aria-label={
+            listen.active ? tr("readAloud.stop") : tr("readAloud.start")
+          }
+          aria-pressed={listen.active}
+        >
+          <Icon name="headphones" size={18} />
+        </button>
+      ) : (
+        <button
+          onClick={() => onOpen("progress")}
+          style={readerTabStyle(theme, active === "progress")}
+          aria-label={tr("reader.progress")}
+          aria-pressed={active === "progress"}
+        >
+          <Icon name="clock" size={18} />
+        </button>
+      )}
       <button
         onClick={() => onOpen("settings")}
         style={readerTabStyle(theme, active === "settings")}

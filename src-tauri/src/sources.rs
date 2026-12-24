@@ -273,8 +273,7 @@ pub async fn source_render_and_extract(
 
     // Poll the window title until our prefix appears or we exceed the
     // hard ceiling (predicate timeout + a generous 10s for page load).
-    let poll_until = std::time::Instant::now()
-        + Duration::from_millis(timeout_ms + 10_000);
+    let poll_until = std::time::Instant::now() + Duration::from_millis(timeout_ms + 10_000);
     let outcome = loop {
         if std::time::Instant::now() > poll_until {
             break Err("source_render_and_extract: window timed out".into());
@@ -285,11 +284,9 @@ pub async fn source_render_and_extract(
                     break Ok(rest.to_string());
                 }
                 if let Some(rest) = title.strip_prefix(TITLE_ERROR_PREFIX) {
-                    break Err(
-                        urlencoding::decode(rest)
-                            .map(|s| s.into_owned())
-                            .unwrap_or_else(|_| rest.to_string()),
-                    );
+                    break Err(urlencoding::decode(rest)
+                        .map(|s| s.into_owned())
+                        .unwrap_or_else(|_| rest.to_string()));
                 }
             }
             Err(e) => {
@@ -314,9 +311,7 @@ pub async fn source_render_and_extract(
 /// scraper does all of its work via `source_fetch` and never hits this.
 #[cfg(not(desktop))]
 #[tauri::command]
-pub async fn source_render_and_extract(
-    _input: RenderExtractInput,
-) -> Result<String, String> {
+pub async fn source_render_and_extract(_input: RenderExtractInput) -> Result<String, String> {
     Err(
         "Headless render-and-extract isn't available on mobile — this \
          source requires a desktop build to fetch JS-rendered pages."
@@ -470,7 +465,6 @@ fn build_init_script(predicate_js: &str, script_js: &str, timeout_ms: u64) -> St
         script_js = script_js,
     )
 }
-
 
 // ── session webview: fetching from a challenge-protected origin ─────────────
 //
@@ -735,9 +729,9 @@ async fn acquire_session(
         None => {
             // Land on the URL we were actually asked for — see the note
             // above on why the origin root is the wrong landing page.
-            let parsed: url::Url = landing_url.parse().map_err(|e: url::ParseError| {
-                format!("Invalid URL '{landing_url}': {e}")
-            })?;
+            let parsed: url::Url = landing_url
+                .parse()
+                .map_err(|e: url::ParseError| format!("Invalid URL '{landing_url}': {e}"))?;
             let script = session_bridge_script();
             // WebviewWindowBuilder is !Send, so build it on the main
             // thread and ship the (Send) handle back.
@@ -857,11 +851,16 @@ async fn run_session_request(
     let deadline = std::time::Instant::now() + Duration::from_secs(60);
     let total: usize = loop {
         if std::time::Instant::now() > deadline {
-            return Err(format!("Timed out fetching {} in session webview", input.url));
+            return Err(format!(
+                "Timed out fetching {} in session webview",
+                input.url
+            ));
         }
         let state = read_state(window).await?;
         if let Some(rest) = state.strip_prefix(SESSION_LEN) {
-            break rest.parse().map_err(|_| format!("bad length header: {rest}"))?;
+            break rest
+                .parse()
+                .map_err(|_| format!("bad length header: {rest}"))?;
         }
         if let Some(rest) = state.strip_prefix(SESSION_ERR) {
             return Err(urlencoding::decode(rest)
@@ -975,12 +974,12 @@ pub async fn source_session_fetch(
 /// lands, challenge-protected sources are desktop-only.
 #[cfg(not(desktop))]
 #[tauri::command]
-pub async fn source_session_fetch(
-    _input: SessionFetchInput,
-) -> Result<FetchResponse, String> {
-    Err("This source needs an in-app browser session, which isn't available \
+pub async fn source_session_fetch(_input: SessionFetchInput) -> Result<FetchResponse, String> {
+    Err(
+        "This source needs an in-app browser session, which isn't available \
          on mobile yet."
-        .to_string())
+            .to_string(),
+    )
 }
 
 #[cfg(test)]
@@ -1007,7 +1006,11 @@ mod tests {
         assert_eq!(input.reveal_after_ms, Some(6_000));
         assert_eq!(input.clear_timeout_ms, Some(180_000));
         assert_eq!(
-            input.headers.unwrap().get("Content-Type").map(String::as_str),
+            input
+                .headers
+                .unwrap()
+                .get("Content-Type")
+                .map(String::as_str),
             Some("application/x-www-form-urlencoded")
         );
     }

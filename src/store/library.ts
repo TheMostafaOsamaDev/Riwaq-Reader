@@ -1424,6 +1424,15 @@ export async function coverSrcFor(
   return `${convertFileSrc(abs)}?v=${v}`;
 }
 
+/** The absolute path of a book's cover thumbnail, or null without one: for
+ *  read aloud's media notification and lock screen, which load it natively. */
+export async function coverPathFor(id: string): Promise<string | null> {
+  const entry = await getEntry(id);
+  const file = entry?.thumbFile ?? entry?.coverFile;
+  if (!file) return null;
+  return join(await getAppDataDir(), ROOT, "books", id, file);
+}
+
 /** Resolve a chapter image's storage-relative `src` (e.g. `images/img-001.jpg`)
  *  into an asset-protocol URL the webview can load. The file lives at
  *  `$APPDATA/riwaq/books/<bookId>/<src>`, which is in the Tauri asset scope.

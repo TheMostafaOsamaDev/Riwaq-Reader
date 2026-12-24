@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read aloud: player redesign</title>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&family=Markazi+Text:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f4ecd8;--ink:#3a2f1f;--muted:#6f5a3d;--rule:rgba(58,47,31,.14);--rule2:rgba(58,47,31,.22);--chrome:#ebe0c5;--hover:rgba(58,47,31,.06)}
+*{box-sizing:border-box}
+body{margin:0;background:#ddd5c4;font-family:'Readex Pro',system-ui,sans-serif;color:#2b2318}
+body.dk{background:#0f0d0b;color:#d8cbb0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+header{padding:28px 40px 6px;max-width:1300px}
+h1{margin:0 0 6px;font-size:26px;font-weight:600}
+header p{margin:0;font-size:14px;line-height:1.55;opacity:.82;max-width:1050px}
+.controls{position:sticky;top:0;z-index:9;display:flex;flex-wrap:wrap;gap:18px;padding:12px 40px;background:inherit;border-bottom:1px solid rgba(0,0,0,.08)}
+.ctl{display:flex;align-items:center;gap:8px}
+.ctl>span{opacity:.7;font-weight:600;text-transform:uppercase;letter-spacing:.06em;font-size:10.5px}
+.seg{display:flex;gap:2px;background:rgba(0,0,0,.07);border-radius:10px;padding:3px}
+body.dk .seg{background:rgba(255,255,255,.08)}
+.seg button{padding:6px 11px;border-radius:8px;font-size:12.5px;opacity:.75}
+.seg button.on{background:#fff;opacity:1;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.1);color:#2b2318}
+.picks{margin-inline-start:auto;font-size:12px;opacity:.85;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.picks b{font-weight:600}
+.copy{display:flex;gap:6px;width:100%}
+.copy input{flex:1;font:inherit;font-size:12.5px;padding:8px 10px;border-radius:8px;border:1px solid rgba(0,0,0,.2);background:#fff;color:#2b2318}
+.copy button{font-size:12.5px;font-weight:600;padding:8px 16px;border-radius:8px;background:#2f6b3a;color:#fff}
+.picks code{background:rgba(0,0,0,.08);padding:2px 6px;border-radius:5px;font-family:inherit}
+body.dk .copy{display:flex;gap:6px;width:100%}
+.copy input{flex:1;font:inherit;font-size:12.5px;padding:8px 10px;border-radius:8px;border:1px solid rgba(0,0,0,.2);background:#fff;color:#2b2318}
+.copy button{font-size:12.5px;font-weight:600;padding:8px 16px;border-radius:8px;background:#2f6b3a;color:#fff}
+.picks code{background:rgba(255,255,255,.1)}
+main{display:flex;flex-direction:column;gap:56px;padding:28px 40px 100px}
+.part>h2{margin:0 0 4px;font-size:21px;font-weight:600}
+.part>p{margin:0 0 16px;font-size:13.5px;opacity:.82;max-width:1050px;line-height:1.55}
+.opts{display:flex;flex-direction:column;gap:30px}
+.opt{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:16px;border:2px solid transparent;transition:border-color .15s,background .15s}
+.opt.chosen{border-color:#2f6b3a;background:rgba(47,107,58,.06)}
+.opt h3{margin:0;font-size:16px;font-weight:600;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.opt .why{margin:0;font-size:13px;line-height:1.55;opacity:.85;max-width:1050px}
+.tag{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 7px;border-radius:6px}
+.tag.rec{background:#2f6b3a;color:#fff}.tag.now{background:rgba(0,0,0,.15)}
+body.dk .tag.now{background:rgba(255,255,255,.15)}
+.use{margin-inline-start:auto;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:999px;border:1px solid currentColor;opacity:.8}
+.opt.chosen .use{background:#2f6b3a;color:#fff;border-color:#2f6b3a;opacity:1}
+.frames{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-end}
+.frame{display:flex;flex-direction:column;gap:6px}
+.frame>small{font-size:11px;opacity:.6;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+
+/* themed surfaces */
+.s{color:var(--ink);font-family:'Readex Pro',system-ui,sans-serif}
+.desk{width:880px;background:var(--paper);border-radius:12px;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,.2);position:relative}
+.phone{width:380px;background:var(--paper);border-radius:28px;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,.2);position:relative;border:6px solid #1b1714}
+.pagetext{font-family:'Markazi Text',serif;font-size:21px;line-height:1.7;padding:22px 34px 18px;direction:rtl;color:var(--ink)}
+.pagetext p{margin:0 0 10px}
+.pagetext .hl{background:color-mix(in srgb,var(--ink) 12%,transparent);border-radius:4px}
+.phone .pagetext{font-size:19px;padding:18px 20px 14px}
+.panelbox{background:var(--chrome);border-radius:14px;padding:16px;width:380px}
+.desk .panelbox{width:400px}
+.lbl{font-size:10.5px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.t13{font-size:13px}.mut{color:var(--muted)}
+.row{display:flex;align-items:center;gap:10px}
+.grow{flex:1;min-width:0}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* avatar with ring */
+.av{position:relative;border-radius:50%;display:grid;place-items:center;flex-shrink:0;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.av::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:1.5px solid var(--ink);opacity:.5;animation:breathe 1.8s ease-in-out infinite}
+.av.still::after{display:none}
+@keyframes breathe{50%{transform:scale(1.08);opacity:.2}}
+.eq{display:inline-flex;gap:2px;align-items:center}
+.eq i{width:2px;border-radius:2px;background:var(--ink);display:block;animation:eq 1s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:-.3s}.eq i:nth-child(3){animation-delay:-.6s}.eq i:nth-child(4){animation-delay:-.15s}.eq i:nth-child(5){animation-delay:-.45s}
+.still .eq i{animation:none}
+@keyframes eq{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* buttons */
+.ib{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--ink);flex-shrink:0}
+.ib:hover{background:var(--hover)}
+.ib.sm{width:34px;height:34px}
+.play{border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;flex-shrink:0;position:relative}
+.ring{position:absolute;inset:-5px}
+.ring circle{fill:none;stroke-width:2.5}
+.chip{height:32px;padding:0 12px;border-radius:16px;border:.5px solid var(--rule2);font-size:12.5px;display:inline-flex;align-items:center;gap:6px;color:var(--ink);white-space:nowrap}
+.chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.chip .cd{font-variant-numeric:tabular-nums}
+
+/* segmented */
+.sg{display:flex;background:color-mix(in srgb,var(--ink) 6%,transparent);border-radius:12px;padding:3px;gap:2px}
+.sg span{flex:1;text-align:center;font-size:12.5px;padding:8px 0;border-radius:9px;color:var(--ink);white-space:nowrap;cursor:pointer}
+.sg.old span.on{background:var(--paper);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.sg.inv span.on{background:var(--ink);color:var(--paper);font-weight:650}
+/* slider */
+.sl{position:relative;height:28px}
+.sl .tr{position:absolute;inset-inline:0;top:13px;height:3px;border-radius:2px;background:var(--rule2)}
+.sl .fi{position:absolute;inset-inline-start:0;top:13px;height:3px;border-radius:2px;background:var(--ink)}
+.sl .kn{position:absolute;top:5px;width:19px;height:19px;border-radius:50%;background:var(--ink);transform:translateX(-50%);box-shadow:0 0 0 4px var(--chrome)}
+[dir=rtl] .sl .kn{transform:translateX(50%)}
+.ticks{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:2px}
+.seek{position:relative;height:3px;background:var(--rule)}
+.seek i{position:absolute;inset-block:0;inset-inline-start:0;background:var(--ink)}
+.voicerow{display:flex;align-items:center;gap:10px;padding:8px 8px;border-radius:12px;background:var(--ink);color:var(--paper)}
+.voicerow .av{background:color-mix(in srgb,var(--paper) 16%,transparent)}
+.voicerow .av::after{border-color:var(--paper)}
+.voicerow .eq i{background:var(--paper)}
+.vr2{display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;background:var(--paper);border:.5px solid var(--rule)}
+.pv{width:30px;height:30px;border-radius:50%;border:.5px solid var(--rule2);display:grid;place-items:center;flex-shrink:0}
+.voicerow .pv{border-color:color-mix(in srgb,var(--paper) 40%,transparent)}
+.card{background:var(--paper);border:.5px solid var(--rule);border-radius:14px;padding:14px}
+.settings{background:var(--paper);width:380px;padding:0 0 16px}
+.desk .settings{width:auto}
+.sh{display:flex;align-items:center;gap:12px;padding:16px;border-bottom:1px solid var(--rule)}
+.sh b{font-size:19px}
+.tabs{display:flex;gap:6px;padding:12px 16px 0}
+.tabs span{font-size:12.5px;padding:7px 13px;border-radius:999px;border:.5px solid var(--rule2)}
+.tabs span.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.toggle{width:38px;height:22px;border-radius:11px;background:var(--ink);position:relative;flex-shrink:0}
+.toggle::after{content:"";position:absolute;top:3px;inset-inline-end:3px;width:16px;height:16px;border-radius:50%;background:var(--paper)}
+.toggle.off{background:var(--rule2)}.toggle.off::after{inset-inline-end:auto;inset-inline-start:3px}
+.new{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 5px;border-radius:4px;border:1px solid var(--rule2);color:var(--muted)}
+.pop{position:absolute;background:var(--chrome);border:.5px solid var(--rule2);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.25);padding:12px}
+.sidenav{display:flex;flex-direction:column;gap:2px;padding:14px 10px;border-inline-end:1px solid var(--rule);width:190px;font-size:13px}
+.sidenav span{padding:8px 10px;border-radius:8px}
+.sidenav span.on{background:var(--ink);color:var(--paper);font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1>Read aloud: redesigning the whole player</h1>
+  <p>Five parts, each with options drawn on <b>desktop</b> and <b>phone</b>: the bar, the buttons, speed, sleep timer, and where these live in Settings. Every option uses the same "on" look you picked for the voice row: solid ink with paper text, and the breathing ring on whatever is speaking. Click <b>Use this</b> on one option per part. The <b>Put together</b> preview at the bottom updates to show your choices as one player.</p>
+</header>
+<div class="controls">
+  <div class="ctl"><span>Theme</span><div class="seg" data-k="theme"><button data-v="sepia" class="on">Sepia</button><button data-v="light">Light</button><button data-v="dark">Dark</button><button data-v="oled">OLED</button></div></div>
+  <div class="ctl"><span>App language</span><div class="seg" data-k="lang"><button data-v="en" class="on">English</button><button data-v="ar">العربية</button></div></div>
+  <div class="ctl"><span>Sleep timer</span><div class="seg" data-k="timer"><button data-v="off">Off</button><button data-v="on" class="on">Running</button></div></div>
+  <div class="picks" id="picks"></div>
+  <div class="copy"><input id="copyText" readonly onclick="this.select()"><button id="copyBtn">Copy</button></div>
+</div>
+<main id="main"></main>
+
+<script>
+const TH={
+ sepia:{paper:'#f4ecd8',ink:'#3a2f1f',muted:'#6f5a3d',rule:'rgba(58,47,31,.14)',rule2:'rgba(58,47,31,.22)',chrome:'#ebe0c5',hover:'rgba(58,47,31,.06)'},
+ light:{paper:'#ffffff',ink:'#1f1a14',muted:'#6e6250',rule:'rgba(31,26,20,.10)',rule2:'rgba(31,26,20,.18)',chrome:'#f0ece2',hover:'rgba(31,26,20,.05)'},
+ dark:{paper:'#1a1614',ink:'#d8cbb0',muted:'#9c8e70',rule:'rgba(216,203,176,.14)',rule2:'rgba(216,203,176,.22)',chrome:'#24201c',hover:'rgba(216,203,176,.06)',dk:1},
+ oled:{paper:'#000',ink:'#b8ad94',muted:'#8a7f61',rule:'rgba(184,173,148,.10)',rule2:'rgba(184,173,148,.18)',chrome:'#0c0a08',hover:'rgba(184,173,148,.05)',dk:1}};
+const L={
+ en:{dir:'ltr',speed:'Speed',sleep:'Sleep timer',off:'Off',m:n=>n+' min',chap:'Chapter end',voices:'Voices',left:'11 min left in chapter',par:'¶ 12 of 70',reading:'Reading now',stopsIn:'Stops in',add5:'+5 min',cancel:'Cancel',chapter:'Chapter 214: Land of Hope',ra:'Read aloud',playback:'Playback',whoReads:'Who reads',arabic:'Arabic',english:'English',defSpeed:'Default speed',defSleep:'Sleep timer',ask:'Off unless I set it',follow:'Follow the voice',followD:'Scroll the page to the paragraph being read',hl:'Highlight the sentence',storage:'Voices & storage',change:'Change',downloads:'Downloads',settings:'Settings',appearance:'Appearance',reading2:'Reading',library:'Library',bar:'Keep playing when the screen locks',more:'More'},
+ ar:{dir:'rtl',speed:'السرعة',sleep:'مؤقّت الإيقاف',off:'بلا',m:n=>n+' د',chap:'نهاية الفصل',voices:'الأصوات',left:'بقي 11 د من الفصل',par:'¶ 12 من 70',reading:'يقرأ الآن',stopsIn:'يتوقف بعد',add5:'+5 د',cancel:'إلغاء',chapter:'الفصل 214: أرض الأمل',ra:'القراءة الصوتية',playback:'التشغيل',whoReads:'من يقرأ',arabic:'العربية',english:'الإنجليزية',defSpeed:'السرعة الافتراضية',defSleep:'مؤقّت الإيقاف',ask:'بلا ما لم أضبطه',follow:'اتبع الصوت',followD:'مرّر الصفحة إلى الفقرة المقروءة',hl:'ظلّل الجملة',storage:'الأصوات والتخزين',change:'تغيير',downloads:'التنزيلات',settings:'الإعدادات',appearance:'المظهر',reading2:'القراءة',library:'المكتبة',bar:'تابع التشغيل عند قفل الشاشة',more:'المزيد'}};
+const S={theme:'sepia',lang:'en',timer:'on',pick:Object.assign({bar:'B',btn:'A',speed:'A',sleep:'B',set:'A'},JSON.parse(localStorage.getItem('riwaq-mock-picks')||'{}'))};
+let t=L.en;
+
+const I={
+ play:s=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5l12 7-12 7z"/></svg>`,
+ pause:s=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>`,
+ prev:(s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 5v14M18 5L9 12l9 7z"/></svg>`,
+ next:(s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M18 5v14M6 5l9 7-9 7z"/></svg>`,
+ up:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>',
+ down:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+ x:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+ moon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>',
+ gauge:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 17a8 8 0 1116 0"/><path d="M12 17l4-5"/></svg>',
+ people:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12v0M8 8v8M12 5v14M16 8v8M20 11v2"/></svg>',
+ back:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>',
+ minus:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 12h12"/></svg>',
+ plus:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 12h12M12 6v12"/></svg>',
+ chev:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>'};
+const eq=(h=16,n=5)=>`<span class="eq" style="height:${h}px">${Array.from({length:n},(_,i)=>`<i style="height:${Math.round(h*(.45+((i*37)%50)/100))}px"></i>`).join('')}</span>`;
+const av=(s,still)=>`<span class="av${still?' still':''}" style="width:${s}px;height:${s}px">${eq(Math.round(s*.42))}</span>`;
+const ring=(size,pct)=>{const r=(size+10)/2-2,c=2*Math.PI*r;return `<svg class="ring" width="${size+10}" height="${size+10}" viewBox="0 0 ${size+10} ${size+10}" style="transform:rotate(-90deg)"><circle cx="${(size+10)/2}" cy="${(size+10)/2}" r="${r}" stroke="var(--rule2)"/><circle cx="${(size+10)/2}" cy="${(size+10)/2}" r="${r}" stroke="var(--ink)" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-pct)}" stroke-linecap="round"/></svg>`};
+const timerOn=()=>S.timer==='on';
+const page=(n=3)=>`<div class="pagetext"><p>خطا كلاين بخطواتٍ ثابتة على أرض باكلاند، عاصمة مملكة لوين.</p><p><span class="hl">كان يرتدي بدلة سهرة رسمية ويعتمر قبعة نصف أسطوانية، حاملًا بيده حقيبة أمتعة ضخمة.</span></p>${n>2?'<p>شطر نهر توسوك، المتدفق نحو الجنوب الشرقي، هذه المدينة إلى منطقتين.</p>':''}</div>`;
+
+/* ---------- transport clusters (part 2) ---------- */
+function transport(k,phone){
+  const big=phone?50:48;
+  if(k==='0') return `<div class="row" style="gap:${phone?4:14}px"><button class="ib sm">${I.prev(18)}</button><span class="play" style="width:${big}px;height:${big}px">${I.pause(18)}</span><button class="ib sm">${I.next(18)}</button></div>`;
+  if(k==='A') return `<div class="row" style="gap:${phone?6:16}px"><button class="ib" title="Previous paragraph">${I.prev(19)}</button><span class="play" style="width:${big}px;height:${big}px">${ring(big,.31)}${I.pause(18)}</span><button class="ib" title="Next paragraph">${I.next(19)}</button></div>`;
+  if(k==='B') return `<div class="row" style="gap:${phone?6:14}px"><button class="ib" style="border:.5px solid var(--rule2)">${I.prev(17)}</button><span class="play" style="width:${big+6}px;height:${big}px;border-radius:16px">${I.pause(18)}</span><button class="ib" style="border:.5px solid var(--rule2)">${I.next(17)}</button></div>`;
+  if(k==='C') return `<div class="row" style="gap:2px;background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:999px;padding:4px"><button class="ib sm">${I.prev(17)}</button><span class="play" style="width:${big-6}px;height:${big-6}px">${I.pause(16)}</span><button class="ib sm">${I.next(17)}</button></div>`;
+}
+/* ---------- speed controls (part 3) ---------- */
+function speed(k,compact){
+  const v=['0.8×','1×','1.2×','1.5×','2×'];
+  if(k==='0') return `<div class="sg old">${v.map(x=>`<span class="${x==='1.2×'?'on':''}">${x}</span>`).join('')}</div>`;
+  if(k==='A') return `<div class="sg inv">${v.map(x=>`<span class="${x==='1.2×'?'on':''}">${x}</span>`).join('')}</div>`;
+  if(k==='B') return `<div class="row" style="gap:12px"><button class="ib" style="border:.5px solid var(--rule2)">${I.minus}</button><div class="grow" style="text-align:center"><div style="font-size:26px;font-weight:650;font-variant-numeric:tabular-nums">1.2×</div><div class="row" style="justify-content:center;gap:5px;margin-top:4px">${['0.8','1','1.2','1.5','2'].map(x=>`<span class="chip${x==='1.2'?' on':''}" style="height:24px;padding:0 8px;font-size:11px">${x}</span>`).join('')}</div></div><button class="ib" style="border:.5px solid var(--rule2)">${I.plus}</button></div>`;
+  if(k==='C') return `<div><div class="row" style="justify-content:space-between;margin-bottom:2px"><span class="t13 mut">${t.speed}</span><b style="font-size:15px;font-variant-numeric:tabular-nums">1.2×</b></div><div class="sl"><span class="tr"></span><span class="fi" style="width:28.6%"></span><span class="kn" style="inset-inline-start:28.6%"></span></div><div class="ticks"><span>0.5</span><span>1</span><span>1.5</span><span>2</span><span>2.5</span><span>3</span></div></div>`;
+}
+/* ---------- sleep controls (part 4) ---------- */
+function sleep(k){
+  const on=timerOn(), sel=on?'30':'off';
+  const opts=[['off',t.off],['15',t.m(15)],['30',t.m(30)],['60',t.m(60)],['ch',t.chap]];
+  if(k==='0') return `<div class="sg old">${opts.map(([v,l])=>`<span class="${v===sel?'on':''}">${l}</span>`).join('')}</div>`;
+  if(k==='A') return `<div class="sg inv">${opts.map(([v,l])=>`<span class="${v===sel?'on':''}">${v===sel&&on?`<span style="font-variant-numeric:tabular-nums">24:13</span>`:l}</span>`).join('')}</div>`;
+  if(k==='B') return on
+   ? `<div class="row" style="background:var(--ink);color:var(--paper);border-radius:14px;padding:10px 12px;gap:10px"><span style="display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--paper) 16%,transparent)">${I.moon}</span><span class="grow"><div style="font-size:11px;opacity:.8">${t.stopsIn}</div><div style="font-size:17px;font-weight:650;font-variant-numeric:tabular-nums">24:13</div></span><span class="chip" style="color:var(--paper);border-color:color-mix(in srgb,var(--paper) 40%,transparent);height:30px">${t.add5}</span><span class="chip" style="color:var(--paper);border-color:color-mix(in srgb,var(--paper) 40%,transparent);height:30px">${t.cancel}</span></div>`
+   : `<div class="row" style="gap:6px;flex-wrap:wrap">${opts.slice(1).map(([v,l])=>`<span class="chip">${l}</span>`).join('')}</div>`;
+  if(k==='C') return `<div class="row" style="gap:10px"><span class="chip${on?' on':''}" style="height:38px;padding:0 14px">${I.moon}${on?`<span class="cd">24:13</span>`:t.off}</span><span class="t13 mut">${on?'Tap: +15 min · hold: menu':'Tap to cycle 15 → 30 → 60 → chapter'}</span></div>`;
+}
+
+/* ---------- bar (part 1) ---------- */
+function bar(k,phone,o={}){
+  const btn=o.btn||'0', meta=`${t.par} · ${t.left}`;
+  const tmr=timerOn();
+  if(k==='0'){
+    if(phone) return `<div style="background:var(--chrome);border-top:.5px solid var(--rule)"><div style="padding:8px 14px 0"><div class="seek" style="border-radius:2px"><i style="width:17%"></i></div><div class="row" style="justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px"><span>${t.par}</span><span>${t.left}</span></div></div><div class="row" style="padding:6px 8px 10px 12px;gap:6px">${av(36)}<span class="grow"><div class="t13 ell" style="font-weight:600">Hala</div><div class="ell" style="font-size:11px;color:var(--muted)">MOSS · 1×</div></span>${transport('0',1)}<button class="ib sm">${I.up}</button><button class="ib sm">${I.x}</button></div></div>`;
+    return `<div style="background:var(--chrome);border-top:.5px solid var(--rule);position:relative"><div class="seek"><i style="width:17%"></i></div><div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:10px 18px"><div class="row">${av(36)}<span><div class="t13" style="font-weight:600">Hala · MOSS</div><div style="font-size:11px;color:var(--muted)">${meta}</div></span></div>${transport('0')}<div class="row" style="justify-content:flex-end;gap:8px"><span class="chip">1×</span><span class="chip">${t.voices}</span><button class="ib sm">${I.x}</button></div></div></div>`;
+  }
+  if(k==='A'){ // calm two-tier: info row + control row, chips with icons, timer visible
+    if(phone) return `<div style="background:var(--chrome);border-top:.5px solid var(--rule)"><div class="seek"><i style="width:17%"></i></div><div class="row" style="padding:10px 12px 4px;gap:10px">${av(34)}<span class="grow"><div class="t13 ell" style="font-weight:650">Hala <span class="mut" style="font-weight:400">· MOSS</span></div><div class="ell" style="font-size:11px;color:var(--muted)">${meta}</div></span><button class="ib sm">${I.up}</button><button class="ib sm">${I.x}</button></div><div class="row" style="justify-content:space-between;padding:4px 12px 12px"><span class="chip" style="height:30px">${I.gauge}1.2×</span>${transport(btn,1)}<span class="chip${tmr?' on':''}" style="height:30px">${I.moon}${tmr?'<span class="cd">24:13</span>':t.off}</span></div></div>`;
+    return `<div style="background:var(--chrome);border-top:.5px solid var(--rule)"><div class="seek"><i style="width:17%"></i></div><div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:10px 18px"><div class="row">${av(38)}<span><div class="t13" style="font-weight:650">Hala <span class="mut" style="font-weight:400">· MOSS</span></div><div style="font-size:11px;color:var(--muted)">${meta}</div></span></div>${transport(btn)}<div class="row" style="justify-content:flex-end;gap:6px"><span class="chip">${I.gauge}1.2×</span><span class="chip${tmr?' on':''}">${I.moon}${tmr?'<span class="cd">24:13</span>':t.sleep}</span><span class="chip">${I.people}${t.voices}</span><button class="ib sm">${I.x}</button></div></div></div>`;
+  }
+  if(k==='B'){ // floating pill
+    const wrap=phone?'margin:0 10px 12px':'margin:0 auto 16px;max-width:720px';
+    if(phone) return `<div style="${wrap};background:var(--chrome);border:.5px solid var(--rule2);border-radius:22px;box-shadow:0 10px 28px rgba(0,0,0,.18);overflow:hidden"><div class="row" style="padding:10px 10px 10px 12px;gap:8px">${av(36)}<span class="grow"><div class="t13 ell" style="font-weight:650">Hala</div><div class="ell" style="font-size:11px;color:var(--muted)">${t.left}</div></span>${transport(btn,1)}<button class="ib sm">${I.up}</button></div><div class="row" style="gap:6px;padding:0 12px 10px"><span class="chip" style="height:28px;font-size:11.5px">${I.gauge}1.2×</span><span class="chip${tmr?' on':''}" style="height:28px;font-size:11.5px">${I.moon}${tmr?'<span class="cd">24:13</span>':t.off}</span><span class="grow"></span><button class="ib sm" style="width:28px;height:28px">${I.x}</button></div><div class="seek"><i style="width:17%"></i></div></div>`;
+    return `<div style="${wrap};background:var(--chrome);border:.5px solid var(--rule2);border-radius:20px;box-shadow:0 12px 32px rgba(0,0,0,.18);overflow:hidden"><div class="row" style="padding:10px 12px;gap:12px">${av(38)}<span class="grow"><div class="t13 ell" style="font-weight:650">Hala <span class="mut" style="font-weight:400">· MOSS</span></div><div class="ell" style="font-size:11px;color:var(--muted)">${meta}</div></span>${transport(btn)}<span style="display:flex;flex-shrink:0;gap:6px;margin-inline-start:8px"><span class="chip">${I.gauge}1.2×</span><span class="chip${tmr?' on':''}">${I.moon}${tmr?'<span class="cd">24:13</span>':''}</span><span class="chip">${I.people}</span><button class="ib sm">${I.x}</button></span></div><div class="seek"><i style="width:17%"></i></div></div>`;
+  }
+  if(k==='C'){ // chapter-forward: title + scrubber with times
+    if(phone) return `<div style="background:var(--chrome);border-top:.5px solid var(--rule);padding:12px 14px 12px"><div class="row" style="gap:10px">${av(40)}<span class="grow"><div class="ell" style="font-size:11px;color:var(--muted)">Hala · MOSS · 1.2×${tmr?' · ☾ 24:13':''}</div><div class="ell" style="font-size:14px;font-weight:650">${t.chapter}</div></span><button class="ib sm">${I.up}</button><button class="ib sm">${I.x}</button></div><div class="sl" style="margin-top:6px"><span class="tr"></span><span class="fi" style="width:17%"></span><span class="kn" style="inset-inline-start:17%;width:14px;height:14px;top:7.5px"></span></div><div class="row" style="justify-content:space-between;font-size:10.5px;color:var(--muted)"><span>${t.par}</span><span>${t.left}</span></div><div class="row" style="justify-content:center;margin-top:4px">${transport(btn,1)}</div></div>`;
+    return `<div style="background:var(--chrome);border-top:.5px solid var(--rule);padding:10px 18px 12px"><div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px"><div class="row" style="min-width:0">${av(40)}<span style="min-width:0"><div class="ell" style="font-size:11px;color:var(--muted)">Hala · MOSS</div><div class="ell" style="font-size:14px;font-weight:650">${t.chapter}</div></span></div><div style="width:330px"><div class="row" style="justify-content:center">${transport(btn)}</div><div class="row" style="gap:8px;font-size:10.5px;color:var(--muted)"><span>¶12</span><div class="sl grow"><span class="tr"></span><span class="fi" style="width:17%"></span><span class="kn" style="inset-inline-start:17%;width:12px;height:12px;top:8.5px"></span></div><span>11 min</span></div></div><div class="row" style="justify-content:flex-end;gap:6px"><span class="chip">${I.gauge}1.2×</span><span class="chip${tmr?' on':''}">${I.moon}${tmr?'<span class="cd">24:13</span>':''}</span><span class="chip">${I.people}${t.voices}</span><button class="ib sm">${I.x}</button></div></div></div>`;
+  }
+}
+const deskWith=(inner,n=3)=>`<div class="desk s">${page(n)}${inner}</div>`;
+const phoneWith=(inner,n=2)=>`<div class="phone s">${page(n)}${inner}</div>`;
+
+/* ---------- panel (speed + sleep inside sheet/panel) ---------- */
+function panel(sp,sl,phone){
+  return `<div class="panelbox s" style="${phone?'border-radius:22px 22px 0 0;width:380px':''}">
+   <div class="lbl" style="margin-bottom:8px">${t.speed}</div>${speed(sp)}
+   <div class="lbl" style="margin:16px 0 8px">${t.sleep}</div>${sleep(sl)}
+   <div class="lbl" style="margin:16px 0 8px">${t.voices}</div>
+   <div class="voicerow">${av(34)}<span class="grow"><div style="font-size:14px;font-weight:700">Hala</div><div style="font-size:11.5px;opacity:.8"><b style="opacity:1">${t.reading}</b> · MOSS · Female</div></span><span class="pv">${I.play(11)}</span></div>
+   <div class="vr2" style="margin-top:6px">${av(34,1)}<span class="grow"><div style="font-size:14px;font-weight:600">Karim</div><div style="font-size:11.5px;color:var(--muted)">MOSS · Male</div></span><span class="pv">${I.play(11)}</span></div>
+  </div>`;
+}
+
+/* ---------- settings (part 5) ---------- */
+function settings(k,phone){
+  const head=`<div class="sh"><button class="ib sm" style="border:.5px solid var(--rule2)">${I.back}</button><b>${t.ra}</b></div>`;
+  const chosen=(lang,name,eng)=>`<div class="row" style="gap:10px;padding:10px 0;border-top:.5px solid var(--rule)"><span style="width:34px;height:34px;border-radius:9px;border:.5px solid var(--rule2);display:grid;place-items:center;font-family:'Markazi Text';font-size:20px">${lang==='ar'?'ع':'A'}</span><span class="grow"><div style="font-size:11px;color:var(--muted)">${lang==='ar'?t.arabic:t.english}</div><div class="t13" style="font-weight:650">${name} <span class="mut" style="font-weight:400">· ${eng}</span></div></span><span class="chip" style="height:28px">${t.change}${I.chev}</span></div>`;
+  const playback=`<div class="card"><div style="font-size:14px;font-weight:650;margin-bottom:12px">${t.playback}</div>
+    <div class="lbl" style="margin-bottom:7px">${t.defSpeed}</div>${speed(S.pick.speed==='0'?'A':S.pick.speed)}
+    <div class="lbl" style="margin:14px 0 7px">${t.defSleep}</div><div class="sg inv"><span class="on">${t.off}</span><span>${t.m(15)}</span><span>${t.m(30)}</span><span>${t.chap}</span></div>
+    <div class="row" style="margin-top:14px;gap:10px"><span class="grow"><div class="t13" style="font-weight:600">${t.follow} <span class="new">new</span></div><div style="font-size:11.5px;color:var(--muted)">${t.followD}</div></span><span class="toggle"></span></div>
+    <div class="row" style="margin-top:12px;gap:10px"><span class="grow t13" style="font-weight:600">${t.hl} <span class="new">new</span></span><span class="toggle"></span></div></div>`;
+  const who=`<div class="card"><div style="font-size:14px;font-weight:650;margin-bottom:4px">${t.whoReads}</div>${chosen('ar','Hala','MOSS')}${chosen('en','Guy','Edge')}</div>`;
+  const store=`<div class="card row"><span class="grow"><div style="font-size:14px;font-weight:650">${t.storage}</div><div style="font-size:11.5px;color:var(--muted)">4 voice packs · 1.3 GB</div></span>${I.chev}</div>`;
+  let body='';
+  if(k==='0') body=`<div style="padding:14px;display:flex;flex-direction:column;gap:12px"><div class="card"><div style="font-size:14px;font-weight:650;margin-bottom:8px">${t.whoReads}</div><div style="font-size:11px;color:var(--muted)">${t.arabic}</div><div class="t13" style="font-weight:650;margin-bottom:8px">Hala · MOSS-TTS-Nano</div><div class="voicerow">${av(30,1)}<span class="grow"><div style="font-size:13px;font-weight:700">Hala</div><div style="font-size:11px;opacity:.8"><b>Selected</b> · MOSS · Female</div></span></div><div class="vr2" style="margin-top:6px">${av(30,1)}<span class="grow t13">Karim</span></div><div class="vr2" style="margin-top:6px">${av(30,1)}<span class="grow t13">Zariyah</span></div><div style="font-size:11.5px;color:var(--muted);margin-top:8px">… 20 more voices, then English, then storage, then models</div></div></div>`;
+  if(k==='A') body=`<div style="padding:14px;display:flex;flex-direction:column;gap:12px">${playback}${who}${store}</div>`;
+  if(k==='B') body=`<div class="tabs"><span class="on">${t.playback}</span><span>${t.voices}</span><span>${t.storage}</span></div><div style="padding:12px 14px;display:flex;flex-direction:column;gap:12px">${playback}</div>`;
+  if(k==='C') body=`<div style="padding:14px;display:flex;flex-direction:column;gap:12px">${who}${store}<div class="card" style="font-size:12.5px;color:var(--muted);line-height:1.5">${t.speed} & ${t.sleep}: set them from the player while listening. The speed you pick there is remembered.</div></div>`;
+  if(!phone){
+    return `<div class="desk s" style="display:flex;min-height:520px;background:var(--paper)"><div class="sidenav"><b style="padding:6px 10px 10px;font-size:15px">${t.settings}</b><span>${t.appearance}</span><span>${t.reading2}</span><span class="on">${t.ra}</span><span>${t.library}</span><span>${t.downloads}</span></div><div class="settings" style="flex:1">${head.replace(/<button[\s\S]*?<\/button>/,'')}${body}</div></div>`;
+  }
+  return `<div class="phone s" style="min-height:560px"><div class="settings">${head}${body}</div></div>`;
+}
+
+/* ---------- parts ---------- */
+const PARTS=[
+ {id:'bar',title:'1 · The player bar',intro:'What you see at the bottom while listening. Today speed hides in tiny text ("MOSS · 1×"), the sleep timer is invisible unless you open the sheet, and the phone bar is crowded (7 things in one row).',
+  opts:[
+   {k:'A',name:'Two rows',rec:0,why:'Phone splits into an info row (voice, paragraph, time left) and a control row with <b>speed and sleep timer as labelled chips</b> on either side of play. Desktop keeps one row with Speed · Timer · Voices chips. A running timer shows its countdown in an inverted chip.'},
+   {k:'B',name:'Floating card',rec:1,why:'The bar lifts off the edge into a rounded card with a soft shadow, so it reads as "the player" rather than more reader chrome, and the page shows around it. Progress runs along its bottom edge. Speed and timer are chips; on desktop it is centered at a comfortable width instead of stretching across a wide window.'},
+   {k:'C',name:'Chapter first',why:'Leads with the chapter title and a real scrubber with paragraph and time on either side, like an audiobook app. Clearest sense of "where am I", but the tallest bar, and it covers more of the page on phone.'},
+   {k:'0',name:'Today',now:1,why:'For comparison.'}],
+  draw:(k)=>({d:deskWith(bar(k,0,{btn:S.pick.btn})),p:phoneWith(bar(k,1,{btn:S.pick.btn}))})},
+ {id:'btn',title:'2 · The buttons',intro:'Play/pause and paragraph back/forward. Today: 34 px skip buttons (below the 40 px touch minimum) and a plain play disc.',
+  opts:[
+   {k:'A',name:'Progress ring',rec:1,why:'Play keeps its solid disc and gains a <b>ring that fills as the chapter progresses</b>, the same circle language as the breathing voice avatar. Skip buttons grow to 40 px.'},
+   {k:'B',name:'Soft squares',why:'Rounded-square play with outlined skip buttons. Distinct from the round voice avatars, so "voice" and "control" never look alike.'},
+   {k:'C',name:'Grouped capsule',why:'The three buttons sit together in one tinted capsule, so they read as a single control. Compact; play gets a little smaller.'},
+   {k:'0',name:'Today',now:1,why:'For comparison.'}],
+  draw:(k)=>({d:`<div class="panelbox s" style="display:flex;justify-content:center;padding:26px">${transport(k)}</div>`,p:`<div class="panelbox s" style="display:flex;justify-content:center;padding:26px;width:300px">${transport(k,1)}</div>`})},
+ {id:'speed',title:'3 · Speed',intro:'In the player sheet / side panel, and as a popover from the Speed chip on the bar. Today the chosen speed is a slightly lighter pill that is hard to spot.',
+  opts:[
+   {k:'A',name:'Segmented, inverted',rec:1,why:'Same five steps; the chosen one is solid ink like the voice row, so it is visible at a glance in every theme. One tap, no precision needed.'},
+   {k:'B',name:'Stepper + presets',why:'− / + in 0.1× steps with the big number in the middle, presets underneath. For people who want 1.3×.'},
+   {k:'C',name:'Slider',why:'0.5× to 3× on a track with ticks, snapping to 0.1×. Most range in the least height, but fiddly on phone.'},
+   {k:'0',name:'Today',now:1,why:'For comparison.'}],
+  draw:(k)=>({d:`<div class="panelbox s">${speed(k)}</div>`,p:`<div class="panelbox s" style="width:340px">${speed(k)}</div>`})},
+ {id:'sleep',title:'4 · Sleep timer',intro:'Switch the top bar to "Running" to see each option while a timer counts down. Today a running timer only shows as small text in the sheet.',
+  opts:[
+   {k:'A',name:'Segmented with countdown',why:'Same row; the chosen chip turns solid and <b>shows the countdown in place</b> (24:13).'},
+   {k:'B',name:'Countdown card',rec:1,why:'Off: a row of quick chips. Running: the row becomes a solid card with the time left, <b>+5 min</b> and <b>Cancel</b>, the two things you want at bedtime without hunting.'},
+   {k:'C',name:'One moon button',why:'A single chip: tap cycles 15 → 30 → 60 → chapter end, the countdown shows inside it. Smallest, but you cannot see the choices.'},
+   {k:'0',name:'Today',now:1,why:'For comparison.'}],
+  draw:(k)=>({d:`<div class="panelbox s">${sleep(k)}</div>`,p:`<div class="panelbox s" style="width:340px">${sleep(k)}</div>`})},
+ {id:'set',title:'5 · Where it lives in Settings',intro:'Today Settings → Read aloud is one long page: the full Arabic voice list (20+ rows), the full English list, storage, then models. Speed and the timer are not there at all.',
+  opts:[
+   {k:'A',name:'Playback on top, voices folded',rec:1,why:'<b>Playback</b> first: default speed (the same control as the player), timer default, and two reading-along switches. Then <b>Who reads</b> shows just the chosen voice per language with <b>Change</b> (opens the same voice list as the player). Storage and models move behind one row. Short page, nothing lost.'},
+   {k:'B',name:'Tabs',why:'Three tabs: Playback, Voices, Voices & storage. Each tab is short; one more tap to reach voices.'},
+   {k:'C',name:'Voices only',why:'Settings keeps only who reads and storage; speed and timer stay in the player alone, with a note. Least to maintain, but no place to set a default.'},
+   {k:'0',name:'Today',now:1,why:'For comparison.'}],
+  draw:(k)=>({d:settings(k,0),p:settings(k,1)})},
+];
+
+function render(){
+  const th=TH[S.theme];t=L[S.lang];
+  const r=document.documentElement.style;for(const k in th)if(k!=='dk')r.setProperty('--'+k,th[k]);
+  document.body.classList.toggle('dk',!!th.dk);
+  const m=document.getElementById('main');
+  m.innerHTML=PARTS.map(P=>`<section class="part" id="${P.id}"><h2>${P.title}</h2><p>${P.intro}</p><div class="opts">${P.opts.map(o=>{const f=P.draw(o.k);return `<div class="opt${S.pick[P.id]===o.k?' chosen':''}"><h3>${o.k==='0'?'':o.k+' · '}${o.name}${o.rec?'<span class="tag rec">Recommended</span>':''}${o.now?'<span class="tag now">Current</span>':''}${o.k!=='0'?`<button class="use" data-part="${P.id}" data-k="${o.k}">${S.pick[P.id]===o.k?'✓ Using this':'Use this'}</button>`:''}</h3><p class="why">${o.why}</p><div class="frames" dir="${t.dir}"><div class="frame"><small>Desktop</small>${f.d}</div><div class="frame"><small>Phone</small>${f.p}</div></div></div>`}).join('')}</div></section>`).join('')+
+  `<section class="part" id="all"><h2>Put together</h2><p>Your current picks as one player: bar, then the opened sheet / side panel, then Settings.</p>
+   <div class="frames" dir="${t.dir}">
+    <div class="frame"><small>Desktop · bar + side panel</small><div class="desk s" style="display:flex;flex-direction:column"><div style="display:flex"><div style="flex:1">${page(3)}</div><div style="padding:10px">${panel(S.pick.speed,S.pick.sleep)}</div></div>${bar(S.pick.bar,0,{btn:S.pick.btn})}</div></div>
+    <div class="frame"><small>Phone · bar</small>${phoneWith(bar(S.pick.bar,1,{btn:S.pick.btn}),3)}</div>
+    <div class="frame"><small>Phone · sheet</small><div class="phone s"><div style="padding:16px;background:var(--chrome)"><div class="row" style="gap:12px">${av(46)}<span class="grow"><div class="lbl">${t.reading}</div><div style="font-size:15px;font-weight:650">Hala · MOSS</div><div style="font-size:12px;color:var(--muted)">${t.chapter}</div></span>${I.down}</div><div class="seek" style="margin:16px 0 6px;border-radius:2px"><i style="width:17%"></i></div><div class="row" style="justify-content:space-between;font-size:11px;color:var(--muted)"><span>${t.par}</span><span>${t.left}</span></div><div class="row" style="justify-content:center;margin:12px 0 4px">${transport(S.pick.btn,1)}</div></div>${panel(S.pick.speed,S.pick.sleep,1)}</div></div>
+    <div class="frame"><small>Settings</small>${settings(S.pick.set,1)}</div>
+   </div></section>`;
+  localStorage.setItem('riwaq-mock-picks',JSON.stringify(S.pick));
+  document.getElementById('copyText').value='Player redesign picks: '+PARTS.map(P=>{const o=P.opts.find(o=>o.k===S.pick[P.id]);return P.title.split('·')[1].trim()+' = '+o.k+' ('+o.name+')'}).join(' | ');
+  document.getElementById('picks').innerHTML='<b>Your picks:</b> '+PARTS.map(P=>`<code>${P.title.split('·')[1].trim()}: ${S.pick[P.id]}</code>`).join(' ');
+}
+document.addEventListener('click',e=>{
+  if(e.target.id==='copyBtn'){const i=document.getElementById('copyText');i.select();(navigator.clipboard?navigator.clipboard.writeText(i.value):Promise.reject()).catch(()=>document.execCommand('copy'));e.target.textContent='Copied ✓';setTimeout(()=>e.target.textContent='Copy',1500);return}
+  const u=e.target.closest('.use');if(u){S.pick[u.dataset.part]=u.dataset.k;const y=window.scrollY;render();window.scrollTo(0,y);return}
+  const b=e.target.closest('.seg button');if(!b)return;const seg=b.parentElement;
+  seg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));S[seg.dataset.k]=b.dataset.v;const y=window.scrollY;render();window.scrollTo(0,y);
+});
+render();
+const only=new URLSearchParams(location.search).get('only');if(only)document.querySelectorAll('section.part').forEach(x=>{if(x.id!==only)x.remove()});
+</script>
+</body>
+</html>

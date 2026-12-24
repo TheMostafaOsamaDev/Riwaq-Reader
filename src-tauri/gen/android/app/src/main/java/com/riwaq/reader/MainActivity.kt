@@ -370,6 +370,21 @@ class MainActivity : TauriActivity() {
         // in the reader, which is where a reader adjusts it.
         webView.settings.textZoom = 100
         reportNavigationBarInset(webView)
+        // The system voice for read aloud: the WebView has no speechSynthesis.
+        speech = SpeechBridge(this, webView).also {
+            webView.addJavascriptInterface(it, "RiwaqSpeech")
+        }
+        // Read aloud's media notification (ReadAloudService).
+        webView.addJavascriptInterface(MediaBridge(this, webView), "RiwaqMedia")
+    }
+
+    private var speech: SpeechBridge? = null
+
+    override fun onDestroy() {
+        stopService(android.content.Intent(this, ReadAloudService::class.java))
+        speech?.shutdown()
+        speech = null
+        super.onDestroy()
     }
 
     /** The navigation bar's height, for the page's bottom padding.

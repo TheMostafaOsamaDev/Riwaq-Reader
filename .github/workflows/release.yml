@@ -50,6 +50,11 @@ on:
 permissions:
   contents: write
 
+env:
+  # Every job links the ONNX Runtime it builds. If one ever cannot find it,
+  # fail there, rather than let ort quietly download a prebuilt one.
+  ORT_SKIP_DOWNLOAD: "1"
+
 jobs:
   # ──────────────────────────────────────────────────────────────────
   # Preflight — config checks that cost seconds, gating builds that cost
@@ -131,6 +136,21 @@ jobs:
           workspaces: src-tauri
           key: linux
 
+      # Read aloud's inference engine, from source: see the script for why the
+      # prebuilt one will not do. It takes a while, so finished libraries are
+      # cached until the script (which pins the version) changes. A tag can
+      # only read caches saved on the default branch, so a run there first
+      # makes the tag build quicker.
+      - name: Cache ONNX Runtime
+        uses: actions/cache@v4
+        with:
+          path: src-tauri/.onnxruntime/lib
+          key: onnxruntime-linux-x64-${{ hashFiles('scripts/build-onnxruntime.sh') }}
+
+      - name: Build ONNX Runtime
+        shell: bash
+        run: bash scripts/build-onnxruntime.sh x86_64-unknown-linux-gnu
+
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
 
@@ -210,6 +230,21 @@ jobs:
           workspaces: src-tauri
           key: linux-arm64
 
+      # Read aloud's inference engine, from source: see the script for why the
+      # prebuilt one will not do. It takes a while, so finished libraries are
+      # cached until the script (which pins the version) changes. A tag can
+      # only read caches saved on the default branch, so a run there first
+      # makes the tag build quicker.
+      - name: Cache ONNX Runtime
+        uses: actions/cache@v4
+        with:
+          path: src-tauri/.onnxruntime/lib
+          key: onnxruntime-linux-arm64-${{ hashFiles('scripts/build-onnxruntime.sh') }}
+
+      - name: Build ONNX Runtime
+        shell: bash
+        run: bash scripts/build-onnxruntime.sh aarch64-unknown-linux-gnu
+
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
 
@@ -265,6 +300,21 @@ jobs:
           workspaces: src-tauri
           key: windows
 
+      # Read aloud's inference engine, from source: see the script for why the
+      # prebuilt one will not do. It takes a while, so finished libraries are
+      # cached until the script (which pins the version) changes. A tag can
+      # only read caches saved on the default branch, so a run there first
+      # makes the tag build quicker.
+      - name: Cache ONNX Runtime
+        uses: actions/cache@v4
+        with:
+          path: src-tauri/.onnxruntime/lib
+          key: onnxruntime-windows-x64-${{ hashFiles('scripts/build-onnxruntime.sh') }}
+
+      - name: Build ONNX Runtime
+        shell: bash
+        run: bash scripts/build-onnxruntime.sh x86_64-pc-windows-msvc
+
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
 
@@ -292,6 +342,19 @@ jobs:
           # NSIS installer ends up with two installs. MSI is not built any
           # more, so this only matters if it is ever re-added.
           updaterJsonPreferNsis: true
+
+      - name: Check the app starts on a clean Windows
+        # Neither DLL is part of every Windows install, and an app importing
+        # one that is missing does not open at all. ONNX Runtime is what could
+        # bring them in; scripts/build-onnxruntime.sh is meant to prevent it.
+        shell: bash
+        run: |
+          exe=src-tauri/target/release/Riwaq.exe
+          test -f "$exe"
+          if grep -aioE 'msvcp140[a-z0-9_]*\.dll|directml\.dll' "$exe" | sort -u | grep .; then
+            echo "::error::Riwaq.exe needs the DLLs above, which a clean Windows does not have"
+            exit 1
+          fi
 
   # ──────────────────────────────────────────────────────────────────
   # Windows arm64 — .exe (NSIS only)
@@ -328,6 +391,21 @@ jobs:
           workspaces: src-tauri
           key: windows-arm64
 
+      # Read aloud's inference engine, from source: see the script for why the
+      # prebuilt one will not do. It takes a while, so finished libraries are
+      # cached until the script (which pins the version) changes. A tag can
+      # only read caches saved on the default branch, so a run there first
+      # makes the tag build quicker.
+      - name: Cache ONNX Runtime
+        uses: actions/cache@v4
+        with:
+          path: src-tauri/.onnxruntime/lib
+          key: onnxruntime-windows-arm64-${{ hashFiles('scripts/build-onnxruntime.sh') }}
+
+      - name: Build ONNX Runtime
+        shell: bash
+        run: bash scripts/build-onnxruntime.sh aarch64-pc-windows-msvc
+
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
 
@@ -358,6 +436,19 @@ jobs:
           # NSIS installer ends up with two installs. MSI is not built any
           # more, so this only matters if it is ever re-added.
           updaterJsonPreferNsis: true
+
+      - name: Check the app starts on a clean Windows
+        # Neither DLL is part of every Windows install, and an app importing
+        # one that is missing does not open at all. ONNX Runtime is what could
+        # bring them in; scripts/build-onnxruntime.sh is meant to prevent it.
+        shell: bash
+        run: |
+          exe=src-tauri/target/aarch64-pc-windows-msvc/release/Riwaq.exe
+          test -f "$exe"
+          if grep -aioE 'msvcp140[a-z0-9_]*\.dll|directml\.dll' "$exe" | sort -u | grep .; then
+            echo "::error::Riwaq.exe needs the DLLs above, which a clean Windows does not have"
+            exit 1
+          fi
 
   # ──────────────────────────────────────────────────────────────────
   # macOS universal — .dmg + .app.tar.gz (Intel x86_64 + Apple Silicon)
@@ -391,6 +482,21 @@ jobs:
         with:
           workspaces: src-tauri
           key: macos
+
+      # Read aloud's inference engine, from source: see the script for why the
+      # prebuilt one will not do. It takes a while, so finished libraries are
+      # cached until the script (which pins the version) changes. A tag can
+      # only read caches saved on the default branch, so a run there first
+      # makes the tag build quicker.
+      - name: Cache ONNX Runtime
+        uses: actions/cache@v4
+        with:
+          path: src-tauri/.onnxruntime/lib
+          key: onnxruntime-macos-${{ hashFiles('scripts/build-onnxruntime.sh') }}
+
+      - name: Build ONNX Runtime
+        shell: bash
+        run: bash scripts/build-onnxruntime.sh aarch64-apple-darwin x86_64-apple-darwin
 
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
@@ -501,6 +607,21 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
+      # Read aloud's inference engine, from source: see the script for why the
+      # prebuilt one will not do. It takes a while, so finished libraries are
+      # cached until the script (which pins the version) changes. A tag can
+      # only read caches saved on the default branch, so a run there first
+      # makes the tag build quicker.
+      - name: Cache ONNX Runtime
+        uses: actions/cache@v4
+        with:
+          path: src-tauri/.onnxruntime/lib
+          key: onnxruntime-android-ndk29.0.14206865-${{ hashFiles('scripts/build-onnxruntime.sh') }}
+
+      - name: Build ONNX Runtime
+        shell: bash
+        run: bash scripts/build-onnxruntime.sh aarch64-linux-android armv7-linux-androideabi
+
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
 
@@ -594,6 +715,19 @@ jobs:
             extra="$(comm -23 <(echo "$stamps") <(echo "$allowed"))"
             test -z "$extra" \
               || { echo "::error::$so carries code from another NDK: $extra"; exit 1; }
+          done
+
+      - name: Check ONNX Runtime is inside the native library
+        # An Android library links even with symbols missing, and the app then
+        # crashes as it starts. So look: ours in, nothing of it left undefined.
+        run: |
+          nm="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          for so in src-tauri/target/*-linux-android*/release/libriwaq_lib.so; do
+            grep -aq 'ORT Build Info: .*git-commit-id=' "$so" \
+              || { echo "::error::$so does not carry the ONNX Runtime we build"; exit 1; }
+            if "$nm" -D --undefined-only "$so" | grep -E 'Ort|onnx|re2|absl|_ZNSt'; then
+              echo "::error::$so is missing the symbols above"; exit 1
+            fi
           done
 
       - name: Check the signing guard itself

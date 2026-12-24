@@ -79,7 +79,7 @@ export interface FocusChrome {
   /** Spread onto the reader root so pointer proximity can summon the bars. */
   rootHandlers: {
     onMouseMove: (e: ReactMouseEvent) => void;
-    onMouseLeave: () => void;
+    onMouseLeave: (e: ReactMouseEvent) => void;
   };
   /** Pins a bar to one edge, floating over the page, for when focus mode is
    *  OFF. Same overlay position as `clip` but with no slide to contain, so it
@@ -302,13 +302,56 @@ export function useFocusChrome({
         // is a modal dialog), so this needs no geometry, and it stays right
         // under RTL — where the strip is on the other edge — and at whatever
         // width the panel happens to be.
+        //
+        // The same goes for an overlay panel (Highlights, Aa, Bookmarks…)
+        // and any dialog: reaching for a control near the top or bottom of
+        // one brought the hidden bars back over it.
         const overDockedPanel = !!(e.target as Element | null)?.closest?.(
-          '[role="complementary"]',
+          '[role="complementary"], [role="dialog"], [data-side-sheet]',
         );
+        // A shown bar stays up while the pointer is anywhere on it, not only
+        // in the edge band: some bar styles are taller than the band, and
+        // reaching for their upper half hid them from under the pointer.
+        const onBar = (e.target as Element | null)?.closest?.(
+          "[data-focus-edge]",
+        );
+        const edge = onBar?.getAttribute("data-focus-edge");
+        if (
+          (edge === "top" && inEdge.current.top) ||
+          (edge === "bottom" && inEdge.current.bottom)
+        )
+          return;
         trackPointer(e.clientY - box.top, box.height, overDockedPanel);
       },
-      onMouseLeave: () => {
+      onMouseLeave: (e: ReactMouseEvent) => {
         if (!floating) return;
+        // Read aloud's player stands in for the bottom bar but is mounted
+        // outside the reader, so reaching for it "leaves" the reader. Hiding
+        // the edge then slid the player away from under the pointer, which
+        // landed back on the reader and summoned it again — it flickered up
+        // and down and couldn't be reached. The player counts as the bottom
+        // edge: hide only once the pointer leaves it for somewhere else.
+        const bar = (e.relatedTarget as Element | null)?.closest?.(
+          "[data-read-aloud-bar]",
+        );
+        if (bar && inEdge.current.bottom) {
+          const root = e.currentTarget;
+          bar.addEventListener(
+            "mouseleave",
+            (out) => {
+              const to = (out as MouseEvent).relatedTarget as Node | null;
+              if (to && root.contains(to)) return; // back on the page
+              inEdge.current.bottom = false;
+              hideEdgeSoon("bottom");
+            },
+            { once: true },
+          );
+          if (inEdge.current.top) {
+            inEdge.current.top = false;
+            hideEdgeSoon("top");
+          }
+          return;
+        }
         for (const edge of ["top", "bottom"] as const) {
           if (!inEdge.current[edge]) continue;
           inEdge.current[edge] = false;

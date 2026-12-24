@@ -30,6 +30,14 @@ import { DesktopReaderBar } from "../reader/chrome/DesktopReaderBar";
 import { useMinutesLeft } from "../hooks/useMinutesLeft";
 import { ReaderIconButton } from "../reader/chrome/ReaderIconButton";
 import { BookBody, readingGutter } from "./BookBody";
+import {
+  firstVisibleParagraph,
+  readAloud,
+  startReadAloud,
+  warmReadAloud,
+  stopReadAloud,
+} from "../readAloud/controller";
+import { readerChrome } from "../readAloud/chrome";
 import { ChapterEndCard, ChapterStartLink } from "./ChapterEnd";
 import { PaginatedView, type PaginatedAPI } from "./PaginatedView";
 import {
@@ -183,6 +191,11 @@ export function DesktopReader({
   onDocxModeChange,
   onBack,
 }: Props) {
+  // Load the reading voice now, so listen starts without the model's load.
+  useEffect(() => {
+    void warmReadAloud(book);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book.id]);
   const { tr, dir, locale } = useI18n();
   const scrollRef = useRef<HTMLDivElement>(null);
   const mode = t.readingMode;
@@ -317,6 +330,14 @@ export function DesktopReader({
   const onParagraphChangeRef = useRef(handleParagraphChange);
   onParagraphChangeRef.current = handleParagraphChange;
   const chapter = book.chapters[currentChapter] ?? book.chapters[0];
+  const readAloudOn = readAloud.useSelect((r) => r.active);
+  // While read aloud runs its player stands in for the bottom bar, and
+  // follows it in and out of focus mode (readAloud/chrome.ts).
+  const bottomBarAway = !focus.showBottom;
+  useEffect(() => {
+    readerChrome.set({ barsHidden: bottomBarAway });
+  }, [bottomBarAway]);
+  useEffect(() => () => readerChrome.set({ barsHidden: false }), []);
   const chapterCount = book.chapters.length;
 
   const toggle = (panel: ActivePanel) =>
@@ -997,6 +1018,7 @@ export function DesktopReader({
           it is simply pinned. The reading column pads itself clear of the
           space either way (CHROME_INSET_TOP). */}
       <div
+        data-focus-edge="top"
         style={
           focus.floating ? focus.clip("top", focus.showTop) : focus.pin("top")
         }
@@ -1038,6 +1060,23 @@ export function DesktopReader({
             }
             trailing={
               <>
+                <ReaderIconButton
+                  theme={theme}
+                  icon="headphones"
+                  label={
+                    readAloudOn ? tr("readAloud.stop") : tr("readAloud.start")
+                  }
+                  onClick={() =>
+                    readAloudOn
+                      ? stopReadAloud()
+                      : void startReadAloud(
+                          book,
+                          currentChapter,
+                          firstVisibleParagraph(),
+                        )
+                  }
+                  active={readAloudOn}
+                />
                 <ReaderIconButton
                   theme={theme}
                   icon="focus"
@@ -1384,12 +1423,18 @@ export function DesktopReader({
       <DesktopReaderBar
         theme={theme}
         style={t.readerBar}
+        // While read aloud plays, its player stands in for this bar: it
+        // slides away the way focus mode slides it, and comes back after.
         outer={
-          focus.floating
-            ? focus.clip("bottom", focus.showBottom)
+          focus.floating || readAloudOn
+            ? focus.clip("bottom", focus.showBottom && !readAloudOn)
             : focus.pin("bottom")
         }
-        inner={focus.floating ? focus.slide("bottom", focus.showBottom) : null}
+        inner={
+          focus.floating || readAloudOn
+            ? focus.slide("bottom", focus.showBottom && !readAloudOn)
+            : null
+        }
         slider={<ReaderProgressBar {...progressProps} />}
         bigSlider={
           <ReaderProgressBar

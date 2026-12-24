@@ -55,6 +55,28 @@ export function panelsInContents(style: ReaderBarStyle): ReaderPanel[] {
   return sheetPanels.some((p) => !on.includes(p)) ? sheetPanels : [];
 }
 
+/** Does `style` give read aloud a button of its own? The styles with a
+ *  Progress tab do: the listen button takes that place. */
+export function barHasListen(style: ReaderBarStyle): boolean {
+  return panelsOnBar(style).includes("progress");
+}
+
+/** The Contents sheet's tabs for a reader with read aloud: Contents first,
+ *  Progress second (the listen button took its place on the bar), then
+ *  whatever else the bar leaves off. */
+export function contentsPanels(
+  style: ReaderBarStyle,
+  listen: boolean,
+): ReaderPanel[] {
+  if (!listen) return panelsInContents(style);
+  const on: readonly ReaderPanel[] = panelsOnBar(style).filter(
+    (p) => p !== "progress",
+  );
+  const order: ReaderPanel[] = ["toc", "progress", "highlights"];
+  const tabs = order.filter((p) => p === "toc" || !on.includes(p));
+  return tabs.length >= 2 ? tabs : [];
+}
+
 /** Each panel's icon, as the reader bars draw it. */
 export const PANEL_ICON = {
   toc: "list",

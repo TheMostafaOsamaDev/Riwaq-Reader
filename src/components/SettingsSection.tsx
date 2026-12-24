@@ -53,6 +53,7 @@ export const ZOOM_STEP = 0.1;
 export type CategoryKey =
   | "appearance"
   | "reading"
+  | "readAloud"
   | "general"
   | "downloads"
   | "backup"
@@ -61,6 +62,7 @@ export type CategoryKey =
 export const CATEGORY_ORDER: readonly CategoryKey[] = [
   "appearance",
   "reading",
+  "readAloud",
   "general",
   "downloads",
   "backup",
@@ -73,6 +75,10 @@ export const CATEGORY_META: Record<
 > = {
   appearance: { icon: "sun", labelKey: "settings.section.appearance" },
   reading: { icon: "type", labelKey: "settings.section.reading" },
+  readAloud: {
+    icon: "headphones",
+    labelKey: "settings.section.readAloud",
+  },
   general: { icon: "settings", labelKey: "settings.section.general" },
   downloads: { icon: "download", labelKey: "settings.section.downloads" },
   backup: { icon: "doc", labelKey: "settings.section.backup" },

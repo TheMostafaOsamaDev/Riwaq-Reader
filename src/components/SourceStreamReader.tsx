@@ -85,6 +85,13 @@ import { migrateStorageKey } from "../lib/legacyStorage";
 import { chapterOverlay } from "./sourceChapterStatus";
 import { log as devLog } from "../lib/devLog";
 import { useReseedOnChange } from "../hooks/useReseedOnChange";
+import {
+  readAloud,
+  stopReadAloud,
+  updateReadAloudBook,
+} from "../readAloud/controller";
+import { ReadAloudLayer } from "../readAloud/ReadAloudLayer";
+import { goSettingsCategory } from "../store/navigation";
 
 interface Props {
   theme: Theme;
@@ -659,6 +666,22 @@ export function SourceStreamReader({
     readerThemeSel,
   ]);
 
+  // ── read aloud ─────────────────────────────────────────────────────────
+  // The session reads from the book it was started with; chapters fetched
+  // since then reach it here. Closing the stream ends the session.
+  useEffect(() => {
+    if (book) updateReadAloudBook(book);
+  }, [book]);
+  const bookIdRef = useRef<string | null>(null);
+  bookIdRef.current = book?.id ?? null;
+  useEffect(
+    () => () => {
+      const s = readAloud.state;
+      if (s.active && s.bookId === bookIdRef.current) stopReadAloud();
+    },
+    [],
+  );
+
   // ── reader callbacks ───────────────────────────────────────────────────
   const onChapterChange = useCallback(
     (order: number) => {
@@ -697,6 +720,18 @@ export function SourceStreamReader({
     },
     [book, currentChapter, libraryEntryId, flat],
   );
+
+  // Read aloud moves the page to the paragraph being spoken.
+  const followReadAloud = useCallback(
+    (chapter: number, index: number) => {
+      if (chapter !== currentChapter) onChapterChange(chapter);
+      setResumeParagraph(index);
+      setResumeOffset(0);
+      setJumpNonce((n) => n + 1);
+    },
+    [currentChapter, onChapterChange],
+  );
+  const manageVoices = useCallback(() => goSettingsCategory("readAloud"), []);
 
   const onParagraphChange = useCallback(
     (idx: number, offset?: number) => {
@@ -910,6 +945,13 @@ export function SourceStreamReader({
             onBack={onClose}
           />
         )}
+
+        <ReadAloudLayer
+          theme={readerTheme}
+          currentChapter={currentChapter}
+          onFollow={followReadAloud}
+          onManageVoices={manageVoices}
+        />
 
         {chapterRing.render && (
           <LoadingRing

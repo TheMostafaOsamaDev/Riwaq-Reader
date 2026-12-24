@@ -242,7 +242,9 @@ pub async fn stage_import_file<R: Runtime>(
         let mut hasher = Sha256::new();
 
         loop {
-            let n = reader.read(&mut buf).map_err(|e| format!("read failed: {e}"))?;
+            let n = reader
+                .read(&mut buf)
+                .map_err(|e| format!("read failed: {e}"))?;
             if n == 0 {
                 break;
             }
@@ -425,9 +427,10 @@ pub async fn read_file_range<R: Runtime>(
         return Err(format!("range too large: {length} > {MAX_RANGE}"));
     }
     let file_path = resolve(&app, &path)?;
-    let bytes = tauri::async_runtime::spawn_blocking(move || read_range(&file_path, offset, length))
-        .await
-        .map_err(|e| format!("range read task failed: {e}"))??;
+    let bytes =
+        tauri::async_runtime::spawn_blocking(move || read_range(&file_path, offset, length))
+            .await
+            .map_err(|e| format!("range read task failed: {e}"))??;
     Ok(Response::new(bytes))
 }
 
@@ -435,8 +438,7 @@ pub async fn read_file_range<R: Runtime>(
 /// end of file. Split out from the command so it can be tested without an
 /// `AppHandle`.
 fn read_range(path: &Path, offset: u64, length: u64) -> Result<Vec<u8>, String> {
-    let mut file =
-        File::open(path).map_err(|e| format!("cannot open {}: {e}", path.display()))?;
+    let mut file = File::open(path).map_err(|e| format!("cannot open {}: {e}", path.display()))?;
     file.seek(SeekFrom::Start(offset))
         .map_err(|e| format!("seek to {offset} failed: {e}"))?;
     let mut buf = vec![0u8; length as usize];
@@ -624,4 +626,3 @@ mod tests {
         fs::remove_dir_all(&dir).ok();
     }
 }
-

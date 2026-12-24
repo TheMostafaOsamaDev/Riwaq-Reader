@@ -5,6 +5,7 @@ mod legacy_identity;
 mod notify;
 mod opened;
 mod sources;
+mod tts;
 mod update_leftovers;
 mod updates;
 #[cfg(target_os = "macos")]
@@ -68,21 +69,19 @@ pub fn run() {
     // Fires in the ALREADY-RUNNING instance when a second launch happens,
     // which is how Windows and Linux deliver "Open with" to a live window.
     #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_single_instance::init(
-        |app, argv, _cwd| {
-            opened::push(app, book_paths_from_argv(&argv));
-            // The whole point of this callback firing is that a second
-            // launch handed us a book while Riwaq was already running,
-            // typically behind other windows — the plugin's own documented
-            // usage calls set_focus() here. Without it the import lands in
-            // a window the user can't see and the second process just
-            // exits, so nothing visibly happened.
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
-        },
-    ));
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+        opened::push(app, book_paths_from_argv(&argv));
+        // The whole point of this callback firing is that a second
+        // launch handed us a book while Riwaq was already running,
+        // typically behind other windows — the plugin's own documented
+        // usage calls set_focus() here. Without it the import lands in
+        // a window the user can't see and the second process just
+        // exits, so nothing visibly happened.
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
+    }));
 
     // Desktop-only, for the same reason as the Cargo block above: neither
     // crate is compiled into the Android build. Registered here rather than
@@ -146,8 +145,46 @@ pub fn run() {
             android_update::android_update_can_install,
             android_update::android_update_open_permission,
             android_update::android_update_install,
+            tts::tts_voices,
+            tts::tts_install,
+            tts::tts_cancel_install,
+            tts::tts_delete,
+            tts::tts_assign,
+            tts::tts_storage,
+            tts::tts_clear_cache,
+            tts::tts_synthesize,
+            tts::tts_cancel,
+            tts::tts_edge_voices,
+            tts::tts_warm,
+            tts::tts_release,
         ])
         .setup(|app| {
+            // Unfinished voice installs from a previous run. Off the main
+            // thread: it walks the voices folder.
+            {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || tts::sweep_at_launch(&handle));
+            }
+
+            // TEMP dev hook (remove before commit): run scripts dropped in
+            // $RIWAQ_DEV_EVAL_DIR/eval.js in the main webview.
+            #[cfg(all(debug_assertions, desktop))]
+            if let Some(dir) = std::env::var_os("RIWAQ_DEV_EVAL_DIR") {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    let file = std::path::PathBuf::from(dir).join("eval.js");
+                    loop {
+                        std::thread::sleep(std::time::Duration::from_millis(400));
+                        if let Ok(js) = std::fs::read_to_string(&file) {
+                            let _ = std::fs::remove_file(&file);
+                            if let Some(w) = handle.get_webview_window("main") {
+                                let _ = w.eval(&js);
+                            }
+                        }
+                    }
+                });
+            }
+
             // Mouse or trackpad, for the reader's wheel smoothing.
             #[cfg(target_os = "macos")]
             wheel_device::install(app.handle());
@@ -317,9 +354,10 @@ pub fn run() {
             #[cfg(desktop)]
             if let tauri::RunEvent::WindowEvent { label, event, .. } = &_event {
                 if label == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
-                    let others_visible = _app.webview_windows().iter().any(|(l, w)| {
-                        l != "main" && w.is_visible().unwrap_or(false)
-                    });
+                    let others_visible = _app
+                        .webview_windows()
+                        .iter()
+                        .any(|(l, w)| l != "main" && w.is_visible().unwrap_or(false));
                     if !others_visible {
                         _app.exit(0);
                     }
@@ -352,9 +390,7 @@ pub fn run() {
                         let _ = window.unminimize();
                         let _ = window.show();
                         let _ = window.set_focus();
-                    } else if let Some(config) =
-                        _app.config().app.windows.first().cloned()
-                    {
+                    } else if let Some(config) = _app.config().app.windows.first().cloned() {
                         let _ = tauri::WebviewWindowBuilder::from_config(_app, &config)
                             .and_then(|builder| builder.build());
                     }

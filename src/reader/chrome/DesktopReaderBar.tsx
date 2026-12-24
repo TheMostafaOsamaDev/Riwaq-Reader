@@ -72,6 +72,7 @@ export function DesktopReaderBar(props: DesktopReaderBarProps) {
   return (
     <div
       data-desktop-reader-bar={style}
+      data-focus-edge="bottom"
       // A floating style's window spans the whole edge but shows only a few
       // controls; the rest of it must not swallow clicks meant for the text.
       style={floating ? { ...outer, pointerEvents: "none" } : outer}

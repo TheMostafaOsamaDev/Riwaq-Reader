@@ -7,6 +7,14 @@ import type {
 } from "react";
 import { Icon } from "./Icon";
 import { BookBody, readingGutter } from "./BookBody";
+import {
+  firstVisibleParagraph,
+  readAloud,
+  startReadAloud,
+  warmReadAloud,
+  stopReadAloud,
+} from "../readAloud/controller";
+import { readerChrome } from "../readAloud/chrome";
 import { ChapterEndCard, ChapterStartLink } from "./ChapterEnd";
 import { jumpScrollTop } from "./scrollJump";
 import { ChapterProgressBar } from "./ChapterProgressBar";
@@ -24,7 +32,7 @@ import {
 } from "../reader/chrome/ReaderProgressBar";
 import { ReaderBottomBar } from "../reader/chrome/ReaderBottomBar";
 import { PanelSwitcher } from "../reader/chrome/PanelSwitcher";
-import { panelsInContents } from "../reader/chrome/barStyles";
+import { barHasListen, contentsPanels } from "../reader/chrome/barStyles";
 import { useMinutesLeft } from "../hooks/useMinutesLeft";
 import { FocusRail } from "../reader/chrome/FocusRail";
 import { useProgressRails } from "../reader/chrome/useProgressRails";
@@ -380,6 +388,11 @@ export function MobileReader({
   // while it is up, and the only way in clears it on the way out, so it has
   // always left the tree before it can be asked for again.
   const [pillUp, setPillUp] = useState(false);
+  // Load the reading voice now, so listen starts without the model's load.
+  useEffect(() => {
+    void warmReadAloud(book);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book.id]);
   useEffect(() => {
     if (!pillUp) return;
     const id = window.setTimeout(() => setPillUp(false), FOCUS_TOAST_MS);
@@ -575,6 +588,18 @@ export function MobileReader({
   }, [currentChapter, book.id]);
 
   const chapter = book.chapters[currentChapter] ?? book.chapters[0];
+  const readAloudOn = readAloud.useSelect((r) => r.active);
+  // While read aloud runs its player stands in for the bottom bar, and
+  // follows these bars in and out (readAloud/chrome.ts).
+  useEffect(() => {
+    readerChrome.set({ barsHidden: chromeHidden });
+  }, [chromeHidden]);
+  useEffect(() => () => readerChrome.set({ barsHidden: false }), []);
+  const bottomBarHidden = chromeHidden || readAloudOn;
+  const toggleListen = () =>
+    readAloudOn
+      ? stopReadAloud()
+      : void startReadAloud(book, currentChapter, firstVisibleParagraph());
   const chapterCount = book.chapters.length;
 
   // Chapter landmarks and the bar's own position. The fraction is
@@ -1236,6 +1261,17 @@ export function MobileReader({
                 than stepping back through history. */}
           <Icon name="home" size={16} />
         </button>
+        {/* With the bottom bar given over to read aloud's player, the two
+            panels a listener still reaches for move up here. */}
+        {readAloudOn && (
+          <button
+            onClick={() => setSheet("toc")}
+            style={{ ...mobileTab(theme), width: 36, height: 36 }}
+            aria-label={tr("reader.toc")}
+          >
+            <Icon name="list" size={16} />
+          </button>
+        )}
         <div
           style={{
             flex: 1,
@@ -1283,6 +1319,39 @@ export function MobileReader({
 
               36px of ink, 44px of target. The negative margin gives back the
               8px the padding takes, so the row's metrics are unchanged. */}
+        {/* Read aloud lives on the bottom bar where the style has room
+            for it (in Progress's place); the floating styles keep it here. */}
+        {readAloudOn && (
+          <button
+            onClick={() => setSheet("settings")}
+            style={{ ...mobileTab(theme), width: 36, height: 36 }}
+            aria-label={tr("reader.settings")}
+          >
+            <Icon name="type" size={16} />
+          </button>
+        )}
+        {!barHasListen(t.readerBar) && (
+          <button
+            onClick={toggleListen}
+            aria-label={
+              readAloudOn ? tr("readAloud.stop") : tr("readAloud.start")
+            }
+            aria-pressed={readAloudOn}
+            style={{
+              ...mobileTab(theme),
+              width: 36,
+              height: 36,
+              padding: 4,
+              margin: -4,
+              marginInlineEnd: 4,
+              boxSizing: "content-box",
+              flexShrink: 0,
+              opacity: readAloudOn ? 1 : undefined,
+            }}
+          >
+            <Icon name="headphones" size={16} />
+          </button>
+        )}
         <button
           onClick={() => {
             setFocusOn(true);
@@ -1453,14 +1522,14 @@ export function MobileReader({
       <ReaderBottomBar
         theme={theme}
         style={t.readerBar}
-        hidden={chromeHidden}
+        hidden={bottomBarHidden}
         frame={{
           position: "absolute",
           bottom: 0,
           left: 0,
           right: 0,
           zIndex: Z.readerChrome,
-          ...phoneBarMotion("bottom", chromeHidden, reduced),
+          ...phoneBarMotion("bottom", bottomBarHidden, reduced),
         }}
         slider={
           <ReaderProgressBar
@@ -1520,6 +1589,7 @@ export function MobileReader({
         onOpen={setSheet}
         showProgress={showProgress}
         onToggleProgress={() => setShowProgress((s) => !s)}
+        listen={{ active: readAloudOn, onToggle: toggleListen }}
       />
 
       {/* Sheet stays mounted while it animates out — pass `open` so it
@@ -1543,7 +1613,7 @@ export function MobileReader({
       >
         <PanelSwitcher
           theme={theme}
-          panels={panelsInContents(t.readerBar)}
+          panels={contentsPanels(t.readerBar, true)}
           active={sheet}
           onSelect={setSheet}
         />

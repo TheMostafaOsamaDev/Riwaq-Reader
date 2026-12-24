@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { isImageItem, type ChapterItem, type EpubChapter } from "../epub/types";
+import { visibleParagraphs } from "../epub/visibleParagraphs";
 import { chapterImageSrcFor, type Highlight } from "../store/library";
 import { ensureEpubImages } from "../store/epubImages";
 import { open as openLightbox } from "../store/lightbox";
@@ -184,22 +185,9 @@ export function BookBody({
 
   const imageUrls = useChapterImageUrls(bookId, chapter.paragraphs);
 
-  // Drop the first paragraph if it's just the chapter title repeated — many
-  // EPUBs include an <h1>/<h2> with the title as the first block element.
-  // We track each kept paragraph's *original* index so highlights anchored
-  // to chapter.paragraphs[i] resolve to the same paragraph after filtering.
-  // Image items at index 0 always pass through — those are figures, not
-  // duplicate titles.
-  const paragraphs = useMemo(() => {
-    const normalizedTitle = chapter.title.trim().toLowerCase();
-    return chapter.paragraphs
-      .map((p, originalIndex) => ({ p, originalIndex }))
-      .filter(({ p, originalIndex }) => {
-        if (originalIndex !== 0) return true;
-        if (isImageItem(p)) return true;
-        return p.text.trim().toLowerCase() !== normalizedTitle;
-      });
-  }, [chapter]);
+  // The title-echo filter lives in visibleParagraphs so read aloud uses the
+  // same list; each kept paragraph carries its original index for highlights.
+  const paragraphs = useMemo(() => visibleParagraphs(chapter), [chapter]);
 
   // Bucket the chapter's highlights by paragraph index once so each
   // paragraph render is O(matches) instead of O(highlights). Memoised
