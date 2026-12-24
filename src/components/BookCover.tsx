@@ -7,6 +7,7 @@ import {
   Z_LOCAL,
 } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
+import { Icon } from "./Icon";
 
 interface Props {
   title: string;
@@ -32,6 +33,8 @@ interface Props {
    *  clear of the top-start "NEW" badge and the bottom-start format pill. Kept
    *  as a generic slot so BookCover stays decoupled from the sources system. */
   cornerMarker?: ReactNode;
+  /** A heart in the bottom-end corner, the one the other marks leave free. */
+  favorite?: boolean;
 }
 
 export const BOOK_COVER_DIMS = {
@@ -49,6 +52,7 @@ export function BookCover({
   fluid = false,
   badge,
   cornerMarker,
+  favorite = false,
 }: Props) {
   const { tr } = useI18n();
   const cornerMarkerEl = cornerMarker ? (
@@ -84,6 +88,28 @@ export function BookCover({
       }}
     >
       {badge}
+    </span>
+  ) : null;
+  const heartEl = favorite ? (
+    <span
+      role="img"
+      aria-label={tr("sidebar.favorites")}
+      style={{
+        position: "absolute",
+        bottom: 6,
+        insetInlineEnd: 6,
+        width: 22,
+        height: 22,
+        borderRadius: "50%",
+        // Dark behind white, so it reads on any cover art.
+        background: "rgba(0,0,0,0.58)",
+        color: "#fff",
+        display: "grid",
+        placeItems: "center",
+        pointerEvents: "none",
+      }}
+    >
+      <Icon name="heart" size={12} fill="currentColor" />
     </span>
   ) : null;
   const { w, h } = BOOK_COVER_DIMS[size];
@@ -138,6 +164,7 @@ export function BookCover({
         />
         {cornerMarkerEl}
         {badgeEl}
+        {heartEl}
       </div>
     );
   }
@@ -247,6 +274,7 @@ export function BookCover({
       </div>
       {cornerMarkerEl}
       {badgeEl}
+      {heartEl}
     </div>
   );
 }

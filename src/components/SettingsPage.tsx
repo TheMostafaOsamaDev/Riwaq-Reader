@@ -45,6 +45,14 @@ import { ReadAloudSettings } from "../readAloud/ReadAloudSettings";
 import { HeroStyleField } from "./HeroStyleField";
 import { HomeBarField, ReaderBarField } from "./BarStyleField";
 import { Spinner } from "./Spinner";
+import {
+  activity,
+  clearActivity,
+  loadActivity,
+} from "../profile/activityStore";
+import { historyDocument } from "../profile/exportHistory";
+import { loadProfile, profile, updateProfile } from "../profile/profileStore";
+import { listBooks } from "../store/library";
 import { DEFAULT_TWEAKS } from "../hooks/useTweaks";
 import { copyText } from "../lib/clipboard";
 import { readPreviousLaunch } from "../lib/diagnostics/breadcrumbs";
@@ -60,7 +68,8 @@ import {
   Z,
 } from "../styles/tokens";
 import { back, goSettingsCategory } from "../store/navigation";
-import { homeBarSidePagesNeedBack } from "../reader/chrome/barStyles";
+import { settingsSearch } from "../store/settingsSearch";
+import { SettingsSearchBox } from "./SettingsNav";
 import type { Tweaks } from "../types/reader";
 import type { UiLangPref } from "../i18n";
 import { useI18n } from "../i18n/useI18n";
@@ -70,7 +79,6 @@ import { SettingsUpdateCard } from "./update/SettingsUpdateCard";
 import { DesktopSettingsUpdateCard } from "./update/DesktopSettingsUpdateCard";
 import { useAndroidUpdateSelect } from "../store/androidUpdate";
 import { showsMobileDataSetting } from "../store/updateFlow";
-import { SIDEBAR_ROW_PAD_INLINE, sidebarFrame } from "./sidebarFrame";
 
 const REPO_URL = "https://github.com/TheMostafaOsamaDev/Riwaq-Reader";
 const LICENSE_URL =
@@ -126,25 +134,20 @@ export function SettingsPage({
   const isAr = locale === "ar";
   const reduced = useReducedMotion();
 
-  // Desktop always shows a category, kept here. On the phone the open
-  // section lives in the navigation history instead (null = the category
-  // list), so the back gesture steps from a section to the list — and the
-  // home shell slides between them — rather than leaving Settings.
-  const [ownCategory, setOwnCategory] = useState<CategoryKey>("appearance");
-  const navCategory: CategoryKey | null =
+  // The open section lives in the navigation history (null = none picked: the
+  // phone's category list). There each one is an entry, so the back gesture
+  // steps from a section to the list, and the home shell slides between them.
+  // On desktop the sidebar replaces the entry instead: Back leaves Settings.
+  const activeCategory: CategoryKey | null =
     category && (CATEGORY_ORDER as readonly string[]).includes(category)
       ? (category as CategoryKey)
       : null;
-  const activeCategory = isMobile ? navCategory : ownCategory;
-  const setActiveCategory = (c: CategoryKey | null) => {
-    if (!isMobile) {
-      if (c !== null) setOwnCategory(c);
-    } else if (c === null) back();
-    else goSettingsCategory(c);
-  };
-  const [query, setQuery] = useState("");
+  const query = settingsSearch.useSelect((s) => s.query);
+  useEffect(() => () => settingsSearch.set({ query: "" }), []);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
+  const trackReading = profile.useSelect((s) => s.data.track);
   const [version, setVersion] = useState<string>("");
   /** Which diagnostics action is in flight, or null. Assembling the bundle
    *  reads every retained session file over the IPC bridge, so both actions
@@ -205,6 +208,43 @@ export function SettingsPage({
     } catch (e) {
       console.error("settings import failed", e);
       notify("error", tr("settings.importError"));
+    }
+  };
+
+  const exportHistory = async () => {
+    try {
+      const { save } = await import("@tauri-apps/plugin-dialog");
+      const path = await save({
+        defaultPath: "riwaq-reading-history.json",
+        filters: [{ name: "JSON", extensions: ["json"] }],
+      });
+      if (!path) return;
+      await Promise.all([loadActivity(), loadProfile()]);
+      if (!activity.state.loaded || !profile.state.loaded) {
+        throw new Error("the reading history could not be read");
+      }
+      const doc = historyDocument(
+        activity.state.log,
+        profile.state.data,
+        await listBooks(),
+      );
+      const { writeTextFile } = await import("@tauri-apps/plugin-fs");
+      await writeTextFile(path, JSON.stringify(doc, null, 2));
+      notify("info", tr("settings.history.exportDone"));
+    } catch (e) {
+      console.error("reading history export failed", e);
+      notify("error", tr("settings.history.exportError"));
+    }
+  };
+
+  const clearHistory = async () => {
+    setClearOpen(false);
+    try {
+      await clearActivity();
+      notify("info", tr("settings.history.cleared"));
+    } catch (e) {
+      console.error("clearing the reading history failed", e);
+      notify("error", tr("settings.history.clearError"));
     }
   };
 
@@ -640,8 +680,64 @@ export function SettingsPage({
           />
         ),
       },
-      // Last in the category on purpose: the only destructive action here,
-      // kept apart from the ordinary backup rows above.
+      {
+        id: "trackReading",
+        label: tr("settings.history.track"),
+        node: (
+          <Field label={tr("settings.history.track")} theme={theme}>
+            <SegRow<"on" | "off">
+              theme={theme}
+              value={trackReading ? "on" : "off"}
+              onChange={(v) =>
+                void updateProfile({ track: v === "on" }).catch(() =>
+                  notify("error", tr("profile.saveError")),
+                )
+              }
+              options={[
+                { value: "on", label: tr("settings.on") },
+                { value: "off", label: tr("settings.off") },
+              ]}
+            />
+            <p
+              style={{
+                margin: "8px 2px 0",
+                fontSize: 10.5,
+                color: theme.muted,
+                lineHeight: 1.5,
+              }}
+            >
+              {tr("settings.history.trackHint")}
+            </p>
+          </Field>
+        ),
+      },
+      {
+        id: "exportHistory",
+        label: tr("settings.history.export"),
+        node: (
+          <ActionRow
+            theme={theme}
+            icon={<Icon name="chart" size={16} />}
+            label={tr("settings.history.export")}
+            onClick={exportHistory}
+          />
+        ),
+      },
+      // The destructive actions come last, apart from the ordinary backup rows
+      // above.
+      {
+        id: "clearHistory",
+        label: tr("settings.history.clear"),
+        node: (
+          <ActionRow
+            theme={theme}
+            icon={<Icon name="clock" size={16} />}
+            label={tr("settings.history.clear")}
+            onClick={() => setClearOpen(true)}
+            danger
+          />
+        ),
+      },
       {
         id: "reset",
         label: tr("settings.resetSettings"),
@@ -920,56 +1016,14 @@ export function SettingsPage({
     </div>
   );
 
-  const searchBox = (
-    <div
-      style={{ position: "relative", display: "flex", alignItems: "center" }}
-    >
-      <span
-        style={{
-          position: "absolute",
-          insetInlineStart: 11,
-          display: "flex",
-          color: theme.muted,
-          pointerEvents: "none",
-        }}
-      >
-        <Icon name="search" size={15} />
-      </span>
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={tr("settings.search")}
-        aria-label={tr("settings.search")}
-        style={{
-          width: "100%",
-          boxSizing: "border-box",
-          paddingInlineStart: 34,
-          paddingInlineEnd: 12,
-          paddingTop: 9,
-          paddingBottom: 9,
-          borderRadius: 10,
-          border: `1px solid ${theme.rule}`,
-          background: theme.bg,
-          color: theme.ink,
-          fontFamily: FONT_STACKS.sans,
-          fontSize: 13,
-          outline: "none",
-        }}
-      />
-    </div>
-  );
-
   // ── mobile: drill-down ────────────────────────────────────────────────────
   if (isMobile) {
     const inCategory = activeCategory !== null;
     return (
       <Shell theme={theme} isAr={isAr}>
         {!inCategory ? (
-          // The tab's root. On the switch bar Settings is a side-trip, so it
-          // carries a back arrow that returns to whatever home you opened it
-          // from; on the raised and expanding bars Settings is a tab the
-          // bottom bar switches to directly, so it shows a plain title — no
-          // back arrow, since there is nothing to return "up" to.
+          // Settings' root. It opens from Profile (or from a book), so it
+          // always carries a back arrow to where it was opened.
           <div
             style={{
               display: "flex",
@@ -980,27 +1034,25 @@ export function SettingsPage({
               flexShrink: 0,
             }}
           >
-            {homeBarSidePagesNeedBack(t.homeBar) && (
-              <button
-                onClick={onClose}
-                aria-label={tr("common.back")}
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 17,
-                  border: `0.5px solid ${theme.rule}`,
-                  background: theme.bg,
-                  color: theme.ink,
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0,
-                }}
-              >
-                <Icon name="arrowL" size={16} className="rtl-flip-x" />
-              </button>
-            )}
+            <button
+              onClick={onClose}
+              aria-label={tr("common.back")}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 17,
+                border: `0.5px solid ${theme.rule}`,
+                background: theme.bg,
+                color: theme.ink,
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+              }}
+            >
+              <Icon name="arrowL" size={16} className="rtl-flip-x" />
+            </button>
             <h1
               style={{
                 ...PHONE_TAB_TITLE,
@@ -1016,7 +1068,7 @@ export function SettingsPage({
             theme={theme}
             isAr={isAr}
             title={tr(CATEGORY_META[activeCategory].labelKey)}
-            onBack={() => setActiveCategory(null)}
+            onBack={back}
           />
         )}
         <div
@@ -1038,7 +1090,9 @@ export function SettingsPage({
               </div>
             ) : (
               <>
-                <div style={{ marginBottom: 16 }}>{searchBox}</div>
+                <div style={{ marginBottom: 16 }}>
+                  <SettingsSearchBox theme={theme} />
+                </div>
                 {searching
                   ? searchResults
                   : card(
@@ -1048,7 +1102,7 @@ export function SettingsPage({
                           theme={theme}
                           icon={CATEGORY_META[c].icon}
                           label={tr(CATEGORY_META[c].labelKey)}
-                          onClick={() => setActiveCategory(c)}
+                          onClick={() => goSettingsCategory(c)}
                         />
                       )),
                     )}
@@ -1061,141 +1115,43 @@ export function SettingsPage({
     );
   }
 
-  // ── desktop: morphing rail + content ──────────────────────────────────────
+  // ── desktop: a page of the library's shell. The sections and the search are
+  // in the sidebar (SettingsNav); this is the open section. ────────────────
   const displayCategory: CategoryKey = activeCategory ?? "appearance";
   return (
     <Shell theme={theme} isAr={isAr}>
-      <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
-        {/* rail — the library sidebar's own frame (sidebarFrame), so the
-            Library ↔ Settings crossfade reads as one panel whose contents
-            change. Its rows hold still: the page fade is the only motion. A staggered per-row slide here used
-            to show each row at rest during its delay, blank it, and slide it
-            back — the rows flickered and shook one after another. */}
-        <aside
-          style={{
-            ...sidebarFrame(theme),
-            paddingInline: SIDEBAR_ROW_PAD_INLINE,
-            gap: 10,
-            overflowY: "auto",
-          }}
-        >
-          <button
-            onClick={onClose}
-            aria-label={tr("common.back")}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              padding: "8px 10px",
-              border: "none",
-              background: "transparent",
-              color: theme.muted,
-              cursor: "pointer",
-              fontFamily: FONT_STACKS.sans,
-              fontSize: 12.5,
-              fontWeight: 600,
-              borderRadius: 8,
-              textAlign: "start",
-            }}
-          >
-            <Icon name="arrowL" size={16} className="rtl-flip-x" />
-            {tr("common.back")}
-          </button>
-          {searchBox}
-          <nav style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            {CATEGORY_ORDER.map((c) => (
-              <button
-                key={c}
-                onClick={() => {
-                  setActiveCategory(c);
-                  setQuery("");
-                }}
-                aria-pressed={!searching && c === displayCategory}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 11,
-                  padding: "9px 12px",
-                  border: "none",
-                  borderRadius: 10,
-                  background:
-                    !searching && c === displayCategory
-                      ? theme.ink
-                      : "transparent",
-                  color:
-                    !searching && c === displayCategory
-                      ? theme.paper
-                      : theme.ink,
-                  fontWeight: !searching && c === displayCategory ? 600 : 500,
-                  fontSize: 13.5,
-                  fontFamily: FONT_STACKS.sans,
-                  cursor: "pointer",
-                  textAlign: "start",
-                }}
-              >
-                <span
-                  style={{
-                    display: "flex",
-                    color:
-                      !searching && c === displayCategory
-                        ? theme.paper
-                        : theme.muted,
-                  }}
-                >
-                  <Icon name={CATEGORY_META[c].icon} size={18} />
-                </span>
-                {tr(CATEGORY_META[c].labelKey)}
-              </button>
-            ))}
-          </nav>
-        </aside>
-
-        {/* content — inset so it sits where it did when the page carried a
-            16px padding; the scroller inside keeps its own edge. */}
+      <div ref={scrollRef} style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
         <div
           style={{
-            flex: 1,
-            minWidth: 0,
-            display: "flex",
-            flexDirection: "column",
-            paddingBlock: 16,
-            paddingInlineStart: 8,
-            paddingInlineEnd: 16,
+            maxWidth: 760,
+            margin: "0 auto",
+            padding: "28px 28px 60px",
           }}
         >
-          <div
-            ref={scrollRef}
-            style={{ flex: 1, minHeight: 0, overflowY: "auto" }}
+          <h1
+            style={{
+              margin: "0 0 18px",
+              fontSize: 24,
+              fontWeight: 500,
+              lineHeight: 1.3,
+            }}
           >
+            {tr(
+              searching
+                ? "sidebar.settings"
+                : CATEGORY_META[displayCategory].labelKey,
+            )}
+          </h1>
+          {searching ? (
+            searchResults
+          ) : (
             <div
-              style={{
-                maxWidth: 640,
-                margin: "0 auto",
-                padding: "6px 8px 60px",
-              }}
+              key={displayCategory}
+              className={reduced ? undefined : "riwaq-settings-content-in"}
             >
-              {searching ? (
-                searchResults
-              ) : (
-                <div
-                  key={displayCategory}
-                  className={reduced ? undefined : "riwaq-settings-content-in"}
-                >
-                  <SectionHeader
-                    theme={theme}
-                    label={tr(CATEGORY_META[displayCategory].labelKey)}
-                    icon={
-                      <Icon
-                        name={CATEGORY_META[displayCategory].icon}
-                        size={13}
-                      />
-                    }
-                  />
-                  {card(renderEntries(entriesByCat[displayCategory]))}
-                </div>
-              )}
+              {card(renderEntries(entriesByCat[displayCategory]))}
             </div>
-          </div>
+          )}
         </div>
       </div>
       {overlays()}
@@ -1223,6 +1179,23 @@ export function SettingsPage({
                 setResetOpen(false);
               }}
               onCancel={() => setResetOpen(false)}
+            />
+          )}
+        </AnimatedDialog>
+        <AnimatedDialog
+          open={clearOpen}
+          onScrimClick={() => setClearOpen(false)}
+          zIndex={Z.dialogAbove}
+        >
+          {clearOpen && (
+            <ConfirmDialog
+              theme={theme}
+              title={tr("settings.history.clearTitle")}
+              message={tr("settings.history.clearBody")}
+              confirmLabel={tr("settings.history.clearConfirm")}
+              cancelLabel={tr("common.cancel")}
+              onConfirm={() => void clearHistory()}
+              onCancel={() => setClearOpen(false)}
             />
           )}
         </AnimatedDialog>

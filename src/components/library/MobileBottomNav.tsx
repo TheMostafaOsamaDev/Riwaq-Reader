@@ -25,6 +25,8 @@ import {
 } from "../../hooks/useSlidingIndicator";
 import { useReducedMotion } from "../../styles/motion";
 import { ACCENT, Z_LOCAL } from "../../styles/tokens";
+import { profile } from "../../profile/profileStore";
+import { ProfilePicture } from "../profile/ProfilePicture";
 
 export interface MobileBottomNavProps {
   theme: Theme;
@@ -35,17 +37,17 @@ export interface MobileBottomNavProps {
   onSetStore: () => void;
   onOpenQueue: () => void;
   onImport: () => void;
-  onOpenSettings: () => void;
+  onOpenProfile: () => void;
   /** Which bar to draw (Settings ▸ Appearance). The default when omitted. */
   style?: HomeBarStyle;
   /** The Library tab: the whole library, from any other tab. */
   onGoLibrary: () => void;
-  /** The tab on screen. Downloads and Settings are tabs of the phone shell
+  /** The tab on screen. Downloads and Profile are tabs of the phone shell
    *  too, so this cannot be worked out from `tab` alone. */
   current: NavKey;
   /** Which of the two home tabs — the library or the store — the user is on,
    *  or will return to. Unlike `current`, this stays put while Downloads or
-   *  Settings is open, so the switch bar keeps its toggle on the right side
+   *  Profile is open, so the switch bar keeps its toggle on the right side
    *  instead of emptying out. */
   homeTab: "library" | "store";
 }
@@ -175,25 +177,26 @@ export function activeJobCount(s: { jobs: { status: string }[] }): number {
 // is the same NavFabButton, wherever it sits). The styles without an import
 // button here put it in the header instead — see MobileLibrary.
 
-export type NavKey = "library" | "store" | "downloads" | "settings";
+/** "profile" holds Settings too, which opens from it. */
+export type NavKey = "library" | "store" | "downloads" | "profile";
 /** The four destinations, in bar order. */
 const NAV_KEYS: readonly NavKey[] = [
   "library",
   "store",
   "downloads",
-  "settings",
+  "profile",
 ];
 const NAV_ICON = {
   library: "book",
   store: "globe",
   downloads: "download",
-  settings: "settings",
+  profile: "person",
 } as const;
 const NAV_LABEL = {
   library: "sidebar.library",
   store: "sidebar.store",
   downloads: "sidebar.downloads",
-  settings: "sidebar.settings",
+  profile: "sidebar.profile",
 } as const;
 
 type HomeBarNav = ReturnType<typeof useHomeBarNav>;
@@ -220,13 +223,13 @@ function useHomeBarNav(p: MobileBottomNavProps) {
     else if (k === "store") {
       if (p.current !== "store") p.onSetStore();
     } else if (k === "downloads") p.onOpenQueue();
-    else p.onOpenSettings();
+    else p.onOpenProfile();
   };
   const { tr } = useI18n();
-  /** The button's accessible name; Settings says when an update waits. */
+  /** The button's accessible name; Profile says when an update waits. */
   const aria = (k: NavKey) =>
-    k === "settings" && updateDot
-      ? tr("sidebar.settingsUpdate")
+    k === "profile" && updateDot
+      ? tr("sidebar.profileUpdate")
       : tr(NAV_LABEL[k]);
   return { act, isActive, aria, updateDot, queued };
 }
@@ -280,7 +283,7 @@ function Marks({
       </span>
     );
   }
-  if (k === "settings" && updateDot) {
+  if (k === "profile" && updateDot) {
     return (
       <span
         data-update-dot
@@ -313,9 +316,14 @@ function NavGlyph({
   nav: HomeBarNav;
   size?: number;
 }) {
+  const pictureSrc = profile.useSelect((s) => s.pictureSrc);
   return (
     <span style={{ position: "relative", display: "inline-flex" }}>
-      <Icon name={NAV_ICON[k]} size={size} />
+      {k === "profile" && pictureSrc ? (
+        <ProfilePicture src={pictureSrc} size={size + 5} />
+      ) : (
+        <Icon name={NAV_ICON[k]} size={size} />
+      )}
       <Marks
         theme={theme}
         k={k}
@@ -531,18 +539,18 @@ function RaisedNav(p: MobileBottomNavProps) {
         <span aria-hidden>{tr("library.nav.add")}</span>
       </span>
       {tab("downloads")}
-      {tab("settings")}
+      {tab("profile")}
     </nav>
   );
 }
 
 /** Your books or books to get: one big two-way switch, with Downloads and
- *  Settings either side. The thumb springs across like a physical switch.
+ *  Profile either side. The thumb springs across like a physical switch.
  *  Import lives in the header.
  *
- *  Downloads and Settings are side-trips, not a third and fourth home: while
+ *  Downloads and Profile are side-trips, not a third and fourth home: while
  *  one of them is open the switch keeps its thumb on the library/store side
- *  you came from (`homeTab`), so it reads as "you are in Settings, with the
+ *  you came from (`homeTab`), so it reads as "you are in Profile, with the
  *  Store behind you" rather than emptying out. Tapping the side button again,
  *  the other side-button, or either half of the switch leaves for that
  *  destination; the system Back (or the page's own back arrow) returns you to
@@ -559,7 +567,7 @@ function SwitchNav(p: MobileBottomNavProps) {
     : nav.isActive("library")
       ? "library"
       : p.homeTab;
-  // Is a home tab what's actually on screen? When not (Downloads/Settings),
+  // Is a home tab what's actually on screen? When not (Downloads/Profile),
   // the thumb steps back to a quiet outline so the filled side button is the
   // single "you are here", and the thumb only marks where Back will land.
   const homeIsCurrent = nav.isActive("library") || nav.isActive("store");
@@ -690,7 +698,7 @@ function SwitchNav(p: MobileBottomNavProps) {
           );
         })}
       </div>
-      {side("settings")}
+      {side("profile")}
     </nav>
   );
 }

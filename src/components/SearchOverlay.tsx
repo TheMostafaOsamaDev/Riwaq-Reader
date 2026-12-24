@@ -41,6 +41,7 @@ interface Props {
   onOpen: (id: string) => void;
   setTab: (t: LibraryTab) => void;
   setQuery: (q: string) => void;
+  onOpenProfile: () => void;
   onOpenSettings: () => void;
   onOpenQueue: () => void;
   /** Open a source's page in the Store (from the Websites results). */
@@ -59,16 +60,20 @@ const JUMPS: {
     | "reading"
     | "finished"
     | "wishlist"
+    | "favorites"
     | "store"
     | "downloads"
+    | "profile"
     | "settings";
 }[] = [
   { key: "sidebar.library", icon: "grid", go: "all" },
   { key: "sidebar.reading", icon: "book", go: "reading" },
   { key: "sidebar.finished", icon: "check", go: "finished" },
   { key: "sidebar.wishlist", icon: "bookmark", go: "wishlist" },
+  { key: "sidebar.favorites", icon: "heart", go: "favorites" },
   { key: "sidebar.store", icon: "globe", go: "store" },
   { key: "sidebar.downloads", icon: "download", go: "downloads" },
+  { key: "sidebar.profile", icon: "person", go: "profile" },
   { key: "sidebar.settings", icon: "settings", go: "settings" },
 ];
 
@@ -80,6 +85,7 @@ export function SearchOverlay({
   onOpen,
   setTab,
   setQuery,
+  onOpenProfile,
   onOpenSettings,
   onOpenQueue,
   onOpenStoreSource,
@@ -155,6 +161,7 @@ export function SearchOverlay({
 
   const jump = (go: (typeof JUMPS)[number]["go"]) => {
     if (go === "downloads") onOpenQueue();
+    else if (go === "profile") onOpenProfile();
     else if (go === "settings") onOpenSettings();
     else setTab(go);
     onClose();

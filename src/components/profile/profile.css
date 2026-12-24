@@ -1,0 +1,1039 @@
+/* The Profile page, its Favorites page and their dialogs. The theme arrives as
+   custom properties set on .pf (see ProfileRoot), so one sheet serves all four
+   themes; .pf-phone switches to the phone layout, which is decided in JS like
+   everywhere else in the app. No color-mix() or container units: macOS 11's
+   webview has neither. */
+.pf {
+  color: var(--pf-ink);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.pf *,
+.pf *::before {
+  box-sizing: border-box;
+}
+/* :where, so any class below can still set a margin. */
+:where(.pf) :where(h1, h2, h3, p, dl, dd, dt) {
+  margin: 0;
+}
+.pf button {
+  font: inherit;
+  color: inherit;
+}
+.pf .pf-plain {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: start;
+  cursor: pointer;
+}
+.pf :focus-visible {
+  outline: 2px solid var(--pf-accent);
+  outline-offset: 2px;
+}
+.pf-num {
+  font-variant-numeric: tabular-nums;
+}
+.pf-muted {
+  color: var(--pf-muted);
+}
+.pf-page {
+  height: 100%;
+  overflow: hidden auto;
+}
+.pf-wrap {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 12px 28px 64px;
+}
+.pf-phone .pf-wrap {
+  padding: 0 20px calc(28px + var(--home-bar-inset, 0px));
+}
+
+/* ── header ── */
+.pf-cover {
+  height: 216px;
+  border-radius: 16px;
+  overflow: hidden;
+  position: relative;
+  background: var(--pf-chrome);
+}
+.pf-phone .pf-cover {
+  height: 190px;
+  border-radius: 0;
+  margin: 0 -20px;
+}
+.pf-art {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+.pf .pf-on-cover {
+  position: absolute;
+  top: 14px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 15, 10, 0.62);
+  color: #fff;
+  cursor: pointer;
+}
+.pf-who {
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+  padding: 0 24px;
+  margin-top: -46px;
+  position: relative;
+}
+.pf-ava {
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  border: 5px solid var(--pf-bg);
+  background: var(--pf-ink);
+  color: var(--pf-paper);
+  overflow: hidden;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-size: 44px;
+}
+.pf-ava img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.pf-id {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 6px;
+}
+.pf-id h1 {
+  font-size: 27px;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.pf-acts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.pf-who .pf-acts {
+  padding-bottom: 8px;
+  flex-wrap: nowrap;
+}
+/* phone: picture, name and Edit centred under the cover */
+.pf-phone .pf-who {
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  margin-top: -52px;
+  text-align: center;
+}
+.pf-phone .pf-ava {
+  width: 104px;
+  height: 104px;
+  font-size: 38px;
+}
+.pf-phone .pf-id {
+  flex: none;
+  width: 100%;
+  padding: 10px 0 0;
+}
+.pf-phone .pf-id h1 {
+  font-size: 23px;
+}
+.pf-phone .pf-who .pf-acts {
+  padding: 16px 0 0;
+}
+
+/* ── sections ── */
+.pf-section {
+  margin-top: 44px;
+}
+.pf-phone .pf-section {
+  margin-top: 36px;
+}
+.pf-hd {
+  display: flex;
+  align-items: center;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  min-height: 36px;
+}
+.pf-hd h2 {
+  font-size: 19px;
+  font-weight: 500;
+  flex: 1;
+}
+.pf h3 {
+  font-size: 14px;
+  font-weight: 500;
+}
+.pf .pf-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-weight: 500;
+  cursor: pointer;
+}
+.pf-phone .pf-link {
+  min-height: 44px;
+}
+.pf .pf-round {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.pf-phone .pf-round {
+  width: 44px;
+  height: 44px;
+}
+.pf .pf-round:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+@media (hover: hover) {
+  .pf .pf-link:hover,
+  .pf .pf-round:hover:enabled,
+  .pf .pf-row:hover {
+    background: var(--pf-hover);
+  }
+}
+.pf-seg {
+  display: flex;
+  background: var(--pf-chrome);
+  border: 1px solid var(--pf-rule);
+  border-radius: 10px;
+  padding: 3px;
+}
+.pf .pf-seg button {
+  border: 0;
+  background: none;
+  padding: 5px 14px;
+  border-radius: 7px;
+  color: var(--pf-chrome-ink);
+  font-size: 13px;
+  min-height: 30px;
+  cursor: pointer;
+}
+.pf .pf-seg button[aria-pressed="true"] {
+  background: var(--pf-ink);
+  color: var(--pf-paper);
+  font-weight: 500;
+}
+.pf-phone .pf-hd .pf-seg {
+  flex: 1 0 100%;
+}
+.pf-phone .pf-hd .pf-seg button {
+  flex: 1;
+  min-height: 38px;
+}
+.pf-empty {
+  border: 1.5px dashed var(--pf-rule-strong);
+  border-radius: 14px;
+  padding: 26px 24px;
+  color: var(--pf-muted);
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.pf-empty svg {
+  color: var(--pf-ink);
+  flex-shrink: 0;
+}
+.pf-empty b {
+  color: var(--pf-ink);
+  font-weight: 500;
+  display: block;
+}
+
+/* ── goals ── */
+.pf-goals {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border: 1px solid var(--pf-rule);
+  background: var(--pf-chrome);
+  border-radius: 16px;
+}
+.pf-goal {
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pf-goal + .pf-goal {
+  border-inline-start: 1px solid var(--pf-rule);
+}
+.pf-phone .pf-goals {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pf-phone .pf-goal {
+  padding: 18px;
+}
+.pf-phone .pf-goal + .pf-goal {
+  border-inline-start: 0;
+  border-top: 1px solid var(--pf-rule);
+}
+.pf-big {
+  font-size: 38px;
+  line-height: 1.2;
+  margin-top: 4px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pf-big small {
+  font-size: 14px;
+  color: var(--pf-muted);
+}
+.pf-bar {
+  height: 8px;
+  width: 100%;
+  border-radius: 4px;
+  background: var(--pf-track);
+  overflow: hidden;
+}
+.pf-bar i {
+  display: block;
+  height: 100%;
+  background: var(--pf-accent);
+  border-radius: 4px;
+}
+.pf-now {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 22px;
+  align-items: center;
+  margin: 14px 0 22px;
+}
+.pf-now .pf-big {
+  margin: 0 0 8px;
+}
+.pf-now p {
+  margin: 8px 0 14px;
+}
+.pf-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: auto;
+}
+.pf-week > div {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--pf-muted);
+}
+.pf-week .pf-bar {
+  height: 6px;
+}
+.pf-week .pf-is-today {
+  color: var(--pf-ink);
+  font-weight: 600;
+}
+.pf-covers {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0 16px;
+}
+.pf-phone .pf-covers {
+  gap: 6px;
+}
+.pf-slot {
+  aspect-ratio: 140 / 208;
+  border: 1.5px dashed var(--pf-rule-strong);
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  color: var(--pf-muted);
+}
+.pf-mini {
+  display: block;
+  width: 100%;
+  aspect-ratio: 140 / 208;
+  border-radius: 4px;
+  object-fit: cover;
+}
+.pf-goal > .pf-muted:last-child {
+  margin-top: auto;
+}
+
+/* ── overview ── */
+.pf-over {
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  justify-content: space-between;
+  gap: 20px 18px;
+  border: solid var(--pf-rule);
+  border-width: 1px 0;
+  padding: 20px 0;
+}
+.pf-over > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+.pf-over dt {
+  color: var(--pf-muted);
+  font-size: 12.5px;
+}
+.pf-over dd {
+  font-size: 24px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.pf-phone .pf-over {
+  grid-template-columns: 1fr 1fr;
+  justify-content: stretch;
+}
+.pf-phone .pf-over dd {
+  font-size: 22px;
+}
+
+/* ── activity ── */
+.pf-period {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+.pf-period > div {
+  flex: 1;
+  min-width: 0;
+}
+.pf-period b {
+  display: block;
+  font-weight: 500;
+  font-size: 20px;
+  line-height: 1.35;
+}
+.pf-plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 10px;
+}
+.pf-yaxis {
+  position: relative;
+  width: 50px;
+  font-size: 11px;
+  color: var(--pf-muted);
+}
+.pf-yaxis span {
+  position: absolute;
+  inset-inline-end: 0;
+  transform: translateY(50%);
+  line-height: 1;
+  white-space: nowrap;
+}
+.pf-area {
+  position: relative;
+  height: 190px;
+  border-bottom: 1px solid var(--pf-rule-strong);
+}
+.pf-phone .pf-area {
+  height: 160px;
+}
+.pf-area hr {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--pf-rule);
+}
+.pf-bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.pf-bars > div {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 1px;
+}
+.pf-bars > div:hover {
+  background: var(--pf-hover);
+}
+.pf-bars i {
+  width: 100%;
+  max-width: 24px;
+  background: var(--pf-accent);
+  border-radius: 4px 4px 0 0;
+}
+.pf .pf-area .pf-goal-line {
+  border-top: 1.5px dashed var(--pf-muted);
+  pointer-events: none;
+}
+.pf-goal-label {
+  position: absolute;
+  inset-inline-end: 0;
+  font-size: 11px;
+  line-height: 1.2;
+  background: var(--pf-bg);
+  padding: 1px 4px;
+  border-radius: 4px;
+  transform: translateY(-3px);
+  pointer-events: none;
+}
+.pf-xaxis {
+  grid-column: 2;
+  display: flex;
+  padding-top: 7px;
+  font-size: 11px;
+  color: var(--pf-muted);
+}
+.pf-xaxis span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  display: flex;
+  justify-content: center;
+}
+.pf-split {
+  display: flex;
+  gap: 6px 26px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  color: var(--pf-muted);
+}
+.pf-split span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.pf-split b {
+  color: var(--pf-ink);
+  font-weight: 500;
+}
+.pf-year {
+  margin-top: 36px;
+}
+.pf-heat-box {
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+}
+.pf-heat-box::-webkit-scrollbar {
+  display: none;
+}
+.pf-heat {
+  display: grid;
+  grid-template-rows: 16px repeat(7, auto);
+  grid-auto-columns: minmax(12px, 1fr);
+  gap: 3px;
+}
+.pf-heat b {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--pf-muted);
+  white-space: nowrap;
+  width: 0;
+  line-height: 1;
+}
+.pf-cell {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: var(--pf-cell);
+  overflow: hidden;
+}
+/* One hue, five strengths: the accent laid over the empty cell. */
+.pf-cell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--pf-accent);
+  opacity: 0;
+}
+.pf-cell[data-heat="1"]::before {
+  opacity: 0.28;
+}
+.pf-cell[data-heat="2"]::before {
+  opacity: 0.52;
+}
+.pf-cell[data-heat="3"]::before {
+  opacity: 0.76;
+}
+.pf-cell[data-heat="4"]::before {
+  opacity: 1;
+}
+.pf-cell[data-future] {
+  opacity: 0.4;
+}
+.pf-heat .pf-cell:hover {
+  outline: 2px solid var(--pf-ink);
+}
+.pf-key {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--pf-muted);
+  margin-top: 12px;
+}
+.pf-key .pf-cell {
+  width: 12px;
+  height: 12px;
+}
+.pf-key span {
+  margin-inline: 4px;
+}
+
+/* ── favorites ── */
+.pf-favs {
+  display: flex;
+  align-items: flex-start;
+  gap: 22px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px 4px 20px;
+  margin: -4px -4px -14px;
+}
+.pf-favs::-webkit-scrollbar {
+  display: none;
+}
+.pf-favs > * {
+  width: 124px;
+  flex-shrink: 0;
+}
+/* A desktop row always shows whole covers, a little smaller in a narrow
+   window; only a phone's scrolls. */
+.pf:not(.pf-phone) .pf-favs > * {
+  width: auto;
+  flex: 0 1 124px;
+}
+.pf-phone .pf-favs {
+  margin-inline: -20px;
+  padding-inline: 20px;
+  gap: 14px;
+}
+.pf-phone .pf-favs > * {
+  width: 104px;
+}
+.pf .pf-tile {
+  min-width: 0;
+  display: block;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.pf-tile-title,
+.pf-tile-author {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pf-tile-title {
+  margin-top: 10px;
+  font-weight: 500;
+}
+.pf-tile-author {
+  font-size: 11.5px;
+  color: var(--pf-muted);
+}
+/* A title keeps its own direction, so it is cut at its end, but lines up with
+   the interface. */
+.pf [dir="auto"] {
+  text-align: left;
+}
+[dir="rtl"] .pf [dir="auto"],
+.pf[dir="rtl"] [dir="auto"] {
+  text-align: right;
+}
+.pf-favpage {
+  padding-top: 28px;
+}
+.pf-phone .pf-favpage {
+  padding-top: 12px;
+}
+.pf-favpage h1 {
+  flex: 1;
+  font-size: 24px;
+  font-weight: 500;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.pf-favpage h1 span {
+  font-size: 14px;
+  font-weight: 400;
+}
+.pf-favpage > .pf-link {
+  margin: 0 0 10px;
+  margin-inline-start: -10px;
+}
+.pf-favpage .pf-hd {
+  margin-bottom: 24px;
+}
+.pf-grid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fill, 140px);
+  justify-content: space-between;
+  gap: 34px 26px;
+}
+.pf-phone .pf-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px 14px;
+}
+
+/* ── by book ── */
+.pf .pf-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) minmax(90px, 200px) 92px 20px;
+  gap: 4px 18px;
+  align-items: center;
+  padding: 11px 8px;
+  border-top: 1px solid var(--pf-rule);
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pf-row-name {
+  min-width: 0;
+}
+.pf-row-name div {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pf-row-name div:first-child {
+  font-weight: 500;
+}
+.pf-row-name div + div {
+  color: var(--pf-muted);
+  font-size: 12px;
+}
+.pf-row > span {
+  display: grid;
+}
+.pf-section > .pf-link {
+  margin-top: 4px;
+  margin-inline-start: -10px;
+}
+.pf-row-time {
+  text-align: end;
+  white-space: nowrap;
+}
+.pf-meter {
+  height: 6px;
+  min-width: 2px;
+  background: var(--pf-accent);
+  border-radius: 0 4px 4px 0;
+}
+[dir="rtl"] .pf-meter {
+  border-radius: 4px 0 0 4px;
+}
+.pf-phone .pf-row {
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  padding-inline: 0;
+}
+.pf-phone .pf-wide-only {
+  display: none;
+}
+.pf-note {
+  display: flex;
+  gap: 9px;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+  margin-top: 44px;
+}
+.pf-note svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* ── dialogs ── */
+.pf-dialog {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--pf-bg);
+  outline: none;
+}
+.pf-dialog:not(.pf-phone) {
+  width: min(540px, calc(100vw - 32px));
+  max-height: calc(100vh - 40px);
+  border: 1px solid var(--pf-rule-strong);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+}
+.pf-dialog > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 14px 10px;
+  padding-inline: 22px 14px;
+}
+.pf-dialog > header h2 {
+  flex: 1;
+  font-size: 17px;
+  font-weight: 500;
+}
+.pf-dialog-body {
+  padding: 4px 22px 20px;
+}
+.pf-dialog:not(.pf-phone) .pf-dialog-body {
+  overflow-y: auto;
+}
+.pf-phone .pf-dialog-body {
+  padding-bottom: max(20px, var(--safe-bottom, 0px));
+}
+.pf-dialog-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pf-rule);
+}
+.pf-dialog-foot p {
+  flex: 1;
+  color: var(--pf-danger);
+  font-size: 12.5px;
+}
+.pf-field {
+  padding: 16px 0;
+  border-top: 1px solid var(--pf-rule);
+}
+.pf-field:first-child {
+  border: 0;
+  padding-top: 4px;
+}
+.pf-field h3 {
+  margin-bottom: 9px;
+}
+.pf-field p {
+  color: var(--pf-muted);
+  font-size: 12.5px;
+}
+.pf .pf-input {
+  width: 100%;
+  height: 42px;
+  border: 1px solid var(--pf-rule-strong);
+  border-radius: 10px;
+  background: var(--pf-chrome);
+  color: var(--pf-ink);
+  padding: 0 13px;
+  font: inherit;
+  /* 16px keeps a phone from zooming in on focus. */
+  font-size: 16px;
+}
+.pf input[type="range"] {
+  width: 100%;
+  accent-color: var(--pf-accent);
+}
+.pf-field .pf-ava {
+  width: 76px;
+  height: 76px;
+  border: 0;
+  font-size: 30px;
+}
+.pf-preview {
+  height: 104px;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.pf-patterns {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+.pf .pf-patterns button {
+  height: 58px;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.pf .pf-patterns button[aria-pressed="true"] {
+  outline: 2px solid var(--pf-accent);
+  outline-offset: 2px;
+}
+.pf-stepper {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0 10px;
+}
+.pf-stepper output {
+  font-size: 28px;
+  min-width: 132px;
+  text-align: center;
+}
+.pf .pf-stepper .pf-round {
+  border: 1px solid var(--pf-rule-strong);
+}
+.pf .pf-chip {
+  border: 1px solid var(--pf-rule-strong);
+  border-radius: 18px;
+  background: none;
+  padding: 6px 14px;
+  min-height: 34px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.pf .pf-chip[aria-pressed="true"] {
+  border-color: var(--pf-accent);
+  background: var(--pf-track);
+}
+.pf .pf-toggle {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  width: 100%;
+}
+.pf-toggle > span:first-child {
+  flex: 1;
+}
+.pf-toggle small {
+  display: block;
+  color: var(--pf-muted);
+  font-size: 12.5px;
+}
+.pf-switch {
+  width: 42px;
+  height: 25px;
+  border-radius: 13px;
+  background: var(--pf-rule-strong);
+  position: relative;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+.pf-switch::after {
+  content: "";
+  position: absolute;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #fff;
+  top: 3px;
+  inset-inline-start: 3px;
+  transition: inset-inline-start 0.2s;
+}
+[aria-checked="true"] > .pf-switch {
+  background: var(--pf-accent);
+}
+[aria-checked="true"] > .pf-switch::after {
+  inset-inline-start: 20px;
+}
+.pf-book {
+  display: flex;
+  gap: 18px;
+  align-items: flex-end;
+  margin-bottom: 18px;
+}
+.pf-book > :first-child {
+  width: 92px;
+  flex-shrink: 0;
+}
+.pf-book > div:last-child {
+  flex: 1;
+  min-width: 0;
+}
+.pf-book h2 {
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.pf-book .pf-acts {
+  margin-top: 12px;
+}
+.pf-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 20px;
+  border: solid var(--pf-rule);
+  border-width: 1px 0;
+  padding: 16px 0;
+}
+.pf-facts dt {
+  font-size: 12px;
+  color: var(--pf-muted);
+}
+.pf-facts dd {
+  font-size: 16px;
+}
+.pf-dialog h3.pf-chart-title {
+  margin: 18px 0 14px;
+}
+
+.pf-tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  background: #17130f;
+  color: #f3ead8;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 6px 10px;
+  border-radius: 8px;
+  white-space: pre;
+  max-width: calc(100vw - 12px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A narrow desktop window: the sidebar keeps its place, the page folds. */
+@media (max-width: 1120px) {
+  .pf-page:not(.pf-phone) .pf-over {
+    grid-template-columns: repeat(3, auto);
+  }
+  .pf-page:not(.pf-phone) .pf-goals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pf-page:not(.pf-phone) .pf-goal + .pf-goal {
+    border-inline-start: 0;
+    border-top: 1px solid var(--pf-rule);
+  }
+}
+@media (max-width: 940px) {
+  .pf-page:not(.pf-phone) .pf-who {
+    flex-wrap: wrap;
+    gap: 6px 16px;
+  }
+  /* Room for a name, or the buttons go to the next line. */
+  .pf-page:not(.pf-phone) .pf-id {
+    flex-basis: 260px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-switch,
+  .pf-switch::after {
+    transition: none;
+  }
+}

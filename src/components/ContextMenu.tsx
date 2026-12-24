@@ -32,6 +32,10 @@ export interface ContextMenuProps {
   coverSrc?: string;
   status: BookStatus | undefined;
   onPickStatus: (s: BookStatus) => void;
+  /** The book is a favorite: the first row takes it off instead. */
+  favorite: boolean;
+  onToggleFavorite: () => void;
+  onStats: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onClose: () => void;
@@ -87,6 +91,12 @@ function tapHaptic() {
   }
 }
 
+const FAVORITE_INDEX = 0;
+const STATUS_INDEX = 1;
+const STATS_INDEX = 2;
+const EDIT_INDEX = 3;
+const REMOVE_SHELF_INDEX = 4;
+
 export function ContextMenu({
   theme,
   x,
@@ -96,6 +106,9 @@ export function ContextMenu({
   coverSrc,
   status,
   onPickStatus,
+  favorite,
+  onToggleFavorite,
+  onStats,
   onEdit,
   onDelete,
   onClose,
@@ -107,13 +120,12 @@ export function ContextMenu({
   // Only meaningful when the menu was opened from a shelf-scoped grid —
   // the main library grid never passes these two together.
   const hasShelfRow = Boolean(shelfContextId && onRemoveFromShelf);
-  // Main-panel row indices: Status(0), Edit(1), [Remove from shelf](2),
-  // Delete(last). Kept as constants rather than hardcoded 2/3 so the
-  // keyboard-nav math below stays in sync with whichever row set is
-  // actually rendered.
-  const REMOVE_SHELF_INDEX = 2;
-  const DELETE_INDEX = hasShelfRow ? 3 : 2;
-  const MAIN_COUNT = hasShelfRow ? 4 : 3;
+  // Main-panel row indices, in the order they are drawn: Favorite, Status,
+  // Reading stats, Edit, [Remove from shelf], Delete. Constants, so the
+  // keyboard-nav math below stays in sync with whichever row set is actually
+  // rendered.
+  const DELETE_INDEX = hasShelfRow ? 5 : 4;
+  const MAIN_COUNT = DELETE_INDEX + 1;
   // `(hover: none)` alone misses Android Chrome configs that report
   // `hover: hover`, so OR with `(pointer: coarse)` (the rest of the app's
   // mobile signal) and fall back to navigator.maxTouchPoints.
@@ -257,6 +269,14 @@ export function ContextMenu({
     [onClose, isTouch],
   );
 
+  const handleFavorite = useCallback(
+    () => runWithExit(onToggleFavorite),
+    [runWithExit, onToggleFavorite],
+  );
+  const handleStats = useCallback(
+    () => runWithExit(onStats),
+    [runWithExit, onStats],
+  );
   const handleEdit = useCallback(
     () => runWithExit(onEdit),
     [runWithExit, onEdit],
@@ -323,7 +343,7 @@ export function ContextMenu({
           // From the Status row, enter the submenu and focus the first
           // option (or the current status, if one is already set).
           e.preventDefault();
-          if (!inSubmenu && mainFocus === 0) {
+          if (!inSubmenu && mainFocus === STATUS_INDEX) {
             const initial = status
               ? STATUS_OPTIONS.findIndex((o) => o.value === status)
               : 0;
@@ -343,7 +363,9 @@ export function ContextMenu({
           e.preventDefault();
           if (inSubmenu) {
             handlePickStatus(STATUS_OPTIONS[subFocus].value);
-          } else if (mainFocus === 0) {
+          } else if (mainFocus === FAVORITE_INDEX) {
+            handleFavorite();
+          } else if (mainFocus === STATUS_INDEX) {
             // Enter on Status toggles the submenu so a returning user
             // doesn't have to remember which arrow opens it.
             if (statusOpen) {
@@ -356,7 +378,9 @@ export function ContextMenu({
               setStatusOpen(true);
               setSubFocus(initial >= 0 ? initial : 0);
             }
-          } else if (mainFocus === 1) {
+          } else if (mainFocus === STATS_INDEX) {
+            handleStats();
+          } else if (mainFocus === EDIT_INDEX) {
             handleEdit();
           } else if (hasShelfRow && mainFocus === REMOVE_SHELF_INDEX) {
             handleRemoveFromShelf();
@@ -386,6 +410,8 @@ export function ContextMenu({
     subFocus,
     statusOpen,
     status,
+    handleFavorite,
+    handleStats,
     handleEdit,
     handleDelete,
     handleRemoveFromShelf,
@@ -393,7 +419,6 @@ export function ContextMenu({
     requestClose,
     hasShelfRow,
     MAIN_COUNT,
-    REMOVE_SHELF_INDEX,
     DELETE_INDEX,
   ]);
 
@@ -402,7 +427,7 @@ export function ContextMenu({
   // doesn't linger contradicting the new highlight.
   useEffect(() => {
     if (isTouch) return;
-    if (mainFocus > 0 && statusOpen) {
+    if (mainFocus >= 0 && mainFocus !== STATUS_INDEX && statusOpen) {
       setStatusOpen(false);
       setSubFocus(-1);
     }
@@ -417,8 +442,20 @@ export function ContextMenu({
     : `riwaq-ctxmenu-pop-in ${ENTER_MS}ms ${ENTER_EASE}`;
 
   // Items inside the main panel.
+  const favoriteLabel = tr(favorite ? "favorites.remove" : "favorites.add");
   const mainItems = (
     <>
+      <SheetRow
+        theme={theme}
+        onClick={handleFavorite}
+        suppressHover={isTouch}
+        icon="heart"
+        iconFill={favorite}
+        compact={!isTouch}
+      >
+        {favoriteLabel}
+      </SheetRow>
+      <SheetDivider theme={theme} inset={isTouch ? 56 : 0} />
       <SheetRow
         theme={theme}
         suppressHover={isTouch}
@@ -496,6 +533,16 @@ export function ContextMenu({
             ))}
           </div>
         )}
+      </SheetRow>
+      <SheetDivider theme={theme} inset={isTouch ? 56 : 0} />
+      <SheetRow
+        theme={theme}
+        onClick={handleStats}
+        suppressHover={isTouch}
+        icon="chart"
+        compact={!isTouch}
+      >
+        {tr("profile.stats")}
       </SheetRow>
       <SheetDivider theme={theme} inset={isTouch ? 56 : 0} />
       <SheetRow
@@ -667,10 +714,22 @@ export function ContextMenu({
       <SheetRow
         theme={theme}
         compact
+        icon="heart"
+        iconFill={favorite}
+        forceHighlight={mainFocus === FAVORITE_INDEX}
+        onMouseEnter={() => setMainFocus(FAVORITE_INDEX)}
+        onClick={handleFavorite}
+      >
+        {favoriteLabel}
+      </SheetRow>
+      <SheetDivider theme={theme} />
+      <SheetRow
+        theme={theme}
+        compact
         icon="bookmark"
-        forceHighlight={mainFocus === 0}
+        forceHighlight={mainFocus === STATUS_INDEX}
         onMouseEnter={() => {
-          setMainFocus(0);
+          setMainFocus(STATUS_INDEX);
           if (!statusOpen) setStatusOpen(true);
         }}
         onClick={() => {
@@ -751,9 +810,20 @@ export function ContextMenu({
       <SheetRow
         theme={theme}
         compact
+        icon="chart"
+        forceHighlight={mainFocus === STATS_INDEX}
+        onMouseEnter={() => setMainFocus(STATS_INDEX)}
+        onClick={handleStats}
+      >
+        {tr("profile.stats")}
+      </SheetRow>
+      <SheetDivider theme={theme} />
+      <SheetRow
+        theme={theme}
+        compact
         icon="pencil"
-        forceHighlight={mainFocus === 1}
-        onMouseEnter={() => setMainFocus(1)}
+        forceHighlight={mainFocus === EDIT_INDEX}
+        onMouseEnter={() => setMainFocus(EDIT_INDEX)}
         onClick={handleEdit}
       >
         {tr("contextMenu.editBookInfo")}
@@ -976,6 +1046,8 @@ interface SheetRowProps {
   onMouseLeave?: () => void;
   icon?: Parameters<typeof Icon>[0]["name"];
   iconMuted?: boolean;
+  /** Draw the icon solid: the heart of a book that is a favorite. */
+  iconFill?: boolean;
   /** Extra className passed to the icon — used for `rtl-flip-x` on
    *  directional glyphs (e.g. the "Back" row's arrowL). */
   iconClassName?: string;
@@ -1003,6 +1075,7 @@ function SheetRow({
   onMouseLeave,
   icon,
   iconMuted,
+  iconFill,
   iconClassName,
   trailing,
   destructive,
@@ -1087,6 +1160,7 @@ function SheetRow({
               name={icon}
               size={18}
               stroke={1.7}
+              fill={iconFill ? "currentColor" : undefined}
               className={iconClassName}
             />
           </span>

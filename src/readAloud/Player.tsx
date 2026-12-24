@@ -29,6 +29,7 @@ import {
 import { EASE, MOTION } from "../styles/motion";
 import { FONT_STACKS, type Theme, Z, Z_LOCAL } from "../styles/tokens";
 import {
+  isPreparing,
   changeVoice,
   chapterSecondsLeft,
   extendSleepTimer,
@@ -181,8 +182,7 @@ function useStatus(s: ReadAloudState) {
   // Online voices need no download: with none installed, the way to a
   // voice is the list in the player, not the library.
   const online = !!vstate.snapshot?.edge;
-  const preparing =
-    s.playing && !s.system && s.ahead[s.index] !== "ready" && s.progress === 0;
+  const preparing = isPreparing(s);
   const fraction =
     s.total > 0 ? Math.min(1, (Math.max(0, s.pos) + s.progress) / s.total) : 0;
   const secs = chapterSecondsLeft(s);

@@ -108,14 +108,14 @@ export function homeBarHasImport(style: HomeBarStyle): boolean {
   return style === "raised";
 }
 
-/** Does the bar open Downloads and Settings as side-trips that need their own
+/** Does the bar open Downloads and Profile as side-trips that need their own
  *  back control, rather than carrying them as tabs it switches between itself?
  *
  *  Only the switch bar does: its toggle holds just the two home tabs (library,
- *  store), and Downloads/Settings open from the flanking buttons as side-pages
+ *  store), and Downloads/Profile open from the flanking buttons as side-pages
  *  — so each needs a back arrow to return to the home behind it. The raised and
  *  expanding bars carry all four as first-class tabs, so their Downloads and
- *  Settings pages need no back arrow: the bar itself moves between them. */
+ *  Profile pages need no back arrow: the bar itself moves between them. */
 export function homeBarSidePagesNeedBack(style: HomeBarStyle): boolean {
   return style === "switch";
 }

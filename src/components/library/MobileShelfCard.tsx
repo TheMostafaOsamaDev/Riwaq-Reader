@@ -70,6 +70,7 @@ export const MobileShelfCard = memo(function MobileShelfCard({
           book.kind === "pdf" ? "PDF" : book.kind === "docx" ? "DOCX" : null
         }
         cornerMarker={sourceCornerMarker(theme, book)}
+        favorite={book.favoriteAt !== undefined}
         // Stretch the cover to the (constrained) cell width — the fixed
         // 110px `sm` size would overflow a 3-column grid on narrow phones.
         fluid

@@ -195,6 +195,6 @@ describe("listShelves on a pre-rename install", () => {
     // The bug returned the two seeded defaults here and, worse, persisted them.
     expect(shelves.map((s) => s.name)).toEqual(["A song of ice and fire"]);
     expect(files[`${ROOT}/shelves.json`]).toContain("A song of ice and fire");
-    expect(files[`${ROOT}/shelves.json`]).not.toContain("Favorites");
+    expect(files[`${ROOT}/shelves.json`]).not.toContain("To read");
   });
 });

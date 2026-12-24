@@ -50,6 +50,7 @@ import { useMediaQuery } from "./hooks/useMediaQuery";
 import { useReseedOnChange } from "./hooks/useReseedOnChange";
 import { useTweaks } from "./hooks/useTweaks";
 import { useWakeLock } from "./hooks/useWakeLock";
+import { startReadingTracker, useReadingTarget } from "./profile/tracker";
 import { close as closeLightbox, useLightbox } from "./store/lightbox";
 import {
   useNav,
@@ -632,6 +633,28 @@ function App() {
     });
   }, []);
 
+  // Reading time (src/profile): the open book here, a stream in its own reader.
+  useEffect(() => startReadingTracker(), []);
+  /** How far into the open PDF or DOCX, once its reader has said. */
+  const fixedProgress = useRef<{ id: string; value: number } | null>(null);
+  const openBookEntry = loaded?.book ?? loadedFixed?.book;
+  useReadingTarget(
+    openBookEntry
+      ? {
+          id: openBookEntry.id,
+          title: openBookEntry.title,
+          author: openBookEntry.author,
+          progress: () =>
+            loaded
+              ? (loaded.currentChapter + 1) /
+                Math.max(1, loaded.book.chapters.length)
+              : fixedProgress.current?.id === openBookEntry.id
+                ? fixedProgress.current.value
+                : undefined,
+        }
+      : null,
+  );
+
   // Hold a screen wake lock while actively reading (a book is open or a
   // stream is playing) and the user enabled it. Best-effort; no-ops where
   // the Wake Lock API is unavailable.
@@ -989,6 +1012,10 @@ function App() {
       pageOffset: number,
       blockId?: string,
     ) => {
+      fixedProgress.current = {
+        id: bookId,
+        value: (page + 1) / Math.max(1, pageCount),
+      };
       if (pageSaveTimer.current) clearTimeout(pageSaveTimer.current);
       const write = () => {
         pageSaveTimer.current = null;
@@ -1288,14 +1315,14 @@ function App() {
     if (!session) return;
     if (
       base.screen === "library" ||
+      base.screen === "profile" ||
       (base.screen === "reader" && base.bookId !== session)
     ) {
       stopReadAloud();
     }
   }, [base]);
 
-  // Settings is drawn in two places — its own screen on desktop, a tab of
-  // the home shell on the phone — from the same props.
+  // Settings is a page of the home shell on both layouts.
   const settingsProps = {
     theme,
     themeKey,
@@ -1440,29 +1467,24 @@ function App() {
         <AnimatedSwap
           instant={loading}
           viewKey={
-            // On the phone, Settings is a tab of the same home shell as the
-            // Library (with the bottom bar): one key, so moving between
-            // them is the shell's own transition, not a cross-fade of two
-            // screens.
-            base.screen === "settings" && !isMobile
-              ? "settings"
-              : base.screen === "reader"
-                ? // The fixed reader is one component for both layouts and
-                  // takes `layout` as a prop, so it keeps its key and is NOT
-                  // remounted by a flip — it keeps its page and its decoded
-                  // pages. The flowing readers are two components; their key
-                  // has to change, and useReseedOnChange carries the position.
-                  loadedFixed?.book.id === base.bookId
-                  ? "reader-fixed"
-                  : isMobile
-                    ? "reader-mobile"
-                    : "reader-desktop"
-                : "library"
+            // Profile and Settings are pages of the Library's shell: one key,
+            // so the sidebar (or the bottom bar) stays put and only the page
+            // inside it changes.
+            base.screen === "reader"
+              ? // The fixed reader is one component for both layouts and
+                // takes `layout` as a prop, so it keeps its key and is NOT
+                // remounted by a flip — it keeps its page and its decoded
+                // pages. The flowing readers are two components; their key
+                // has to change, and useReseedOnChange carries the position.
+                loadedFixed?.book.id === base.bookId
+                ? "reader-fixed"
+                : isMobile
+                  ? "reader-mobile"
+                  : "reader-desktop"
+              : "library"
           }
         >
-          {base.screen === "settings" && !isMobile ? (
-            <SettingsPage {...settingsProps} layout="desktop" />
-          ) : base.screen === "library" || base.screen === "settings" ? (
+          {base.screen !== "reader" ? (
             <Library
               theme={theme}
               themeKey={themeKey}
@@ -1472,10 +1494,13 @@ function App() {
                 base.screen === "settings" ? (
                   <SettingsPage
                     {...settingsProps}
-                    layout="mobile"
+                    layout={isMobile ? "mobile" : "desktop"}
                     category={base.category}
                   />
                 ) : undefined
+              }
+              profilePage={
+                base.screen === "profile" ? (base.page ?? "main") : null
               }
               onOpen={openBook}
               onStreamRead={openStream}

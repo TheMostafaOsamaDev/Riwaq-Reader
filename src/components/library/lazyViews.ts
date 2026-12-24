@@ -47,6 +47,22 @@ export function preloadStore(): void {
   void loadStore();
 }
 
+/** The Profile page and its dialogs: charts and forms the library never needs
+ *  to paint. */
+const loadProfileViews = () => import("../profile/ProfileViews");
+export function preloadProfile(): void {
+  void loadProfileViews();
+}
+export const ProfilePage = lazy(() =>
+  loadProfileViews().then((m) => ({ default: m.ProfilePage })),
+);
+export const FavoritesPage = lazy(() =>
+  loadProfileViews().then((m) => ({ default: m.FavoritesPage })),
+);
+export const BookStatsDialog = lazy(() =>
+  loadProfileViews().then((m) => ({ default: m.BookStatsDialog })),
+);
+
 export const NovelDetailView = lazy(() =>
   import("../novel/NovelDetailView").then((m) => ({
     default: m.NovelDetailView,

@@ -60,8 +60,8 @@ async function write(shelves: Shelf[]): Promise<void> {
   });
 }
 
-/** Load shelves. On the very first run (file absent) seed the two defaults
- *  and persist them. Once the file exists it is the source of truth — an
+/** Load shelves. On the very first run (file absent) seed a "To read"
+ *  shelf and persist it. (Not "Favorites": books have a favorite mark now.) Once the file exists it is the source of truth — an
  *  empty file (user deleted all shelves) is NOT re-seeded. */
 export async function listShelves(): Promise<Shelf[]> {
   // Before the exists() probe, not just before the write: a pre-migration
@@ -71,7 +71,7 @@ export async function listShelves(): Promise<Shelf[]> {
   if (!(await exists(FILE, { baseDir: BASE }))) {
     const tr = makeTr(currentUiLocale());
     const seeded = buildDefaultShelves(
-      [tr("shelves.defaultFavorites"), tr("shelves.defaultToRead")],
+      [tr("shelves.defaultToRead")],
       makeShelfId,
       Date.now(),
     );

@@ -109,6 +109,11 @@ export interface BookIndexEntry {
       via the right-click menu on a shelf card. Undefined for older books
       that predate this field. */
   status?: BookStatus;
+  /** When the book was marked finished. Counts it toward that year's goal on
+   *  the Profile page. Absent on books finished before this was recorded. */
+  finishedAt?: number;
+  /** When the book was added to the favorites; absent when it is not one. */
+  favoriteAt?: number;
   /** Ids of the shelves this book is on (see store/shelves.ts). Absent on
    *  older entries → treated as []. A book can be on multiple shelves. */
   shelfIds?: string[];
@@ -1506,9 +1511,29 @@ export async function updateBookStatus(
     const idx = await readIndex();
     const entry = idx.books.find((b) => b.id === id);
     if (!entry) return null;
+    // Only a change stamps the date: picking "finished" again on a book that
+    // already is one must not move it to this year.
+    if (status !== "finished") delete entry.finishedAt;
+    else if (entry.status !== "finished") entry.finishedAt = Date.now();
     if (status === undefined) delete entry.status;
     else entry.status = status;
     if (status === "finished") entry.progress = 1;
+    await writeIndex(idx);
+    return entry;
+  });
+}
+
+/** Add a book to the favorites, or take it off. */
+export async function setBookFavorite(
+  id: string,
+  favorite: boolean,
+): Promise<BookIndexEntry | null> {
+  return withIndexLock(async () => {
+    const idx = await readIndex();
+    const entry = idx.books.find((b) => b.id === id);
+    if (!entry) return null;
+    if (!favorite) delete entry.favoriteAt;
+    else entry.favoriteAt ??= Date.now();
     await writeIndex(idx);
     return entry;
   });

@@ -54,6 +54,13 @@ export const ICONS = {
   /** Crosshair — "take me to where I am". */
   locate: "M2 12h3M19 12h3M12 2v3M12 19v3M12 19a7 7 0 100-14 7 7 0 000 14z",
   type: "M4 7V5h16v2M9 20h6M12 5v15",
+  minus: "M5 12h14",
+  // Pass fill="currentColor" for a book that is a favorite.
+  heart:
+    "M12 20.5S3.5 15.4 3.5 9.3A4.8 4.8 0 0 1 12 6.4a4.8 4.8 0 0 1 8.5 2.9C20.5 15.4 12 20.5 12 20.5z",
+  person:
+    "M12 12a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4zM4 20.5c.6-4 3.8-6 8-6s7.4 2 8 6",
+  chart: "M5 20v-7M12 20V5M19 20v-10",
   // Solid-fillable triangle — pass fill="currentColor" for the hero's primary
   // Read action; renders as an outline under the set's default fill="none".
   play: "M8 5v14l11-7z",

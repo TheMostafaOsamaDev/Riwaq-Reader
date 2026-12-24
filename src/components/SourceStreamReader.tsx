@@ -47,6 +47,8 @@ import {
   setNovel as cacheNovel,
 } from "../sources/sessionCache";
 import { findSourceEntry, updateSourceReadingPosition } from "../store/library";
+import { looseNovelId } from "../profile/activity";
+import { useReadingTarget } from "../profile/tracker";
 import {
   chapterImageSrc,
   markChapterRead,
@@ -672,6 +674,20 @@ export function SourceStreamReader({
   useEffect(() => {
     if (book) updateReadAloudBook(book);
   }, [book]);
+  // A novel that isn't in the library still counts as reading; it moves to
+  // the library entry if it is added later (see foldLooseNovels).
+  useReadingTarget(
+    book && libraryEntryId !== undefined
+      ? {
+          id: libraryEntryId ?? looseNovelId(novelUrl),
+          title: book.title,
+          author: book.author,
+          progress: () =>
+            (currentChapter + 1) / Math.max(1, book.chapters.length),
+          aloudId: book.id,
+        }
+      : null,
+  );
   const bookIdRef = useRef<string | null>(null);
   bookIdRef.current = book?.id ?? null;
   useEffect(

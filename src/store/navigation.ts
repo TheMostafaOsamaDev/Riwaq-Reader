@@ -11,7 +11,7 @@
 // split into two orthogonal dimensions so overlays keep rendering the way
 // they do today:
 //   - `base`    — the full-screen destination shown by App's top-level swap
-//                 (a Library view, the reader, or Settings).
+//                 (a Library view, the reader, Profile, or Settings).
 //   - `overlay` — a layer that sits ON TOP of the base without replacing it
 //                 (the streaming reader, the download queue). Modeling these
 //                 as a separate dimension is what lets the Library stay
@@ -56,10 +56,13 @@ export type LibraryView =
 export type BaseLocation =
   | { screen: "library"; view: LibraryView }
   | { screen: "reader"; bookId: string }
+  // The Profile page, in the Settings row's old place; Settings opens from it.
+  // `favorites` is its page with every favorite book.
+  | { screen: "profile"; page?: "favorites" }
   // `category` is the phone's drill-down into one settings section: in
   // history, so the back gesture steps from a section to the list rather
-  // than out of Settings. The desktop shows every section at once and never
-  // sets it.
+  // than out of Settings. The desktop sidebar replaces the entry instead, so
+  // there Back always leaves Settings.
   | { screen: "settings"; category?: string };
 
 /** A layer rendered on top of the base without replacing it. */
@@ -426,13 +429,24 @@ export function goReader(bookId: string, opts?: { replace?: boolean }): void {
   goBase({ screen: "reader", bookId }, opts);
 }
 
+export function goProfile(
+  page?: "favorites",
+  opts?: { replace?: boolean },
+): void {
+  goBase(page ? { screen: "profile", page } : { screen: "profile" }, opts);
+}
+
 export function goSettings(): void {
   goBase({ screen: "settings" });
 }
 
-/** Open one settings section (the phone's drill-down), as a history entry. */
-export function goSettingsCategory(category: string): void {
-  goBase({ screen: "settings", category });
+/** Open one settings section. The phone drills down, so each is a history
+ *  entry; the desktop sidebar switches between them with `replace`. */
+export function goSettingsCategory(
+  category: string,
+  opts?: { replace?: boolean },
+): void {
+  goBase({ screen: "settings", category }, opts);
 }
 
 /** Open an overlay on top of the *current* base (so, e.g., the Library stays
