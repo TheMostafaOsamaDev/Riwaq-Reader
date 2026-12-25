@@ -130,12 +130,23 @@ async function srcOf(name: string | null): Promise<string | null> {
   return convertFileSrc(await join(await appDataDir(), ROOT, "profile", name));
 }
 
+/** Images saved this session, by file name, as URLs of the copy still in
+ *  memory: already decoded, where the file would have to be read back. */
+const inMemory = new Map<string, string>();
+
 async function show(data: Profile): Promise<void> {
+  const cover = data.cover.kind === "image" ? data.cover.file : null;
   const [pictureSrc, coverSrc] = await Promise.all([
     srcOf(data.picture),
-    srcOf(data.cover.kind === "image" ? data.cover.file : null),
+    srcOf(cover),
   ]);
-  profile.set({ loaded: true, data, pictureSrc, coverSrc });
+  profile.set({
+    loaded: true,
+    data,
+    pictureSrc: inMemory.get(data.picture ?? "") ?? pictureSrc,
+    coverSrc: inMemory.get(cover ?? "") ?? coverSrc,
+  });
+  // The files' own URLs: the ones in memory end with the session.
   try {
     localStorage.setItem(
       CACHE_KEY,
@@ -160,13 +171,58 @@ export function loadProfile(): Promise<void> {
   return loading;
 }
 
-/** Change the profile. Rejects, changing nothing, when it can't be saved. */
-export async function updateProfile(patch: Partial<Profile>): Promise<void> {
+/** An image from `prepareImage`. */
+export interface PreparedImage {
+  blob: Blob;
+  ext: string;
+}
+
+/** Change the profile. New images are on screen everywhere at once, before
+ *  they are written. Rejects, putting everything back, when it can't be
+ *  saved. */
+export async function updateProfile(
+  patch: Partial<Profile>,
+  images: { picture?: PreparedImage; cover?: PreparedImage } = {},
+): Promise<void> {
   await loadProfile();
-  if (!profile.state.loaded) throw new Error("The profile is not available.");
-  const before = profile.state.data;
-  const data = parseProfile({ ...before, ...patch }) ?? before;
-  await file.write(data);
+  const shown = profile.state;
+  if (!shown.loaded) throw new Error("The profile is not available.");
+  const before = shown.data;
+  const url = (image?: PreparedImage) =>
+    image ? URL.createObjectURL(image.blob) : null;
+  const pictureUrl = url(images.picture);
+  const coverUrl = url(images.cover);
+  if (pictureUrl || coverUrl) {
+    profile.set({
+      data: { ...before, ...patch },
+      pictureSrc: pictureUrl ?? shown.pictureSrc,
+      coverSrc: coverUrl ?? shown.coverSrc,
+    });
+  }
+  let data = before;
+  const written: string[] = [];
+  try {
+    const next = { ...before, ...patch };
+    if (images.picture && pictureUrl) {
+      next.picture = await saveImage("picture", images.picture);
+      written.push(next.picture);
+      inMemory.set(next.picture, pictureUrl);
+    }
+    if (images.cover && coverUrl) {
+      const name = await saveImage("cover", images.cover);
+      written.push(name);
+      inMemory.set(name, coverUrl);
+      const y = next.cover.kind === "image" ? next.cover.y : 50;
+      next.cover = { kind: "image", file: name, y };
+    }
+    data = parseProfile(next) ?? before;
+    await file.write(data);
+  } catch (e) {
+    profile.set(shown);
+    for (const u of [pictureUrl, coverUrl]) if (u) URL.revokeObjectURL(u);
+    for (const name of written) await dropImage(name);
+    throw e;
+  }
   await show(data);
   // Only once nothing points at them.
   const files = (p: Profile) => [
@@ -175,11 +231,18 @@ export async function updateProfile(patch: Partial<Profile>): Promise<void> {
   ];
   for (const old of files(before)) {
     if (old && !files(data).includes(old)) {
-      await remove(`${DIR}/${old}`, {
-        baseDir: BaseDirectory.AppData,
-      }).catch(() => {});
+      await dropImage(old);
     }
   }
+}
+
+async function dropImage(name: string): Promise<void> {
+  const url = inMemory.get(name);
+  if (url) URL.revokeObjectURL(url);
+  inMemory.delete(name);
+  await remove(`${DIR}/${name}`, { baseDir: BaseDirectory.AppData }).catch(
+    () => {},
+  );
 }
 
 /** Longest side kept of each image: the largest it is drawn, at 2x. */
@@ -189,7 +252,7 @@ const BOX = { picture: 320, cover: 2160 } as const;
 export async function prepareImage(
   kind: keyof typeof BOX,
   bytes: Uint8Array,
-): Promise<{ blob: Blob; ext: string } | null> {
+): Promise<PreparedImage | null> {
   const url = URL.createObjectURL(new Blob([bytes.slice().buffer]));
   try {
     const img = new Image();
@@ -218,9 +281,9 @@ export async function prepareImage(
 
 /** Save an image from `prepareImage`; returns its file name. A new name each
  *  time, so no cache can show the old picture. */
-export async function saveImage(
+async function saveImage(
   kind: keyof typeof BOX,
-  image: { blob: Blob; ext: string },
+  image: PreparedImage,
 ): Promise<string> {
   const name = `${kind}-${Date.now()}.${image.ext}`;
   const base = { baseDir: BaseDirectory.AppData };
@@ -233,5 +296,6 @@ export async function saveImage(
 /** Test-only. */
 export function resetProfileForTests(): void {
   loading = null;
+  inMemory.clear();
   profile.reset();
 }

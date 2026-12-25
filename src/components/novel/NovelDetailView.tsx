@@ -533,6 +533,7 @@ export function NovelDetailView({
             theme={theme}
             layout={layout}
             novel={state.novel}
+            novelUrl={novelUrl}
             sourceName={sourceLabel}
             sourceIconUrl={sourceMeta?.iconUrl}
             working={working}

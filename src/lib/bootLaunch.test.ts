@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { holdFirstFrame, showFirstFrame } from "./bootReveal";
 
 /**
  * How a launch reaches its first frame. This lives in inline HTML and Kotlin,
@@ -34,6 +35,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   root.removeAttribute("data-boot-wait");
+  root.removeAttribute("data-boot-hold");
 });
 
 describe("the launch page", () => {
@@ -55,6 +57,26 @@ describe("the launch page", () => {
     document.getElementById("root")?.append(document.createElement("div"));
     await Promise.resolve();
     await new Promise((r) => setTimeout(r, 0));
+    expect(root.hasAttribute("data-boot-wait")).toBe(false);
+  });
+
+  it("waits for the app while the app holds the first frame", async () => {
+    boot(ANDROID);
+    holdFirstFrame();
+    document.getElementById("root")?.append(document.createElement("div"));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(root.hasAttribute("data-boot-wait")).toBe(true);
+    await showFirstFrame();
+    expect(root.hasAttribute("data-boot-wait")).toBe(false);
+    expect(root.hasAttribute("data-boot-hold")).toBe(false);
+  });
+
+  it("shows a held frame on its own when the app never does", () => {
+    vi.useFakeTimers();
+    boot(ANDROID);
+    holdFirstFrame();
+    vi.advanceTimersByTime(4000);
+    expect(root.hasAttribute("data-boot-hold")).toBe(false);
     expect(root.hasAttribute("data-boot-wait")).toBe(false);
   });
 

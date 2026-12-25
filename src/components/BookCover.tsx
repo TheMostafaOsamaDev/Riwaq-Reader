@@ -10,6 +10,8 @@ import { useI18n } from "../i18n/useI18n";
 import { Icon } from "./Icon";
 
 interface Props {
+  /** The book's id: opening it grows out of this cover (lib/bookFlight). */
+  bookId?: string;
   title: string;
   author: string;
   palette: readonly [string, string, string];
@@ -44,6 +46,7 @@ export const BOOK_COVER_DIMS = {
 } as const;
 
 export function BookCover({
+  bookId,
   title,
   author,
   palette,
@@ -135,7 +138,7 @@ export function BookCover({
 
   if (showImage) {
     return (
-      <div style={{ ...shellStyle, background: p1 }}>
+      <div data-cover={bookId} style={{ ...shellStyle, background: p1 }}>
         <img
           src={src!}
           alt={`${displayTitle} — cover`}
@@ -176,6 +179,7 @@ export function BookCover({
 
   return (
     <div
+      data-cover={bookId}
       style={{
         ...shellStyle,
         background: `linear-gradient(155deg, ${p1} 0%, ${p1} 55%, ${p2} 100%)`,

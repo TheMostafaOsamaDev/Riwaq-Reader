@@ -20,4 +20,11 @@
         -->
         <item name="android:windowBackground">@color/riwaq_launch_bg</item>
     </style>
+
+    <!-- Only used from API 31, where values-v31/themes.xml gives each its
+         colour. Named here so the lookup is valid everywhere. -->
+    <style name="Theme.Riwaq.Splash.Sepia" parent="Theme.Riwaq" />
+    <style name="Theme.Riwaq.Splash.Light" parent="Theme.Riwaq" />
+    <style name="Theme.Riwaq.Splash.Dark" parent="Theme.Riwaq" />
+    <style name="Theme.Riwaq.Splash.Oled" parent="Theme.Riwaq" />
 </resources>

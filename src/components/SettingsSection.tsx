@@ -8,7 +8,15 @@
 // tofu-free preview glyph + font swap) live here once instead of in three
 // copies.
 
-import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  createContext,
+  Fragment,
+  useContext,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { SwitchRow } from "./Switch";
 import { Icon, type IconProps } from "./Icon";
 import { FontSelect } from "./FontSelect";
 import { SystemThemeGlyph } from "./SystemThemeGlyph";
@@ -149,6 +157,29 @@ export function useThemePreviewGlyph() {
 
 // ── primitives ──────────────────────────────────────────────────────────────
 
+/** Which look the settings below wear. The Settings page gives each one its
+ *  own outlined row; the reader's side panel, narrow and over a page, keeps
+ *  them as a compact ruled list. The same controls serve both. */
+const SettingsRows = createContext(false);
+
+export function SettingsRowsLook({ children }: { children: ReactNode }) {
+  return <SettingsRows.Provider value={true}>{children}</SettingsRows.Provider>;
+}
+
+/** The outlined row the Settings page is made of. */
+export function settingsRow(theme: Theme): CSSProperties {
+  return {
+    boxSizing: "border-box",
+    width: "100%",
+    border: `1px solid ${theme.rule}`,
+    borderRadius: 13,
+    marginBottom: 9,
+    background: "transparent",
+    color: theme.ink,
+  };
+}
+const ROW_MIN_H = 58;
+
 /** One labelled control row. Tracking + uppercasing are a Latin convention:
  *  extra letter-spacing breaks Arabic glyph joining and uppercase is a no-op
  *  on Arabic — skip both when the UI is Arabic. */
@@ -166,109 +197,156 @@ export function Field({
   children: ReactNode;
 }) {
   const { locale } = useI18n();
-  const isAr = locale === "ar";
+  const rows = useContext(SettingsRows);
+  const caps = !rows && locale !== "ar";
   return (
     <div
-      style={{
-        padding: "12px 18px",
-        borderBottom: `0.5px solid ${theme.rule}`,
-      }}
+      style={
+        rows
+          ? { ...settingsRow(theme), padding: "15px 16px 16px" }
+          : {
+              padding: "12px 18px",
+              borderBottom: `0.5px solid ${theme.rule}`,
+            }
+      }
     >
       <div
         style={{
           display: "flex",
           justifyContent: "space-between",
           alignItems: "baseline",
-          gap: 8,
-          fontSize: 10.5,
-          fontWeight: 600,
-          color: theme.muted,
-          marginBottom: 10,
+          // A long note goes under the label, never beside a squeezed one.
+          flexWrap: rows ? "wrap" : "nowrap",
+          gap: rows ? "2px 8px" : 8,
+          fontSize: rows ? 14.5 : 10.5,
+          fontWeight: rows ? 500 : 600,
+          color: rows ? theme.ink : theme.muted,
+          marginBottom: rows ? 12 : 10,
         }}
       >
         <span
           style={{
-            letterSpacing: isAr ? "normal" : "0.08em",
-            textTransform: isAr ? "none" : "uppercase",
+            letterSpacing: caps ? "0.08em" : "normal",
+            textTransform: caps ? "uppercase" : "none",
           }}
         >
           {label}
         </span>
-        {hint && <span style={{ fontWeight: 400 }}>{hint}</span>}
+        {hint && (
+          <span
+            style={{
+              fontWeight: 400,
+              ...(rows && { fontSize: 12.5, color: theme.muted }),
+            }}
+          >
+            {hint}
+          </span>
+        )}
       </div>
       {children}
     </div>
   );
 }
 
-/** Section heading for the full Settings page (larger than a Field label). */
-export function SectionHeader({
+/** The line of explanation under a control. */
+export function FieldNote({
   theme,
-  label,
-  icon,
+  children,
 }: {
   theme: Theme;
-  label: string;
-  icon?: ReactNode;
+  children: ReactNode;
 }) {
-  const { locale } = useI18n();
-  const isAr = locale === "ar";
+  const rows = useContext(SettingsRows);
   return (
-    <div
+    <p
       style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-        padding: "0 18px 8px",
+        margin: "8px 2px 0",
+        fontSize: rows ? 12.5 : 10.5,
         color: theme.muted,
+        lineHeight: 1.5,
       }}
     >
-      {icon}
-      <span
-        style={{
-          fontSize: 11,
-          fontWeight: 700,
-          letterSpacing: isAr ? "normal" : "0.09em",
-          textTransform: isAr ? "none" : "uppercase",
-        }}
-      >
-        {label}
-      </span>
-    </div>
+      {children}
+    </p>
   );
 }
 
-/** A sub-group heading WITHIN a settings card — smaller than SectionHeader,
- *  used to split a long section (e.g. Reading → Typography / Layout / While
- *  reading) into scannable groups. Drawn in the accent so it reads as a
- *  divider, not another setting. */
-export function GroupHeader({
+/** An on/off setting: a switch at the end of its row on the Settings page,
+ *  an On / Off pair in the reader's panel. */
+export function ToggleField({
+  theme,
+  label,
+  hint,
+  value,
+  onChange,
+}: {
+  theme: Theme;
+  label: string;
+  hint?: string;
+  value: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const { tr } = useI18n();
+  const rows = useContext(SettingsRows);
+  if (rows) {
+    return (
+      <div style={{ ...settingsRow(theme), padding: "6px 16px" }}>
+        <SwitchRow
+          theme={theme}
+          label={label}
+          hint={hint}
+          on={value}
+          onChange={onChange}
+        />
+      </div>
+    );
+  }
+  return (
+    <Field label={label} theme={theme}>
+      <SegRow<"on" | "off">
+        theme={theme}
+        value={value ? "on" : "off"}
+        onChange={(v) => onChange(v === "on")}
+        options={[
+          {
+            value: "on",
+            label: <span style={{ fontSize: 11 }}>{tr("settings.on")}</span>,
+          },
+          {
+            value: "off",
+            label: <span style={{ fontSize: 11 }}>{tr("settings.off")}</span>,
+          },
+        ]}
+      />
+      {hint && <FieldNote theme={theme}>{hint}</FieldNote>}
+    </Field>
+  );
+}
+
+/** A heading between rows of the Settings page: a section in the search
+ *  results, or a group within a long section. */
+export function SectionHeader({
   theme,
   label,
   first = false,
 }: {
   theme: Theme;
   label: string;
-  /** The first group in a card sits flush at the top; later ones get a hair
-   *  more breathing room above to separate them from the group before. */
+  /** Nothing above it to stand clear of. */
   first?: boolean;
 }) {
-  const { locale } = useI18n();
-  const isAr = locale === "ar";
   return (
-    <div
+    <h2
       style={{
-        padding: first ? "13px 18px 3px" : "18px 18px 3px",
-        fontSize: 10,
-        fontWeight: 700,
-        letterSpacing: isAr ? "normal" : "0.1em",
-        textTransform: isAr ? "none" : "uppercase",
-        color: ACCENT,
-        borderBottom: `0.5px solid ${theme.rule}`,
+        margin: first ? "0 4px 10px" : "24px 4px 10px",
+        fontSize: 13,
+        fontWeight: 500,
+        lineHeight: 1.4,
+        color: theme.muted,
       }}
     >
       {label}
-    </div>
+    </h2>
   );
 }
 
@@ -292,42 +370,25 @@ export function Disclosure({
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div>
-      <button
-        type="button"
+      <ActionRow
+        theme={theme}
+        label={label}
+        icon={icon}
+        expanded={open}
         onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        style={{
-          width: "100%",
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          padding: "13px 18px",
-          background: "transparent",
-          color: theme.ink,
-          border: "none",
-          borderBottom: `0.5px solid ${theme.rule}`,
-          cursor: "pointer",
-          fontFamily: FONT_STACKS.sans,
-          textAlign: "start",
-        }}
-      >
-        {icon && (
-          <span style={{ display: "flex", color: theme.chromeInk }}>
-            {icon}
-          </span>
-        )}
-        <span style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{label}</span>
-        <Icon
-          name="chevronR"
-          size={16}
-          className="rtl-flip-x"
-          style={{
-            opacity: 0.5,
-            transform: open ? "rotate(90deg)" : "none",
-            transition: "transform 160ms ease",
-          }}
-        />
-      </button>
+        trailing={
+          <Icon
+            name="chevronR"
+            size={16}
+            className="rtl-flip-x"
+            style={{
+              opacity: 0.5,
+              transform: open ? "rotate(90deg)" : "none",
+              transition: "transform 160ms ease",
+            }}
+          />
+        }
+      />
       {open && <div>{children}</div>}
     </div>
   );
@@ -965,7 +1026,7 @@ export function readingItems(ctx: {
   tr: Tr;
   showPageTurn: boolean;
   /** Split the list into Typography / Layout / While-reading groups with
-   *  GroupHeader rows. On for the full Settings page's Reading section; off
+   *  heading rows. On for the full Settings page's Reading section; off
    *  for the reader quick-panel, which stays a single compact list. */
   grouped?: boolean;
 }): SettingEntry[] {
@@ -980,35 +1041,13 @@ export function readingItems(ctx: {
     id,
     label,
     node: (
-      <Field label={label} theme={theme}>
-        <SegRow<"on" | "off">
-          theme={theme}
-          value={value ? "on" : "off"}
-          onChange={(v) => onChange(v === "on")}
-          options={[
-            {
-              value: "on",
-              label: <span style={{ fontSize: 11 }}>{tr("settings.on")}</span>,
-            },
-            {
-              value: "off",
-              label: <span style={{ fontSize: 11 }}>{tr("settings.off")}</span>,
-            },
-          ]}
-        />
-        {hint && (
-          <p
-            style={{
-              margin: "8px 2px 0",
-              fontSize: 10.5,
-              color: theme.muted,
-              lineHeight: 1.5,
-            }}
-          >
-            {hint}
-          </p>
-        )}
-      </Field>
+      <ToggleField
+        theme={theme}
+        label={label}
+        hint={hint}
+        value={value}
+        onChange={onChange}
+      />
     ),
   });
 
@@ -1268,7 +1307,7 @@ export function readingItems(ctx: {
       id: `grp-${g.key}`,
       label: tr(g.key as MsgKey),
       node: (
-        <GroupHeader
+        <SectionHeader
           theme={theme}
           label={tr(g.key as MsgKey)}
           first={gi === 0}
@@ -1487,6 +1526,7 @@ export function ActionRow({
   onClick,
   trailing,
   danger = false,
+  expanded,
 }: {
   theme: Theme;
   icon?: ReactNode;
@@ -1495,20 +1535,35 @@ export function ActionRow({
   onClick: () => void;
   trailing?: ReactNode;
   danger?: boolean;
+  /** For a row that opens something under it. */
+  expanded?: boolean;
 }) {
+  const rows = useContext(SettingsRows);
   return (
     <button
+      type="button"
       onClick={onClick}
+      aria-expanded={expanded}
+      className={rows ? "riwaq-settings-row" : undefined}
       style={{
         width: "100%",
         display: "flex",
         alignItems: "center",
         gap: 12,
-        padding: "12px 18px",
-        background: "transparent",
+        ...(rows
+          ? {
+              ...settingsRow(theme),
+              ["--row-hover" as string]: theme.hover,
+              minHeight: ROW_MIN_H,
+              padding: "10px 16px",
+            }
+          : {
+              padding: "12px 18px",
+              background: "transparent",
+              border: "none",
+              borderBottom: `0.5px solid ${theme.rule}`,
+            }),
         color: danger ? "#c04a3a" : theme.ink,
-        border: "none",
-        borderBottom: `0.5px solid ${theme.rule}`,
         cursor: "pointer",
         fontFamily: FONT_STACKS.sans,
         textAlign: "start",
@@ -1533,9 +1588,19 @@ export function ActionRow({
           minWidth: 0,
         }}
       >
-        <span style={{ fontSize: 13, fontWeight: 600 }}>{label}</span>
+        <span
+          style={
+            rows
+              ? { fontSize: 14.5, fontWeight: 500 }
+              : { fontSize: 13, fontWeight: 600 }
+          }
+        >
+          {label}
+        </span>
         {hint && (
-          <span style={{ fontSize: 11, color: theme.muted }}>{hint}</span>
+          <span style={{ fontSize: rows ? 12.5 : 11, color: theme.muted }}>
+            {hint}
+          </span>
         )}
       </span>
       {trailing}

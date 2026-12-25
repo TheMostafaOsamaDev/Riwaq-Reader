@@ -5,6 +5,7 @@ import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import "./styles/global.css";
 import { markBoot } from "./lib/diagnostics/breadcrumbs";
 import { installAndroidInsets } from "./lib/androidInsets";
+import { holdFirstFrame } from "./lib/bootReveal";
 import { deferPastPageLoad } from "./lib/deferPastPageLoad";
 import { installSelectAllGuard } from "./lib/selectAllGuard";
 import { migrateLegacyRoot } from "./store/legacyRoot";
@@ -83,6 +84,8 @@ installSelectAllGuard();
 // The navigation bar's height on WebViews that report 0 for it — see
 // lib/androidInsets.ts. Synchronous and cheap; never waits on anything.
 installAndroidInsets();
+// Shown by App once the page is whole, or by a timer.
+holdFirstFrame();
 
 // The boundary wraps App because a throw anywhere outside the two reader views
 // used to unmount the whole tree, leaving the boot background and nothing else

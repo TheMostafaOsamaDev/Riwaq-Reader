@@ -407,7 +407,7 @@ function Dock({
 
   return (
     <>
-      <Folded s={s} theme={theme} fraction={st.fraction} show={folded} />
+      <Folded s={s} theme={theme} show={folded} />
       <div
         ref={barRef}
         data-read-aloud-bar
@@ -742,128 +742,50 @@ function SeekLine({ s, theme }: { s: ReadAloudState; theme: Theme }) {
   );
 }
 
-/** The bar while the reader's bars are away: a hairline through the
- *  chapter along the bottom edge, and play/pause in the corner. */
+/** While the reader's bars are away: only play/pause, in the corner. Where the
+ *  voice is in the chapter comes back with the bars, on a tap. */
 function Folded({
   s,
   theme,
-  fraction,
   show,
 }: {
   s: ReadAloudState;
   theme: Theme;
-  fraction: number;
   show: boolean;
 }) {
   const { tr } = useI18n();
-  const r = 23;
-  const c = 2 * Math.PI * r;
+  const label = s.playing ? tr("readAloud.pause") : tr("readAloud.play");
   return (
-    <div
+    <button
+      type="button"
       aria-hidden={!show}
+      tabIndex={show ? 0 : -1}
+      onClick={toggleReadAloud}
+      aria-label={label}
+      title={label}
       style={{
         position: "fixed",
-        inset: 0,
+        insetInlineEnd: 18,
+        bottom: "calc(var(--safe-bottom, 0px) + 20px)",
         zIndex: Z.readAloudCapsule,
-        pointerEvents: "none",
+        width: 46,
+        height: 46,
+        borderRadius: 23,
+        border: `0.5px solid ${theme.ruleStrong}`,
+        padding: 0,
+        display: "grid",
+        placeItems: "center",
+        background: theme.chrome,
+        color: theme.chromeInk,
+        boxShadow: "0 6px 18px rgba(0,0,0,0.2)",
+        cursor: "pointer",
+        pointerEvents: show ? "auto" : "none",
         opacity: show ? 1 : 0,
         transition: "opacity 0.2s ease",
       }}
     >
-      <div
-        style={{
-          position: "absolute",
-          insetInline: 0,
-          bottom: 0,
-          height: 3,
-          background: `color-mix(in srgb, ${theme.ink} 12%, transparent)`,
-        }}
-      >
-        <div
-          style={{
-            height: 3,
-            width: `${fraction * 100}%`,
-            background: theme.ink,
-            opacity: 0.8,
-            transition: "width 0.3s linear",
-          }}
-        />
-      </div>
-      <button
-        type="button"
-        tabIndex={show ? 0 : -1}
-        onClick={toggleReadAloud}
-        aria-label={s.playing ? tr("readAloud.pause") : tr("readAloud.play")}
-        title={s.playing ? tr("readAloud.pause") : tr("readAloud.play")}
-        style={{
-          position: "absolute",
-          insetInlineEnd: 18,
-          bottom: "calc(var(--safe-bottom, 0px) + 20px)",
-          width: 52,
-          height: 52,
-          borderRadius: 26,
-          border: "none",
-          padding: 0,
-          display: "grid",
-          placeItems: "center",
-          background: theme.chrome,
-          color: theme.chrome,
-          boxShadow: "0 6px 18px rgba(0,0,0,0.2)",
-          cursor: "pointer",
-          pointerEvents: show ? "auto" : "none",
-        }}
-      >
-        <svg
-          width={52}
-          height={52}
-          viewBox="0 0 52 52"
-          aria-hidden
-          style={{
-            position: "absolute",
-            inset: 0,
-            transform: "rotate(-90deg)",
-          }}
-        >
-          <circle
-            cx={26}
-            cy={26}
-            r={r}
-            fill="none"
-            stroke={theme.chromeInk}
-            strokeOpacity={0.16}
-            strokeWidth={3}
-          />
-          <circle
-            cx={26}
-            cy={26}
-            r={r}
-            fill="none"
-            stroke={theme.chromeInk}
-            strokeWidth={3}
-            strokeLinecap="round"
-            strokeDasharray={c}
-            strokeDashoffset={c * (1 - fraction)}
-            style={{ transition: "stroke-dashoffset 0.3s linear" }}
-          />
-        </svg>
-        <span
-          style={{
-            width: 38,
-            height: 38,
-            borderRadius: 19,
-            display: "grid",
-            placeItems: "center",
-            background: theme.chromeInk,
-          }}
-        >
-          <Icon
-            name={s.playing ? "pause" : "play"}
-            size={16}
-            fill="currentColor"
-          />
-        </span>
-      </button>
-    </div>
+      <Icon name={s.playing ? "pause" : "play"} size={18} fill="currentColor" />
+    </button>
   );
 }
 

@@ -11,8 +11,8 @@ import { Button } from "../Button";
 import { LibrarySidebar } from "../LibrarySidebar";
 import { SearchOverlay } from "../SearchOverlay";
 import { ShelvesPage, AddTile } from "../ShelvesPage";
-import { AnimatedSwap } from "../AnimatedSwap";
-import { goStorePage } from "../../store/navigation";
+import { PageSwap } from "../PageSwap";
+import { goStorePage, useNav } from "../../store/navigation";
 import { booksOnShelf } from "../../store/shelfLogic";
 import { FONT_SERIF_DISPLAY, FONT_STACKS } from "../../styles/tokens";
 import { useI18n } from "../../i18n/useI18n";
@@ -72,6 +72,7 @@ export function DesktopLibrary({
   heroStyle,
 }: LayoutProps) {
   const { tr } = useI18n();
+  const nav = useNav();
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   useEffect(() => {
@@ -168,215 +169,318 @@ export function DesktopLibrary({
           background: theme.bg,
         }}
       >
-        {/* Body cross-fades when the user switches tab or opens/closes a
-          Store source detail. The wrapper provides the positioning
-          context AnimatedSwap's absolute slots need. */}
-        <div
-          style={{
-            position: "relative",
-            flex: 1,
-            minHeight: 0,
-            overflow: "hidden",
-          }}
+        {/* The page beside the sidebar, which stays put: see PageSwap. The
+          sidebar's destinations are main pages to each other. */}
+        <PageSwap
+          layout="desktop"
+          viewKey={
+            settingsTab
+              ? "settings"
+              : profilePage
+                ? `profile:${profilePage}`
+                : activeShelf
+                  ? `shelf:${activeShelf.id}`
+                  : shelvesActive
+                    ? "shelves"
+                    : sourceDetailView
+                      ? `novel:${sourceDetailView.libraryEntryId ?? sourceDetailView.novelUrl}`
+                      : `tab:${tab}`
+          }
+          group={
+            settingsTab || profilePage
+              ? "profile"
+              : activeShelf || shelvesActive
+                ? "shelves"
+                : tab === "store" && !sourceDetailView
+                  ? "store"
+                  : "library"
+          }
+          move={nav.move}
+          seq={nav.seq}
+          background={theme.bg}
         >
-          <AnimatedSwap
-            viewKey={
-              settingsTab
-                ? "settings"
-                : profilePage
-                  ? `profile:${profilePage}`
-                  : activeShelf
-                    ? `shelf:${activeShelf.id}`
-                    : shelvesActive
-                      ? "shelves"
-                      : sourceDetailView
-                        ? `novel:${sourceDetailView.libraryEntryId ?? sourceDetailView.novelUrl}`
-                        : `tab:${tab}`
-            }
-          >
-            {settingsTab ? (
-              settingsTab
-            ) : profilePage ? (
+          {settingsTab ? (
+            settingsTab
+          ) : profilePage ? (
+            <Suspense fallback={<LazyViewFallback background={theme.bg} />}>
+              {profilePage === "favorites" ? (
+                <FavoritesPage
+                  theme={theme}
+                  themeKey={themeKey}
+                  layout="desktop"
+                  books={books}
+                  covers={covers}
+                  onStats={onOpenStats}
+                  onContextMenu={onCardContextMenu}
+                />
+              ) : (
+                <ProfilePage
+                  theme={theme}
+                  themeKey={themeKey}
+                  layout="desktop"
+                  books={books}
+                  covers={covers}
+                  onOpen={onOpen}
+                  onStats={onOpenStats}
+                  onContextMenu={onCardContextMenu}
+                  onOpenSettings={onOpenSettings}
+                  onGoLibrary={onGoLibrary}
+                />
+              )}
+            </Suspense>
+          ) : shelvesActive ? (
+            <ShelvesPage
+              theme={theme}
+              shelves={shelves}
+              books={books}
+              covers={covers}
+              onOpenBook={onOpen}
+              onOpenShelf={onOpenShelf}
+              onAddToShelf={onAddToShelf}
+              onRequestRenameShelf={onRequestRenameShelf}
+              onRequestDeleteShelf={onRequestDeleteShelf}
+              onNewShelf={onNewShelf}
+              onRemoveFromShelf={onRemoveBookFromShelf}
+            />
+          ) : sourceDetailView ? (
+            // Source-backed library entries replace the shelf with the same
+            // NovelDetailView the Store uses for browsing. Tabs above stay
+            // visible — clicking any tab exits the detail view.
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                overflow: "hidden",
+                display: "flex",
+                flexDirection: "column",
+              }}
+            >
               <Suspense fallback={<LazyViewFallback background={theme.bg} />}>
-                {profilePage === "favorites" ? (
-                  <FavoritesPage
-                    theme={theme}
-                    themeKey={themeKey}
-                    layout="desktop"
-                    books={books}
-                    covers={covers}
-                    onStats={onOpenStats}
-                    onContextMenu={onCardContextMenu}
-                  />
-                ) : (
-                  <ProfilePage
-                    theme={theme}
-                    themeKey={themeKey}
-                    layout="desktop"
-                    books={books}
-                    covers={covers}
-                    onOpen={onOpen}
-                    onStats={onOpenStats}
-                    onContextMenu={onCardContextMenu}
-                    onOpenSettings={onOpenSettings}
-                    onGoLibrary={onGoLibrary}
-                  />
-                )}
-              </Suspense>
-            ) : shelvesActive ? (
-              <ShelvesPage
-                theme={theme}
-                shelves={shelves}
-                books={books}
-                covers={covers}
-                onOpenBook={onOpen}
-                onOpenShelf={onOpenShelf}
-                onAddToShelf={onAddToShelf}
-                onRequestRenameShelf={onRequestRenameShelf}
-                onRequestDeleteShelf={onRequestDeleteShelf}
-                onNewShelf={onNewShelf}
-                onRemoveFromShelf={onRemoveBookFromShelf}
-              />
-            ) : sourceDetailView ? (
-              // Source-backed library entries replace the shelf with the same
-              // NovelDetailView the Store uses for browsing. Tabs above stay
-              // visible — clicking any tab exits the detail view.
-              <div
-                style={{
-                  flex: 1,
-                  minHeight: 0,
-                  overflow: "hidden",
-                  display: "flex",
-                  flexDirection: "column",
-                }}
-              >
-                <Suspense fallback={<LazyViewFallback background={theme.bg} />}>
-                  <NovelDetailView
-                    theme={theme}
-                    layout="desktop"
-                    sourceId={sourceDetailView.sourceId}
-                    novelUrl={sourceDetailView.novelUrl}
-                    libraryEntryId={sourceDetailView.libraryEntryId}
-                    onBack={onCloseSourceDetailView}
-                    onStreamRead={(chapterId) =>
-                      onStreamRead(
-                        sourceDetailView.sourceId,
-                        sourceDetailView.novelUrl,
-                        chapterId,
-                      )
-                    }
-                    onImportComplete={onSourceImportComplete}
-                    onOpenRangeDialog={onOpenSourceDetailRangeDialog}
-                    shelves={shelves}
-                    bookShelfIds={
-                      books.find(
-                        (b) => b.id === sourceDetailView.libraryEntryId,
-                      )?.shelfIds ?? []
-                    }
-                    onToggleShelf={(shelfId) =>
-                      onToggleBookShelf(
-                        sourceDetailView.libraryEntryId!,
-                        shelfId,
-                      )
-                    }
-                    onNewShelfFromDetail={onNewShelf}
-                  />
-                </Suspense>
-              </div>
-            ) : tab === "store" ? (
-              <Suspense fallback={<LazyViewFallback background={theme.bg} />}>
-                <Store
+                <NovelDetailView
                   theme={theme}
                   layout="desktop"
-                  page={storePage}
-                  onStreamRead={onStreamRead}
+                  sourceId={sourceDetailView.sourceId}
+                  novelUrl={sourceDetailView.novelUrl}
+                  libraryEntryId={sourceDetailView.libraryEntryId}
+                  onBack={onCloseSourceDetailView}
+                  onStreamRead={(chapterId) =>
+                    onStreamRead(
+                      sourceDetailView.sourceId,
+                      sourceDetailView.novelUrl,
+                      chapterId,
+                    )
+                  }
                   onImportComplete={onSourceImportComplete}
+                  onOpenRangeDialog={onOpenSourceDetailRangeDialog}
+                  shelves={shelves}
+                  bookShelfIds={
+                    books.find((b) => b.id === sourceDetailView.libraryEntryId)
+                      ?.shelfIds ?? []
+                  }
+                  onToggleShelf={(shelfId) =>
+                    onToggleBookShelf(sourceDetailView.libraryEntryId!, shelfId)
+                  }
+                  onNewShelfFromDetail={onNewShelf}
                 />
               </Suspense>
-            ) : activeShelf ? (
-              // Single-shelf detail page (Task 10): the same header pattern as
-              // ShelvesPage's own title, filtered to one shelf's books. Shares
-              // the library grid's LibraryCard + gridTemplateColumns exactly so
-              // switching between "all books" and a shelf doesn't jitter.
+            </div>
+          ) : tab === "store" ? (
+            <Suspense fallback={<LazyViewFallback background={theme.bg} />}>
+              <Store
+                theme={theme}
+                layout="desktop"
+                page={storePage}
+                onStreamRead={onStreamRead}
+                onImportComplete={onSourceImportComplete}
+              />
+            </Suspense>
+          ) : activeShelf ? (
+            // Single-shelf detail page (Task 10): the same header pattern as
+            // ShelvesPage's own title, filtered to one shelf's books. Shares
+            // the library grid's LibraryCard + gridTemplateColumns exactly so
+            // switching between "all books" and a shelf doesn't jitter.
+            <div
+              style={{
+                flex: 1,
+                overflowY: "auto",
+                padding: "32px 40px 40px",
+              }}
+            >
               <div
                 style={{
-                  flex: 1,
-                  overflowY: "auto",
-                  padding: "32px 40px 40px",
+                  display: "flex",
+                  alignItems: "flex-end",
+                  justifyContent: "space-between",
+                  gap: 16,
+                  flexWrap: "wrap",
+                  marginBottom: 24,
                 }}
               >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "flex-end",
-                    justifyContent: "space-between",
-                    gap: 16,
-                    flexWrap: "wrap",
-                    marginBottom: 24,
-                  }}
-                >
-                  <div>
-                    <h1
-                      style={{
-                        fontFamily: FONT_SERIF_DISPLAY,
-                        fontWeight: 400,
-                        fontSize: 30,
-                        margin: 0,
-                        letterSpacing: "-0.01em",
-                        color: theme.ink,
-                      }}
-                    >
-                      {activeShelf.name}
-                    </h1>
-                    <div
-                      style={{ fontSize: 13, color: theme.muted, marginTop: 4 }}
-                    >
-                      {tr(
-                        shelfBooks.length === 1
-                          ? "shelves.bookCountOne"
-                          : "shelves.bookCountOther",
-                        { n: shelfBooks.length },
-                      )}
-                    </div>
-                  </div>
-                  <div
-                    style={{ display: "flex", alignItems: "center", gap: 8 }}
+                <div>
+                  <h1
+                    style={{
+                      fontFamily: FONT_SERIF_DISPLAY,
+                      fontWeight: 400,
+                      fontSize: 30,
+                      margin: 0,
+                      letterSpacing: "-0.01em",
+                      color: theme.ink,
+                    }}
                   >
-                    <Button
-                      theme={theme}
-                      variant="primary"
-                      size="md"
-                      onClick={() => onAddToShelf(activeShelf.id)}
-                      leadingIcon={<Icon name="plus" size={14} />}
-                    >
-                      {tr("shelves.addBook")}
-                    </Button>
-                    <Button
-                      theme={theme}
-                      variant="ghost"
-                      size="md"
-                      onClick={() => onRequestRenameShelf(activeShelf)}
-                      leadingIcon={<Icon name="pencil" size={14} />}
-                    >
-                      {tr("shelves.rename")}
-                    </Button>
-                    <Button
-                      theme={theme}
-                      variant="destructiveGhost"
-                      size="md"
-                      onClick={() => onRequestDeleteShelf(activeShelf)}
-                      leadingIcon={<Icon name="trash" size={14} />}
-                    >
-                      {tr("shelves.delete")}
-                    </Button>
+                    {activeShelf.name}
+                  </h1>
+                  <div
+                    style={{ fontSize: 13, color: theme.muted, marginTop: 4 }}
+                  >
+                    {tr(
+                      shelfBooks.length === 1
+                        ? "shelves.bookCountOne"
+                        : "shelves.bookCountOther",
+                      { n: shelfBooks.length },
+                    )}
                   </div>
                 </div>
-                {shelfBooks.length === 0 ? (
-                  <AddTile
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Button
                     theme={theme}
+                    variant="primary"
+                    size="md"
                     onClick={() => onAddToShelf(activeShelf.id)}
-                  />
-                ) : (
+                    leadingIcon={<Icon name="plus" size={14} />}
+                  >
+                    {tr("shelves.addBook")}
+                  </Button>
+                  <Button
+                    theme={theme}
+                    variant="ghost"
+                    size="md"
+                    onClick={() => onRequestRenameShelf(activeShelf)}
+                    leadingIcon={<Icon name="pencil" size={14} />}
+                  >
+                    {tr("shelves.rename")}
+                  </Button>
+                  <Button
+                    theme={theme}
+                    variant="destructiveGhost"
+                    size="md"
+                    onClick={() => onRequestDeleteShelf(activeShelf)}
+                    leadingIcon={<Icon name="trash" size={14} />}
+                  >
+                    {tr("shelves.delete")}
+                  </Button>
+                </div>
+              </div>
+              {shelfBooks.length === 0 ? (
+                <AddTile
+                  theme={theme}
+                  onClick={() => onAddToShelf(activeShelf.id)}
+                />
+              ) : (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns:
+                      "repeat(auto-fill, minmax(140px, 1fr))",
+                    gap: 32,
+                    rowGap: 40,
+                  }}
+                >
+                  {shelfBooks.map((b) => (
+                    <LibraryCard
+                      key={b.id}
+                      theme={theme}
+                      book={b}
+                      coverSrc={covers[b.id]}
+                      shelfId={activeShelf.id}
+                      onOpen={onOpen}
+                      onContextMenu={onCardContextMenu}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div
+              style={{
+                flex: 1,
+                overflowY: "auto",
+                padding: "32px 40px 40px",
+              }}
+            >
+              {error && <ErrorBanner theme={theme} message={error} />}
+
+              {loading && books.length === 0 ? (
+                <div
+                  style={{
+                    color: theme.muted,
+                    padding: 40,
+                    textAlign: "center",
+                  }}
+                >
+                  {tr("library.loading")}
+                </div>
+              ) : books.length === 0 ? (
+                <EmptyState
+                  theme={theme}
+                  onImport={onImport}
+                  importing={importing}
+                />
+              ) : visible.length === 0 ? (
+                <FilteredEmptyState theme={theme} tab={tab} layout="desktop" />
+              ) : (
+                <>
+                  {hero && (
+                    <HeroContinueCard
+                      theme={theme}
+                      layout="desktop"
+                      variant={heroStyle}
+                      book={hero}
+                      books={visible}
+                      covers={covers}
+                      onOpen={onOpen}
+                      onMenu={onCardContextMenu}
+                    />
+                  )}
+
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "baseline",
+                      justifyContent: "space-between",
+                      marginBottom: 20,
+                    }}
+                  >
+                    <div>
+                      <h2
+                        style={{
+                          fontFamily: FONT_SERIF_DISPLAY,
+                          fontWeight: 400,
+                          fontSize: 24,
+                          margin: 0,
+                          letterSpacing: "-0.01em",
+                        }}
+                      >
+                        {tab === "all"
+                          ? tr("library.yourShelf")
+                          : shelfHeadingFor(tab, tr)}
+                      </h2>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: theme.muted,
+                          marginTop: 2,
+                        }}
+                      >
+                        {tr(
+                          others.length === 1
+                            ? "library.bookCountOne"
+                            : "library.bookCountOther",
+                          { n: others.length },
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
                   <div
                     style={{
                       display: "grid",
@@ -386,132 +490,22 @@ export function DesktopLibrary({
                       rowGap: 40,
                     }}
                   >
-                    {shelfBooks.map((b) => (
+                    {others.map((b) => (
                       <LibraryCard
                         key={b.id}
                         theme={theme}
                         book={b}
                         coverSrc={covers[b.id]}
-                        shelfId={activeShelf.id}
                         onOpen={onOpen}
                         onContextMenu={onCardContextMenu}
                       />
                     ))}
                   </div>
-                )}
-              </div>
-            ) : (
-              <div
-                style={{
-                  flex: 1,
-                  overflowY: "auto",
-                  padding: "32px 40px 40px",
-                }}
-              >
-                {error && <ErrorBanner theme={theme} message={error} />}
-
-                {loading && books.length === 0 ? (
-                  <div
-                    style={{
-                      color: theme.muted,
-                      padding: 40,
-                      textAlign: "center",
-                    }}
-                  >
-                    {tr("library.loading")}
-                  </div>
-                ) : books.length === 0 ? (
-                  <EmptyState
-                    theme={theme}
-                    onImport={onImport}
-                    importing={importing}
-                  />
-                ) : visible.length === 0 ? (
-                  <FilteredEmptyState
-                    theme={theme}
-                    tab={tab}
-                    layout="desktop"
-                  />
-                ) : (
-                  <>
-                    {hero && (
-                      <HeroContinueCard
-                        theme={theme}
-                        layout="desktop"
-                        variant={heroStyle}
-                        book={hero}
-                        books={visible}
-                        covers={covers}
-                        onOpen={onOpen}
-                        onMenu={onCardContextMenu}
-                      />
-                    )}
-
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "baseline",
-                        justifyContent: "space-between",
-                        marginBottom: 20,
-                      }}
-                    >
-                      <div>
-                        <h2
-                          style={{
-                            fontFamily: FONT_SERIF_DISPLAY,
-                            fontWeight: 400,
-                            fontSize: 24,
-                            margin: 0,
-                            letterSpacing: "-0.01em",
-                          }}
-                        >
-                          {tab === "all"
-                            ? tr("library.yourShelf")
-                            : shelfHeadingFor(tab, tr)}
-                        </h2>
-                        <div
-                          style={{
-                            fontSize: 12,
-                            color: theme.muted,
-                            marginTop: 2,
-                          }}
-                        >
-                          {tr(
-                            others.length === 1
-                              ? "library.bookCountOne"
-                              : "library.bookCountOther",
-                            { n: others.length },
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns:
-                          "repeat(auto-fill, minmax(140px, 1fr))",
-                        gap: 32,
-                        rowGap: 40,
-                      }}
-                    >
-                      {others.map((b) => (
-                        <LibraryCard
-                          key={b.id}
-                          theme={theme}
-                          book={b}
-                          coverSrc={covers[b.id]}
-                          onOpen={onOpen}
-                          onContextMenu={onCardContextMenu}
-                        />
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-          </AnimatedSwap>
-        </div>
+                </>
+              )}
+            </div>
+          )}
+        </PageSwap>
       </div>
       {searchOpen && (
         <SearchOverlay

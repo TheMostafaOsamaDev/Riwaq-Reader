@@ -3,6 +3,7 @@ import {
   lazy,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -32,7 +33,7 @@ import { Library } from "./components/library/Library";
 import { Lightbox } from "./components/Lightbox";
 import { MobileReader } from "./components/MobileReader";
 import { LazyViewFallback } from "./components/LazyViewFallback";
-import { LoadingRing, usePresence } from "./components/LoadingRing";
+import { DELAY_MS, LoadingRing, usePresence } from "./components/LoadingRing";
 import { ReaderErrorBoundary } from "./components/ReaderErrorBoundary";
 import { ReaderFallback } from "./components/ReaderFallback";
 import { SettingsPage } from "./components/SettingsPage";
@@ -54,6 +55,7 @@ import { startReadingTracker, useReadingTarget } from "./profile/tracker";
 import { close as closeLightbox, useLightbox } from "./store/lightbox";
 import {
   useNav,
+  getState,
   goReader,
   goSettings,
   goSettingsCategory,
@@ -63,6 +65,9 @@ import {
 import { readAloud, stopReadAloud } from "./readAloud/controller";
 import { EdgeConsentDialog } from "./readAloud/EdgeConsentDialog";
 import { startMediaControls } from "./readAloud/mediaControls";
+import { type Flight, FLIGHT_MS, flyClose, flyOpen } from "./lib/bookFlight";
+import { showFirstFrame } from "./lib/bootReveal";
+import { wasRestored } from "./store/session";
 import { ReadAloudLayer } from "./readAloud/ReadAloudLayer";
 import { installNavInput } from "./store/navInput";
 import {
@@ -290,6 +295,22 @@ function App() {
   // Kept a moment after the book is ready, so the ring dissolves over the
   // reader instead of cutting to it (LoadingRing).
   const openingRing = usePresence(loading);
+  // The book growing out of its cover, while it does (lib/bookFlight). Its
+  // paper is then the surface the ring sits on and the swap happens under.
+  const flight = useRef<Flight | null>(null);
+  const [flying, setFlying] = useState(false);
+  const paperRef = useRef("");
+  const takeOff = (key: string, paper: string) => {
+    flight.current?.lift();
+    flight.current = flyOpen(key, paper);
+    setFlying(flight.current !== null);
+    return flight.current;
+  };
+  const touchDown = () => {
+    flight.current?.lift();
+    flight.current = null;
+    setFlying(false);
+  };
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadedFixed, setLoadedFixed] = useState<LoadedFixed | null>(null);
@@ -316,8 +337,16 @@ function App() {
   // novel detail page. Rendered as an overlay so the Library (with the open
   // novel detail) stays mounted underneath; Back closes it and returns there.
   const openStream = useCallback(
-    (sourceId: string, novelUrl: string, chapterId?: number) =>
-      openOverlay({ kind: "stream", sourceId, novelUrl, chapterId }),
+    async (sourceId: string, novelUrl: string, chapterId?: number) => {
+      const up = takeOff(novelUrl, paperRef.current);
+      await up?.landed;
+      openOverlay({ kind: "stream", sourceId, novelUrl, chapterId });
+      if (up) {
+        window.setTimeout(() => {
+          if (flight.current === up) touchDown();
+        }, 60);
+      }
+    },
     [],
   );
   const closeStream = useCallback(() => back(), []);
@@ -414,6 +443,7 @@ function App() {
   const themePref = t.theme;
   const themeKey = resolveTheme(themePref, prefersDark);
   const theme = THEMES[themeKey];
+  paperRef.current = theme.bg;
 
   // ── reader theme (per book, independent of the app appearance above) ──
   // Each open book carries its own reader theme in BookState. Absent (a book
@@ -709,6 +739,9 @@ function App() {
   const openBook = useCallback(
     async (id: string) => {
       cancelReveal.current?.();
+      if (getState().snapshot.base.screen !== "reader") {
+        takeOff(id, paperRef.current);
+      }
       setLoading(true);
       setLoadingTitle(undefined);
       setError(null);
@@ -782,6 +815,8 @@ function App() {
         }
         const epub = isFixed ? null : await loadBook(id);
         await marked;
+        // Nothing changes underneath until the paper covers it.
+        await flight.current?.landed;
         if (flow) {
           setFlowDocxId(id);
           const { book, state } = flow;
@@ -823,6 +858,7 @@ function App() {
         const reveal = () => {
           cancelReveal.current?.();
           setLoading(false);
+          touchDown();
         };
         let frame = requestAnimationFrame(() => {
           frame = requestAnimationFrame(reveal);
@@ -836,6 +872,7 @@ function App() {
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
         setLoading(false);
+        touchDown();
       }
     },
     [tr],
@@ -868,6 +905,13 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readerBookId]);
 
+  // Android's first frame, once there is a whole page to show (bootReveal).
+  const firstPageReady =
+    readerBookId === null || activeBookId === readerBookId || error !== null;
+  useEffect(() => {
+    if (firstPageReady) void showFirstFrame(readerBookId !== null && !error);
+  }, [firstPageReady]);
+
   // First-run startup routing. When "Resume last book" is chosen, open the
   // most-recently-read local book once on mount (listBooks is sorted newest
   // first). Guarded so React's dev double-invoke doesn't fire it twice.
@@ -875,7 +919,7 @@ function App() {
   useEffect(() => {
     if (didStartupRef.current) return;
     didStartupRef.current = true;
-    if (t.startupView !== "resume") return;
+    if (t.startupView !== "resume" || wasRestored()) return;
     // No cancellation guard: didStartupRef already dedupes, and the App root
     // never unmounts mid-startup. A `cancelled` flag here would be flipped by
     // StrictMode's dev cleanup and suppress the one legitimate run.
@@ -890,6 +934,30 @@ function App() {
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Going back out of a book closes it into its cover, on whichever page that
+  // was. Before paint, so the page is never seen changing first.
+  const openKey = readerBookId ?? streaming?.novelUrl ?? null;
+  const leaving = useRef<{ key: string; paper: string } | null>(null);
+  useLayoutEffect(() => {
+    const was = leaving.current;
+    if (
+      was &&
+      openKey === null &&
+      nav.move === "pop" &&
+      base.screen !== "settings"
+    ) {
+      void flyClose(was.key, was.paper);
+    }
+  }, [openKey]);
+  useLayoutEffect(() => {
+    leaving.current = openKey
+      ? {
+          key: openKey,
+          paper: streaming ? (streamBar?.bg ?? theme.bg) : readerTheme.bg,
+        }
+      : null;
+  });
 
   // Back out of the reader by popping history — returns to wherever the book
   // was opened from (shelf, search, a novel detail…). The reader-location
@@ -925,6 +993,8 @@ function App() {
 
   // Debounce paragraph saves so we don't hammer disk on every scroll event.
   const paragraphSaveTimer = useRef<number | null>(null);
+  /** The save that timer is holding. */
+  const pendingParagraphSave = useRef<(() => void) | null>(null);
   // Where the reader is right now, ahead of the debounced save. A layout flip
   // mounts a fresh reader, and it has to start here — see the reseed below.
   // Stamped with the book, chapter and jump it was reported under: opening a
@@ -952,7 +1022,8 @@ function App() {
       };
     }
     if (paragraphSaveTimer.current) clearTimeout(paragraphSaveTimer.current);
-    paragraphSaveTimer.current = window.setTimeout(() => {
+    const save = () => {
+      if (paragraphSaveTimer.current) clearTimeout(paragraphSaveTimer.current);
       paragraphSaveTimer.current = null;
       setLoaded((prev) => {
         if (!prev) return prev;
@@ -968,7 +1039,9 @@ function App() {
           state: { ...prev.state, paragraphIndex: idx, paragraphOffset: off },
         };
       });
-    }, 600);
+    };
+    pendingParagraphSave.current = save;
+    paragraphSaveTimer.current = window.setTimeout(save, 600);
   }, []);
 
   // Position reports are taken only from the reader of the CURRENT layout.
@@ -993,7 +1066,14 @@ function App() {
   );
 
   useEffect(() => {
+    // Hidden, the app may be ended before the timer runs: save now.
+    const onHide = () => {
+      if (document.visibilityState !== "hidden") return;
+      if (paragraphSaveTimer.current) pendingParagraphSave.current?.();
+    };
+    document.addEventListener("visibilitychange", onHide);
     return () => {
+      document.removeEventListener("visibilitychange", onHide);
       if (paragraphSaveTimer.current) clearTimeout(paragraphSaveTimer.current);
     };
   }, []);
@@ -1397,10 +1477,11 @@ function App() {
             title={loadingTitle}
             label={tr("app.loadingBook")}
             leaving={openingRing.leaving}
+            delayMs={flying ? FLIGHT_MS + DELAY_MS : undefined}
             surface={{
               position: "absolute",
               inset: 0,
-              background: theme.bg,
+              background: flying ? "transparent" : theme.bg,
               zIndex: Z.floating,
             }}
           />
@@ -1440,7 +1521,10 @@ function App() {
             pointerEvents: streaming ? "auto" : "none",
           }}
         >
-          <AnimatedSwap viewKey={streaming ? "stream" : "none"}>
+          <AnimatedSwap
+            instant={flying}
+            viewKey={streaming ? "stream" : "none"}
+          >
             {streaming ? (
               <ReaderErrorBoundary theme={theme} onBack={closeStream}>
                 <Suspense fallback={<LazyViewFallback background={theme.bg} />}>

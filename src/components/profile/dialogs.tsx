@@ -17,9 +17,9 @@ import {
   GOAL_MINUTES,
   NAME_MAX,
   prepareImage,
+  type PreparedImage,
   type ProfileCover,
   profile,
-  saveImage,
   updateProfile,
 } from "../../profile/profileStore";
 import { type BookIndexEntry, readImageFile } from "../../store/library";
@@ -232,9 +232,9 @@ export function GoalsDialog({
 }
 
 interface PickedImage {
-  blob: Blob;
-  ext: string;
+  /** The picked file itself, on screen while the smaller copy is made. */
   url: string;
+  image: Promise<PreparedImage | null>;
 }
 
 export function EditProfileDialog({
@@ -266,15 +266,23 @@ export function EditProfileDialog({
     try {
       const picked = await readImageFile();
       if (!picked) return;
-      const image = await prepareImage(kind, picked.bytes);
-      if (!image) throw new Error("not a readable image");
-      const url = URL.createObjectURL(image.blob);
+      const image = prepareImage(kind, picked.bytes);
+      const url = URL.createObjectURL(new Blob([picked.bytes.slice().buffer]));
       urls.current.push(url);
-      if (kind === "picture") setPicture({ ...image, url });
+      const before = { picture, cover, coverImage };
+      if (kind === "picture") setPicture({ url, image });
       else {
-        setCoverImage({ ...image, url });
+        setCoverImage({ url, image });
         // The file name comes with saving; until then the preview stands in.
         setCover({ kind: "image", file: "", y: 50 });
+      }
+      if (!(await image)) {
+        if (kind === "picture") setPicture(before.picture);
+        else {
+          setCoverImage(before.coverImage);
+          setCover(before.cover);
+        }
+        throw new Error("not a readable image");
       }
     } catch (e) {
       console.error("[profile] image pick failed:", e);
@@ -283,16 +291,20 @@ export function EditProfileDialog({
   };
 
   const save = async () => {
-    await updateProfile({
-      name: name.trim(),
-      ...(picture === undefined
-        ? {}
-        : { picture: picture && (await saveImage("picture", picture)) }),
-      cover:
-        cover.kind === "image" && coverImage
-          ? { ...cover, file: await saveImage("cover", coverImage) }
-          : cover,
-    });
+    const newPicture = picture ? await picture.image : null;
+    const newCover =
+      cover.kind === "image" && coverImage ? await coverImage.image : null;
+    await updateProfile(
+      {
+        name: name.trim(),
+        ...(picture === null ? { picture: null } : {}),
+        cover,
+      },
+      {
+        ...(newPicture ? { picture: newPicture } : {}),
+        ...(newCover ? { cover: newCover } : {}),
+      },
+    );
   };
 
   const pictureSrc =

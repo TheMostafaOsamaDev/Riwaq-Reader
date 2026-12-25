@@ -185,8 +185,11 @@ describe("Store — initialises its own extensions on mount", () => {
     });
   }
 
+  // The page on screen, not one still animating out (PageSwap hides those).
   const q = (id: string) =>
-    host.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    [...host.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)].find(
+      (el) => !el.closest("[aria-hidden=true]"),
+    ) ?? null;
   const click = (id: string) =>
     act(() => {
       q(id)?.click();

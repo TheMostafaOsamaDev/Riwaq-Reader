@@ -877,26 +877,30 @@ input:focus-visible,
   pointer-events: none;
 }
 
-/* Settings (desktop): the rail stays put and only the content pane swaps
-   when you switch category, so the new pane settles up into place with a
-   fade — an in-place refresh. The sideways push belongs to the phone's
-   drill-down, where a whole screen is replaced; a horizontal slide here
-   would borrow that navigational feel for a layout that never navigates.
-   Vertical, so it needs no per-direction sign the way a horizontal slide
-   would under RTL. */
+/* Settings (desktop): the sidebar stays put and the section beside it swells
+   into place, as any main page does (components/PageSwap). */
 @keyframes riwaq-settings-content-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 .riwaq-settings-content-in {
-  animation: riwaq-settings-content-in 200ms cubic-bezier(0.32, 0.72, 0, 1)
+  animation: riwaq-settings-content-in 200ms cubic-bezier(0.22, 0.8, 0.2, 1)
     forwards;
+}
+/* A tappable row of the Settings page. !important: its rest colour is inline. */
+@media (hover: hover) {
+  .riwaq-settings-row:hover {
+    background: var(--row-hover) !important;
+  }
+}
+.riwaq-settings-row:active {
+  background: var(--row-hover) !important;
 }
 
 /* Backdrop + sheet (mobile) and side panel (desktop) enter/exit. The

@@ -10,6 +10,8 @@ import { SourceBadge } from "../SourceBadge";
 import { HeroActions } from "./HeroActions";
 
 export interface NovelHeroProps {
+  /** Reading it grows out of this cover (lib/bookFlight). */
+  novelUrl: string;
   theme: Theme;
   layout: "desktop" | "mobile";
   novel: SourceNovel;
@@ -54,6 +56,7 @@ export function NovelHero({
   theme,
   layout,
   novel,
+  novelUrl,
   sourceName,
   sourceIconUrl,
   working,
@@ -121,6 +124,7 @@ export function NovelHero({
           }}
         >
           <div
+            data-cover={novelUrl}
             style={{
               width: "100%",
               aspectRatio: "2 / 3",

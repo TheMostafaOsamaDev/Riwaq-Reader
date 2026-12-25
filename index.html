@@ -144,6 +144,11 @@
       html[data-boot-wait] body {
         background: transparent !important;
       }
+      /* Held a moment longer by the app (lib/bootReveal.ts), so the first
+         frame has its covers, or its book, on it. */
+      html[data-boot-hold] #root {
+        opacity: 0;
+      }
     </style>
   </head>
   <body>
@@ -153,6 +158,9 @@
        * Turn the page opaque again. It watches #root rather than being told:
        * a MutationObserver runs before the frame that commit paints, and it
        * sees every first render there is, the crash screen included.
+       *
+       * While the app holds the frame (data-boot-hold) it is the app's to
+       * show, and lib/bootReveal.ts has a timer of its own.
        *
        * The timer is for a launch that never commits. Whatever is wrong then,
        * the page goes back to painting itself.
@@ -165,11 +173,15 @@
         function ready() {
           clearTimeout(bail);
           if (observer) observer.disconnect();
+          html.removeAttribute("data-boot-hold");
           html.removeAttribute("data-boot-wait");
+        }
+        function rendered() {
+          if (!html.hasAttribute("data-boot-hold")) ready();
         }
         var bail = setTimeout(ready, 15000);
         if (root && typeof MutationObserver === "function") {
-          observer = new MutationObserver(ready);
+          observer = new MutationObserver(rendered);
           observer.observe(root, { childList: true });
         } else {
           ready();

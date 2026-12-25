@@ -1,16 +1,14 @@
-// Page transitions for the phone's home shell (Library, Store, Downloads,
-// Settings and the pages under them).
+// Page transitions for the home shell, phone and desktop: "Depth", picked from
+// docs/mockups/transitions. Pages come forward and go back, never sideways,
+// so there is nothing to mirror for Arabic.
 //
-// Two motions, chosen by what kind of move it was:
-//
-//   - Between tabs, the new page dissolves in over the old one while
-//     settling from a hair smaller. Tabs are siblings; sliding between them
-//     would claim an order they do not have.
-//   - Within a tab, going deeper slides the new page in from the reading
-//     direction's end, over the old one, which drifts a little the other way
-//     and dims — and going back reverses it exactly. Which way is read from
-//     the navigation history (NavState.move), so the system back gesture, the
-//     on-screen back button and a forward gesture all move the right way.
+//   - Between main pages (siblings), the old one fades out and the new one
+//     swells gently into place.
+//   - Going deeper, the new page rises from below while the one it covers
+//     steps back and darkens; going back reverses it exactly. Which way is
+//     read from the navigation history (NavState.move), so the system back
+//     gesture, the on-screen button and a forward gesture all agree.
+//   - The desktop plays smaller, quicker versions beside a still sidebar.
 //
 // Built on CSS TRANSITIONS flipped a frame after mount, never on a keyframe
 // that starts with the node: a webview can skip or indefinitely hold a mount
@@ -31,7 +29,8 @@ import type { NavMove } from "../store/navigation";
 import { Z_LOCAL } from "../styles/tokens";
 import { EASE, useReducedMotion } from "../styles/motion";
 
-type Mode = "forward" | "back" | "fade";
+type Mode = "forward" | "back" | "main";
+type Layout = "mobile" | "desktop";
 
 interface Slot {
   key: string;
@@ -47,34 +46,41 @@ interface Swap {
   running: boolean;
 }
 
-const SLIDE_MS = 320;
-const SLIDE_CURVE = EASE.enter;
-const FADE_IN_MS = 200;
-/** How far the page underneath drifts, as a share of the width. */
-const UNDER_SHIFT = 0.28;
+/** The whole of each move. */
+const MS = {
+  mobile: { main: 280, sub: 380, back: 220 },
+  desktop: { main: 200, sub: 240, back: 150 },
+} as const;
+/** The old main page is gone by here; the new one starts just before. */
+const OUT_MS = 90;
+/** Going back: eases off as well as in. EASE.enter covers most of the way at
+ *  once, right for a page arriving and abrupt for one leaving. */
+const BACK_CURVE = "cubic-bezier(0.3, 0, 0.3, 1)";
+const MAIN_CURVE = "cubic-bezier(0.22, 0.8, 0.2, 1)";
 
-export function MobilePageSwap({
+export function PageSwap({
+  layout,
   viewKey,
   group,
   move,
   seq,
-  rtl,
   background,
   children,
 }: {
+  layout: Layout;
   /** Identity of the page on screen. A change animates; the same key just
    *  re-renders in place. */
   viewKey: string;
-  /** Which tab the page belongs to. A change of group fades. */
+  /** Which tab the page belongs to. Pages of different groups are
+   *  main pages to each other. */
   group: string;
   move: NavMove;
-  rtl: boolean;
   /** NavState.seq. A key change with no navigation since the last swap
-   *  (the library's filter pills) has no direction, so it fades. */
+   *  (the library's filter pills) has no direction, so it moves as a main page. */
   seq: number;
   /** The page colour. Every slot is painted with it: a page that brings no
    *  background of its own (the Shelves page, the Store's pages) would
-   *  otherwise be see-through while it slides in, and the page it is
+   *  otherwise be see-through while it moves in, and the page it is
    *  covering showed through it — two pages' text on top of each other. */
   background: string;
   children: ReactNode;
@@ -96,12 +102,12 @@ export function MobilePageSwap({
   if (viewKey !== state.key) {
     const mode: Mode =
       group !== state.group || seq === state.seq
-        ? "fade"
+        ? "main"
         : move === "pop"
           ? "back"
           : move === "push"
             ? "forward"
-            : "fade";
+            : "main";
     setState({
       key: viewKey,
       group,
@@ -153,16 +159,15 @@ export function MobilePageSwap({
         setState((st) =>
           st.swap && st.swap.id === activeId ? { ...st, swap: null } : st,
         ),
-      SLIDE_MS + 160,
+      MS[layout].sub + 160,
     );
     return () => window.clearTimeout(done);
-  }, [activeId]);
+  }, [activeId, layout]);
 
-  const sign = rtl ? -1 : 1;
   // While the swap is being set up the incoming page has not yet received
   // its start position; the render that sets state above shows the new key
   // with no swap for a moment, which React discards before painting.
-  const styles = swap ? slotStyles(swap.mode, swap.running, sign) : null;
+  const styles = swap ? slotStyles(swap.mode, swap.running, layout) : null;
 
   return (
     <div
@@ -181,17 +186,22 @@ export function MobilePageSwap({
           // dropped its scroll position.
           key={swap.from.key}
           aria-hidden
-          style={{ ...slotBase, background, ...styles.from }}
+          style={{ ...slotBase, ...MOVING, background, ...styles.from }}
         >
           {swap.from.node}
         </div>
       )}
       <div
         key={state.key}
-        style={{ ...slotBase, background, ...(styles?.to ?? null) }}
+        style={{
+          ...slotBase,
+          background,
+          ...(styles && { ...MOVING, ...styles.to }),
+        }}
       >
         {children}
       </div>
+      {styles?.shade && <div key="shade" style={styles.shade} />}
     </div>
   );
 }
@@ -204,70 +214,87 @@ const slotBase: CSSProperties = {
   minHeight: 0,
 };
 
+/** Layers of their own for the length of the move, so nothing is repainted
+ *  on the way. Only while moving: kept on, it would trap a page's dialogs
+ *  under the bottom bar. */
+const MOVING: CSSProperties = { willChange: "transform, opacity" };
+
 function slotStyles(
   mode: Mode,
   running: boolean,
-  sign: number,
-): { from: CSSProperties; to: CSSProperties } {
-  const slide = (ms: number) =>
-    `transform ${ms}ms ${SLIDE_CURVE}, opacity ${ms}ms ${SLIDE_CURVE}`;
-  if (mode === "fade") {
-    // A cross-dissolve, not a fade-through: the old page stays exactly as
-    // it is underneath while the new one fades in over it. Both are opaque
-    // (see `background`), so at every frame there is a whole page on
-    // screen. Fading the old one out first left a frame or two of bare
-    // background between the tabs — read as the page "appearing blank
-    // first".
+  layout: Layout,
+): {
+  from: CSSProperties;
+  to: CSSProperties;
+  /** A shade between the two pages: last in the DOM on the lower page's
+   *  level, so over that one and under the other, and moving with it. An
+   *  overlay's opacity, not a brightness filter, which repaints the whole
+   *  page every frame. */
+  shade?: CSSProperties;
+} {
+  const phone = layout === "mobile";
+  const ease = (value: string) => (running ? value : "none");
+
+  if (mode === "main") {
+    const ms = MS[layout].main;
+    const wait = OUT_MS - 20;
     return {
       from: {
         zIndex: Z_LOCAL.base,
         pointerEvents: "none",
+        opacity: running ? 0 : 1,
+        transition: ease(`opacity ${OUT_MS}ms ease-in`),
       },
       to: {
         zIndex: Z_LOCAL.raised,
         opacity: running ? 1 : 0,
-        transform: running ? "none" : "scale(0.99)",
-        transition: running
-          ? `opacity ${FADE_IN_MS}ms ease-out, transform ${FADE_IN_MS}ms ease-out`
-          : "none",
+        transform: running ? "none" : `scale(${phone ? 0.94 : 0.985})`,
+        transition: ease(
+          `opacity ${ms - wait}ms ${MAIN_CURVE} ${wait}ms, transform ${ms}ms ${MAIN_CURVE}`,
+        ),
       },
     };
   }
-  const shadow = "0 0 24px rgba(0,0,0,0.18)";
-  if (mode === "forward") {
-    // The new page comes in over the old one from the end side.
-    return {
-      from: {
-        zIndex: Z_LOCAL.base,
-        pointerEvents: "none",
-        transform: running
-          ? `translateX(${-sign * UNDER_SHIFT * 100}%)`
-          : "none",
-        opacity: running ? 0.6 : 1,
-        transition: running ? slide(SLIDE_MS) : "none",
-      },
-      to: {
-        zIndex: Z_LOCAL.raised,
-        boxShadow: shadow,
-        transform: running ? "none" : `translateX(${sign * 100}%)`,
-        transition: running ? slide(SLIDE_MS) : "none",
-      },
-    };
-  }
-  // Back: the old page leaves the way it came, uncovering the one below.
-  return {
-    from: {
-      zIndex: Z_LOCAL.raised,
-      pointerEvents: "none",
-      boxShadow: shadow,
-      transform: running ? `translateX(${sign * 100}%)` : "none",
-      transition: running ? slide(SLIDE_MS) : "none",
-    },
-    to: {
-      zIndex: Z_LOCAL.base,
-      transform: running ? "none" : `translateX(${-sign * UNDER_SHIFT * 100}%)`,
-      opacity: running ? 1 : 0.6,
-      transition: running ? slide(SLIDE_MS) : "none",
-    },
+
+  const back = mode === "back";
+  // Leaving is quicker than arriving: the reader has finished with the page.
+  const ms = MS[layout][back ? "back" : "sub"];
+  const curve = back ? BACK_CURVE : EASE.enter;
+  // "Open" is the deeper page on top, the other stepped back.
+  const open = back ? !running : running;
+  const upper: CSSProperties = {
+    zIndex: Z_LOCAL.raised,
+    opacity: open ? 1 : 0,
+    transform: open ? "none" : phone ? "translateY(14%)" : "scale(0.97)",
+    // Solid early on the way in, so the two pages' text is not read through
+    // each other for long. On the way out it fades for the whole of the move:
+    // cut short, the page is seen to vanish part-way down.
+    transition: ease(
+      `transform ${ms}ms ${curve}, opacity ${
+        phone && !back ? "140ms ease-out" : `${ms}ms ${curve}`
+      }`,
+    ),
   };
+  const under: CSSProperties = {
+    zIndex: Z_LOCAL.base,
+    transform: phone && open ? "scale(0.93)" : "none",
+    transition: ease(`transform ${ms}ms ${curve}`),
+  };
+  const shade: CSSProperties | undefined = phone
+    ? {
+        position: "absolute",
+        inset: 0,
+        zIndex: Z_LOCAL.base,
+        background: "#000",
+        pointerEvents: "none",
+        opacity: open ? 0.25 : 0,
+        transform: under.transform,
+        transition: ease(
+          `opacity ${ms}ms ${curve}, transform ${ms}ms ${curve}`,
+        ),
+      }
+    : undefined;
+  return back
+    ? { from: { ...upper, pointerEvents: "none" }, to: under, shade }
+    : { from: { ...under, pointerEvents: "none" }, to: upper, shade };
 }

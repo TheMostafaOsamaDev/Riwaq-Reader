@@ -248,7 +248,7 @@ export const en = {
   "readAloud.sleepDefault.hint":
     "Set when read aloud starts. Change it any time from the player.",
   "readAloud.follow": "Follow the voice",
-  "readAloud.follow.hint": "Scroll the page to the paragraph being read",
+  "readAloud.follow.hint": "Keep the line being read on screen",
   "readAloud.highlight": "Highlight the sentence",
   "readAloud.highlight.hint": "Shade the sentence being read",
   "readAloud.done": "Done",

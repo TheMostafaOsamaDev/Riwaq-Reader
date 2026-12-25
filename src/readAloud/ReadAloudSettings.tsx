@@ -43,6 +43,7 @@ import {
 } from "./controller";
 import { edgeConsent, revokeEdgeConsent } from "./edgeConsent";
 import { Icon } from "../components/Icon";
+import { SwitchRow } from "../components/Switch";
 import {
   readAloudPrefs,
   type SleepDefault,
@@ -123,9 +124,10 @@ export function ReadAloudSettings({ theme }: { theme: Theme }) {
   });
 
   const card = {
-    background: theme.paper,
-    border: `0.5px solid ${theme.rule}`,
-    borderRadius: 12,
+    // The Settings page's row (settingsRow), which these sit among.
+    background: "transparent",
+    border: `1px solid ${theme.rule}`,
+    borderRadius: 13,
   } as const;
 
   return (
@@ -410,8 +412,8 @@ function Heading({
       style={{
         margin: "0 2px 10px",
         fontSize: 13,
-        fontWeight: 650,
-        color: theme.ink,
+        fontWeight: 500,
+        color: theme.muted,
       }}
     >
       {children}
@@ -607,22 +609,14 @@ function Playback({
   const rate = readAloud.useSelect((r) => r.rate);
   const prefs = readAloudPrefs.use();
   const label: React.CSSProperties = {
-    fontSize: 12.5,
-    fontWeight: 650,
+    fontSize: 14.5,
+    fontWeight: 500,
     color: theme.ink,
-    marginBottom: 8,
+    marginBottom: 12,
   };
   return (
-    <div
-      style={{
-        ...card,
-        padding: 14,
-        display: "flex",
-        flexDirection: "column",
-        gap: 16,
-      }}
-    >
-      <div>
+    <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+      <div style={{ ...card, padding: "15px 16px 16px" }}>
         <div style={label}>{tr("readAloud.defaultSpeed")}</div>
         <Segmented
           theme={theme}
@@ -631,7 +625,7 @@ function Playback({
           onChange={(v) => setRate(Number(v))}
         />
       </div>
-      <div>
+      <div style={{ ...card, padding: "15px 16px 16px" }}>
         <div style={label}>{tr("readAloud.sleepDefault")}</div>
         <Segmented
           theme={theme}
@@ -651,20 +645,24 @@ function Playback({
           {tr("readAloud.sleepDefault.hint")}
         </p>
       </div>
-      <Switch
-        theme={theme}
-        label={tr("readAloud.follow")}
-        hint={tr("readAloud.follow.hint")}
-        on={prefs.follow}
-        onChange={(v) => setReadAloudPref("follow", v)}
-      />
-      <Switch
-        theme={theme}
-        label={tr("readAloud.highlight")}
-        hint={tr("readAloud.highlight.hint")}
-        on={prefs.highlight}
-        onChange={(v) => setReadAloudPref("highlight", v)}
-      />
+      <div style={{ ...card, padding: "6px 16px" }}>
+        <SwitchRow
+          theme={theme}
+          label={tr("readAloud.follow")}
+          hint={tr("readAloud.follow.hint")}
+          on={prefs.follow}
+          onChange={(v) => setReadAloudPref("follow", v)}
+        />
+      </div>
+      <div style={{ ...card, padding: "6px 16px" }}>
+        <SwitchRow
+          theme={theme}
+          label={tr("readAloud.highlight")}
+          hint={tr("readAloud.highlight.hint")}
+          on={prefs.highlight}
+          onChange={(v) => setReadAloudPref("highlight", v)}
+        />
+      </div>
     </div>
   );
 }
@@ -768,77 +766,6 @@ function OnlineConsent({
         {tr("readAloud.edge.revoke")}
       </Button>
     </div>
-  );
-}
-
-function Switch({
-  theme,
-  label,
-  hint,
-  on,
-  onChange,
-}: {
-  theme: Theme;
-  label: string;
-  hint: string;
-  on: boolean;
-  onChange: (on: boolean) => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      onClick={() => onChange(!on)}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 12,
-        minHeight: 44,
-        padding: 0,
-        border: "none",
-        background: "transparent",
-        color: theme.ink,
-        cursor: "pointer",
-        textAlign: "start",
-        fontFamily: FONT_STACKS.sans,
-      }}
-    >
-      <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontSize: 13, fontWeight: 600 }}>
-          {label}
-        </span>
-        <span style={{ display: "block", fontSize: 11.5, color: theme.muted }}>
-          {hint}
-        </span>
-      </span>
-      <span
-        aria-hidden
-        style={{
-          position: "relative",
-          width: 40,
-          height: 24,
-          borderRadius: 12,
-          flexShrink: 0,
-          background: on ? theme.ink : theme.ruleStrong,
-          transition: "background 0.15s",
-        }}
-      >
-        <span
-          style={{
-            position: "absolute",
-            top: 3,
-            insetInlineStart: on ? 19 : 3,
-            width: 18,
-            height: 18,
-            borderRadius: 9,
-            background: theme.paper,
-            boxShadow: "0 1px 2px rgba(0,0,0,0.2)",
-            transition: "inset-inline-start 0.15s",
-          }}
-        />
-      </span>
-    </button>
   );
 }
 

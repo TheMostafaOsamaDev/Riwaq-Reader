@@ -7,6 +7,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { paginatedFraction } from "./readerProgress";
+import { pagedReader, pagesAway } from "../readAloud/follow";
 import { useReducedMotion } from "../styles/motion";
 
 /**
@@ -328,6 +329,24 @@ export function PaginatedView({
       totalPages,
     });
   }, [page, totalPages, onApi]);
+
+  // Read aloud turns to the page its line is on.
+  useEffect(() => {
+    const show = (rect: { left: number; right: number }) => {
+      const wrap = wrapRef.current?.getBoundingClientRect();
+      if (!wrap) return;
+      const by = pagesAway(rect, wrap, pageStride, rtl);
+      const next = Math.min(totalPages - 1, Math.max(0, page + by));
+      if (next === page) return;
+      userTurnRef.current = true;
+      setTurnAnimated(true);
+      setPage(next);
+    };
+    pagedReader.current = show;
+    return () => {
+      if (pagedReader.current === show) pagedReader.current = null;
+    };
+  }, [page, totalPages, pageStride, rtl]);
 
   // Report within-chapter progress for the header bar.
   useEffect(() => {
