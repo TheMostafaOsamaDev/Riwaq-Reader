@@ -1,5 +1,5 @@
 // A book opens out of its own cover, and closes back into it: the "Depth"
-// transition from docs/mockups/transitions.
+// transition.
 //
 // The cover turns to paper as it grows, and the page is swapped in underneath
 // once the paper covers the screen, so neither the loading of the book nor
