@@ -166,6 +166,31 @@ describe("finished books", () => {
     expect(saved.books.a.title).toBe("A");
   });
 
+  it("shows a new picture before it is written, and keeps it after", async () => {
+    await loadProfile();
+    const picture = { blob: new Blob(["x"]), ext: "jpg" };
+    const saving = updateProfile({ name: "Mona" }, { picture });
+    await Promise.resolve();
+    await vi.waitFor(() => expect(profile.state.pictureSrc).toMatch(/^blob:/));
+    const shown = profile.state.pictureSrc;
+    await saving;
+    expect(profile.state.pictureSrc).toBe(shown);
+    expect(profile.state.data.picture).toMatch(/^picture-\d+\.jpg$/);
+    // Another change leaves the picture on screen alone.
+    await updateProfile({ goalBooks: 20 });
+    expect(profile.state.pictureSrc).toBe(shown);
+  });
+
+  it("puts the old picture back when the new one can't be saved", async () => {
+    await loadProfile();
+    const before = profile.state;
+    failWrites = true;
+    const picture = { blob: new Blob(["x"]), ext: "jpg" };
+    await expect(updateProfile({}, { picture })).rejects.toThrow();
+    expect(profile.state.pictureSrc).toBe(before.pictureSrc);
+    expect(profile.state.data).toEqual(before.data);
+  });
+
   it("says so when the history could not be cleared", async () => {
     read(60);
     await flushActivity();

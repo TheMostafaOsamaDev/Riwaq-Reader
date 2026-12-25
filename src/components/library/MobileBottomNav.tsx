@@ -310,17 +310,21 @@ function NavGlyph({
   k,
   nav,
   size = 19,
+  picture = 30,
 }: {
   theme: Theme;
   k: NavKey;
   nav: HomeBarNav;
   size?: number;
+  /** The reader's picture, in place of the profile icon: a photo needs more
+   *  room than a glyph to be made out. */
+  picture?: number;
 }) {
   const pictureSrc = profile.useSelect((s) => s.pictureSrc);
   return (
     <span style={{ position: "relative", display: "inline-flex" }}>
       {k === "profile" && pictureSrc ? (
-        <ProfilePicture src={pictureSrc} size={size + 5} />
+        <ProfilePicture src={pictureSrc} size={picture} />
       ) : (
         <Icon name={NAV_ICON[k]} size={size} />
       )}
@@ -572,8 +576,11 @@ function SwitchNav(p: MobileBottomNavProps) {
   // single "you are here", and the thumb only marks where Back will land.
   const homeIsCurrent = nav.isActive("library") || nav.isActive("store");
   const slide = useSlidingIndicator<NavKey, HTMLDivElement>(homeSide, "spring");
+  const hasPicture = profile.useSelect((s) => s.pictureSrc !== null);
   const side = (k: NavKey) => {
     const on = nav.isActive(k);
+    // The picture is the whole button, so "you are here" is a ring round it.
+    const photo = k === "profile" && hasPicture;
     return (
       <button
         type="button"
@@ -588,18 +595,23 @@ function SwitchNav(p: MobileBottomNavProps) {
           height: 46,
           borderRadius: 23,
           flexShrink: 0,
-          border: on ? "none" : `0.5px solid ${theme.ruleStrong}`,
-          background: on ? theme.ink : "transparent",
+          padding: 0,
+          border: on || photo ? "none" : `0.5px solid ${theme.ruleStrong}`,
+          background: on && !photo ? theme.ink : "transparent",
           color: on ? theme.bg : theme.ink,
+          boxShadow:
+            on && photo
+              ? `0 0 0 2px ${theme.chrome}, 0 0 0 4px ${theme.ink}`
+              : "none",
           transition: reduced
             ? "none"
-            : "background 200ms ease, color 200ms ease",
+            : "background 200ms ease, color 200ms ease, box-shadow 200ms ease",
           cursor: "pointer",
           display: "grid",
           placeItems: "center",
         }}
       >
-        <NavGlyph theme={theme} k={k} nav={nav} size={18} />
+        <NavGlyph theme={theme} k={k} nav={nav} size={18} picture={46} />
       </button>
     );
   };
@@ -716,6 +728,7 @@ function ExpandingNav(p: MobileBottomNavProps) {
   const { tr } = useI18n();
   const nav = useHomeBarNav(p);
   const reduced = useReducedMotion();
+  const hasPicture = profile.useSelect((s) => s.pictureSrc !== null);
   const t = (props: string, ms: number) =>
     reduced
       ? "none"
@@ -736,6 +749,7 @@ function ExpandingNav(p: MobileBottomNavProps) {
     >
       {NAV_KEYS.map((k) => {
         const on = nav.isActive(k);
+        const photo = k === "profile" && hasPicture;
         return (
           <button
             key={k}
@@ -746,7 +760,10 @@ function ExpandingNav(p: MobileBottomNavProps) {
             style={{
               height: 46,
               minWidth: 46,
-              padding: on ? "0 18px 0 16px" : "0 13px",
+              paddingBlock: 0,
+              // The picture sits as close to the pill's end as to its edges.
+              paddingInlineStart: photo ? 6 : on ? 16 : 13,
+              paddingInlineEnd: on ? 18 : photo ? 6 : 13,
               borderRadius: 23,
               border: "none",
               background: on ? theme.ink : "transparent",
@@ -761,7 +778,7 @@ function ExpandingNav(p: MobileBottomNavProps) {
               fontWeight: 500,
             }}
           >
-            <NavGlyph theme={theme} k={k} nav={nav} size={18} />
+            <NavGlyph theme={theme} k={k} nav={nav} size={18} picture={34} />
             {/* Always rendered, clipped to nothing when not selected: the name
                 unrolls by widening its box, never by mounting — a mount
                 animation is what a webview can skip or freeze. */}
