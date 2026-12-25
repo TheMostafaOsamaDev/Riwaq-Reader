@@ -25,6 +25,7 @@
 // only the destination coordinates live here.
 
 import { useSyncExternalStore } from "react";
+import { saveSession, takeSession } from "./session";
 
 /** A page inside the Store. No page means the sources list. */
 export type StorePage =
@@ -86,7 +87,7 @@ export interface NavState {
   move: NavMove;
   /** Bumped on every navigation. A view whose identity changes while this
    *  stays put changed WITHOUT navigating (a library filter, a deleted
-   *  shelf) — no direction to slide in, so MobilePageSwap fades it. */
+   *  shelf) — no direction to slide in, so PageSwap treats it as a main page. */
   seq: number;
 }
 
@@ -173,12 +174,22 @@ function init(): void {
   } else {
     // Fresh launch: stamp the current (root) entry as index 0 so a later
     // popstate back to it is recognized instead of read as "unknown".
-    window.history.replaceState({ navIndex: 0, snapshot: ROOT }, "");
-    index = 0;
-    snapshot = ROOT;
-    entries = [ROOT];
+    // Brought back after Android ended the app, it goes on from the pages it
+    // was left on instead.
+    entries = takeSession() ?? [ROOT];
+    entries.forEach((entry, i) => {
+      const stamped = { navIndex: i, snapshot: entry };
+      if (i === 0) window.history.replaceState(stamped, "");
+      else window.history.pushState(stamped, "");
+    });
+    index = entries.length - 1;
+    snapshot = entries[index];
   }
   window.addEventListener("popstate", onPopState);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden") return;
+    saveSession(entries.slice(0, index + 1), layers.size > 0);
+  });
   commit();
 }
 

@@ -25,6 +25,7 @@ import {
   restoreScrollTop,
 } from "./readerProgress";
 import { MobileSheet } from "./MobileSheet";
+import { useFontSettle } from "../hooks/useFontSettle";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import {
   MAX_TICKS,
@@ -469,6 +470,7 @@ export function MobileReader({
   const onParagraphChangeRef = useRef(onParagraphChange);
   onParagraphChangeRef.current = onParagraphChange;
 
+  const fontRev = useFontSettle(book.id);
   // useLayoutEffect, not useEffect: positioning has to happen before the
   // browser paints the new chapter. Painting at the top and scrolling
   // afterwards leaves the revealed region unpainted in WKWebView — a chapter
@@ -525,7 +527,13 @@ export function MobileReader({
     // content is spliced in (its `#0` → `#<n>` id bump), re-running this so
     // resume fires once the paragraphs are actually in the DOM.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentChapter, book.id, jumpNonce, book.chapters[currentChapter]?.id]);
+  }, [
+    currentChapter,
+    book.id,
+    jumpNonce,
+    book.chapters[currentChapter]?.id,
+    fontRev,
+  ]);
 
   useEffect(() => {
     const el = scrollRef.current;

@@ -27,6 +27,7 @@ import {
   type ReaderProgressBarProps,
 } from "../reader/chrome/ReaderProgressBar";
 import { DesktopReaderBar } from "../reader/chrome/DesktopReaderBar";
+import { useFontSettle } from "../hooks/useFontSettle";
 import { useMinutesLeft } from "../hooks/useMinutesLeft";
 import { ReaderIconButton } from "../reader/chrome/ReaderIconButton";
 import { BookBody, readingGutter } from "./BookBody";
@@ -282,6 +283,7 @@ export function DesktopReader({
   // modes mid-chapter lands the user on the same paragraph they were
   // reading, not on the chapter's resume hint (which only updates on
   // chapter switch / highlight jump).
+  const fontRev = useFontSettle(book.id);
   const livePara = useRef(resumeParagraph);
   // Sub-paragraph scroll offset (0..1) to resume at, kept in sync with
   // livePara — re-seeded from resumeOffset on the same chapter/jump changes.
@@ -467,6 +469,7 @@ export function DesktopReader({
     mode,
     jumpNonce,
     book.chapters[currentChapter]?.id,
+    fontRev,
   ]);
 
   // Throttled scroll listener — find the topmost-visible paragraph and

@@ -61,6 +61,7 @@ export const MobileShelfCard = memo(function MobileShelfCard({
       }}
     >
       <BookCover
+        bookId={book.id}
         title={book.title}
         author={book.author}
         palette={paletteForId(book.id)}

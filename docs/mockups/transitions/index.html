@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en" data-look="sepia">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riwaq page transitions</title>
+<meta name="claude:search" content="A clickable mockup of page transitions for the Riwaq reading app, on a phone and in a desktop window. Pick one of two motion directions or today's motion, tap through main pages, sub pages and a book, and slow it down to compare. Warm sepia, dark and right-to-left previews.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300..600&display=swap">
+<style>
+[data-look=sepia]{--bg:#f4ecd8;--ink:#3a2f1f;--muted:#6f5a3d;--rule:rgba(58,47,31,.16);--chrome:#ebe0c5;--hover:rgba(58,47,31,.07);--desk:#ddcfad;color-scheme:light}
+[data-look=dark]{--bg:#1a1614;--ink:#d8cbb0;--muted:#9c8e70;--rule:rgba(216,203,176,.16);--chrome:#24201c;--hover:rgba(216,203,176,.07);--desk:#0e0b0a;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.5 "Readex Pro",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:start}
+:focus-visible{outline:2px solid #c96442;outline-offset:2px}
+h1,h2,h3,p{margin:0;font-weight:500}
+.wrap{max-width:1240px;margin:auto;padding:28px 20px 56px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1}
+.lead{max-width:64ch;margin-top:8px;color:var(--muted)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 10px}
+.seg{display:flex;gap:2px;padding:4px;border-radius:12px;background:var(--bg)}
+.seg button{min-height:40px;padding:0 14px;border-radius:9px;font-size:15px}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#about{min-height:3em;max-width:75ch}
+.stage{display:grid;grid-template-columns:320px minmax(0,1fr);gap:32px;align-items:center;margin:18px 0 34px}
+.cap{font-size:14px;color:var(--muted);text-align:center;margin-top:10px}
+.device{position:relative;overflow:hidden;background:var(--bg);display:flex;box-shadow:0 24px 60px rgba(0,0,0,.28);user-select:none}
+.phone{width:320px;height:660px;border-radius:38px;border:8px solid #100d0b;flex-direction:column;margin:auto}
+.desk{height:560px;border-radius:14px;border:1px solid var(--rule)}
+.view{position:relative;flex:1;overflow:hidden}
+.page{position:absolute;inset:0;background:var(--bg);padding:30px 18px 96px;overflow:hidden;will-change:transform,opacity}
+.desk .page{padding:30px 32px}
+.page.reader{padding:44px 26px;z-index:5}
+.page h2{font-size:25px;line-height:1.2;margin-bottom:16px}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:16px}.head h2{margin:0;font-size:21px}
+.back{width:40px;height:40px;border-radius:50%;border:1px solid var(--rule);display:grid;place-items:center;flex:none}
+[dir=rtl] .back svg,[dir=rtl] .go svg{transform:scaleX(-1)}
+.nav{position:absolute;inset:auto 0 0;height:76px;display:flex;align-items:center;gap:8px;padding:0 12px 8px;background:var(--chrome);border-top:1px solid var(--rule);z-index:3}
+.round{width:46px;height:46px;border-radius:50%;border:1px solid var(--rule);display:grid;place-items:center;flex:none}
+.round.me{border:0;background:radial-gradient(circle at 40% 35%,#e8a04a,#a32a18 60%,#2b0d0a)}
+.round.on{background-color:var(--ink);color:var(--bg)}.round.me.on{box-shadow:0 0 0 2px var(--chrome),0 0 0 4px var(--ink)}
+.sw{flex:1;display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:26px;background:var(--hover)}
+.sw button{height:42px;border-radius:21px;text-align:center;font-size:14px}.sw .on{background:var(--ink);color:var(--bg)}
+.side{width:178px;flex:none;background:var(--chrome);border-inline-end:1px solid var(--rule);padding:22px 12px;display:flex;flex-direction:column;gap:3px;z-index:3}
+.side b{font-size:20px;font-weight:500;padding:0 12px 14px}
+.side button{padding:9px 12px;border-radius:10px;font-size:14px}.side button:hover{background:var(--hover)}.side .on,.side .on:hover{background:var(--ink);color:var(--bg)}
+.side .sp{flex:1}
+.grid{align-items:start;display:grid;grid-template-columns:repeat(3,1fr);gap:16px 12px}.desk .grid{grid-template-columns:repeat(5,1fr);gap:20px}
+.book{display:block;width:100%;font-size:13px;line-height:1.35}
+.cover{display:block;aspect-ratio:2/3;border-radius:6px;margin-bottom:7px;box-shadow:0 6px 16px rgba(0,0,0,.2);background:var(--c)}
+.hero{display:flex;gap:14px;align-items:center;width:100%;padding:14px;border-radius:18px;background:#1d1916;color:#efe4cb;margin-bottom:20px;font-size:14px}
+.hero .cover{width:66px;margin:0;flex:none}.hero small{display:block;color:#b7a888;font-size:13px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:58px;padding:0 14px;border:1px solid var(--rule);border-radius:13px;margin-bottom:9px;font-size:14.5px}
+.row:is(button):hover{background:var(--hover)}.row small{display:block;color:var(--muted);font-size:13px}
+.track{height:4px;border-radius:2px;background:var(--rule);width:80px;overflow:hidden}.track i{display:block;height:100%;background:var(--ink)}
+.me-big{width:92px;height:92px;border-radius:50%;margin:6px auto 10px;background:radial-gradient(circle at 40% 35%,#e8a04a,#a32a18 60%,#2b0d0a)}
+.reader p{font-size:16px;line-height:1.85;margin-bottom:16px;max-width:60ch;margin-inline:auto}
+.reader .head{max-width:60ch;margin-inline:auto}
+.fly{position:absolute;z-index:6;border-radius:6px;background:var(--bg);overflow:hidden;transform-origin:0 0;pointer-events:none}.fly i{position:absolute;inset:0;background:var(--c)}
+.dim{position:absolute;inset:0;background:#000;pointer-events:none;z-index:1;opacity:0}
+.spec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--rule);border-radius:16px;overflow:hidden}
+.spec div{background:var(--bg);padding:20px}.spec h3{font-size:18px;margin-bottom:6px}.spec p{font-size:15px}.spec p+p{margin-top:10px}.spec p b{font-weight:500}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}.desk{height:460px}.side{width:128px}.desk .grid{grid-template-columns:repeat(3,1fr)}.spec{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>How Riwaq moves between pages</h1>
+<p class="lead">Tap inside the phone or the window. Main pages, sub pages and books each move their own way, and Back undoes exactly the move that got you there.</p>
+<div class="bar" id="bar"></div>
+<p id="about" aria-live="polite"></p>
+<div class="stage">
+  <div><div class="device phone" id="phone"></div><p class="cap">Phone</p></div>
+  <div><div class="device desk" id="desk"></div><p class="cap">Desktop</p></div>
+</div>
+<div class="spec" id="spec"></div>
+</div>
+<script>
+{
+const I={back:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg>',go:'<span class="go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:block"><path d="M9 5l7 7-7 7"/></svg></span>',down:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11m-5-4l5 5 5-5M5 20h14"/></svg>'};
+const T={
+ en:{library:'Library',store:'Store',downloads:'Downloads',profile:'Profile',settings:'Settings',aloud:'Read aloud',novel:'Pride and Prejudice',cont:'Continue reading',read:'Start reading',back:'Back',set:['Appearance','Reading','Read aloud','Downloads','Backup'],titles:['Pride and Prejudice','Emma','Persuasion','Dracula','Jane Eyre','Walden'],al:['Follow the voice','Highlight the sentence','Speed'],
+  text:['It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.','However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families.','“My dear Mr. Bennet,” said his lady to him one day, “have you heard that Netherfield Park is let at last?”']},
+ ar:{library:'المكتبة',store:'المتجر',downloads:'التنزيلات',profile:'الملف الشخصي',settings:'الإعدادات',aloud:'القراءة الصوتية',novel:'كليلة ودمنة',cont:'تابع القراءة',read:'ابدأ القراءة',back:'رجوع',set:['المظهر','القراءة','القراءة الصوتية','التنزيلات','النسخ الاحتياطي'],titles:['كليلة ودمنة','الأيام','البخلاء','رسالة الغفران','المقدمة','حي بن يقظان'],al:['اتبع الصوت','ظلّل الجملة','السرعة'],
+  text:['زعموا أن أسدًا كان في أجمة مجاورة لطريق من طرق الناس، وكان له أصحاب ثلاثة: ذئب وغراب وابن آوى.','وأن رعاة مرّوا بذلك الطريق ومعهم جمال، فتخلّف منها جمل فدخل تلك الأجمة حتى انتهى إلى الأسد.','فقال له الأسد: من أين أقبلت؟ قال: من موضع كذا. قال: فما حاجتك؟ قال: ما يأمرني به الملك.']}};
+const C=['linear-gradient(150deg,#123c4a,#c49a45)','linear-gradient(150deg,#7a2f2a,#d98b5f)','linear-gradient(150deg,#28405e,#8fb0c4)','linear-gradient(150deg,#1b1420,#8e2436)','linear-gradient(150deg,#4b4a2c,#c2b56e)','linear-gradient(150deg,#1f4a38,#8fb88a)'];
+const S={opt:'a',look:'sepia',lang:'en',speed:1};
+const MAIN=['downloads','library','store','profile'];           // left-to-right in the phone's bar
+const t=()=>T[S.lang], rtl=()=>S.lang==='ar'?-1:1;
+const OPT={
+ a:{name:'Glide',about:'Main pages take one short step towards the button you pressed, so the bar and the page agree. Sub pages slide in over the page you were on. A book opens out of its own cover.',
+  spec:[['Main pages','Phone: a 32px step in the direction of the tab, with a quick fade. 260ms.','Desktop: the page rises 10px and fades in beside a still sidebar. 200ms.'],['Sub pages','Phone: the new page slides fully across; the old one follows at a quarter of the pace and darkens. 360ms.','Desktop: a 28px sideways step with a fade, never a full-width slide. 240ms.'],['Books','The cover grows until it is the page, on both. Closing puts it back on the shelf. 420ms.','With Reduce motion on, everything is a plain, instant change.']]},
+ b:{name:'Depth',about:'Pages come forward and go back instead of sideways. Main pages swell gently into place, a sub page rises from below as the old one steps back, and a book opens out of its cover.',
+  spec:[['Main pages','Phone: fade through, growing from 94%. 280ms.','Desktop: the same, from 98.5%. 200ms.'],['Sub pages','Phone: the new page rises 14% from below; the old one shrinks to 93% and darkens. 380ms.','Desktop: it grows from 97% while the old one fades. 240ms.'],['Books','The cover grows until it is the page, on both. 420ms.','With Reduce motion on, everything is a plain, instant change.']]},
+ now:{name:'Today',about:'What 0.9.0-beta1 does: main pages cross-fade, sub pages slide on the phone, and everything on the desktop, books included, is one plain fade.',
+  spec:[['Main pages','Phone: a 200ms cross-fade.','Desktop: a 240ms fade.'],['Sub pages','Phone: a 320ms slide.','Desktop: the same fade as a main page, so going deeper feels no different.'],['Books','A plain fade on both.','It could be any page: nothing links the book you tapped to the one that opens.']]}};
+const cov=(i,c='')=>`<span class="cover ${c}" data-cover style="--c:${C[i]}"></span>`;
+const head=n=>`<div class="head"><button class="back" data-back aria-label="${t().back}">${I.back}</button><h2>${n}</h2></div>`;
+const grid=(to,from=0)=>`<div class="grid">${t().titles.map((_,j)=>{const i=(j+from)%6;return `<button class="book" data-go="${to}" data-i="${i}">${cov(i)}${t().titles[i]}</button>`}).join('')}</div>`;
+const P={
+ library:()=>`<h2>${t().library}</h2><button class="hero" data-go="reader" data-i="0">${cov(0)}<span><small>${t().cont}</small>${t().titles[0]}</span></button>${grid('reader')}`,
+ store:()=>`<h2>${t().store}</h2>${grid('novel',2)}`,
+ downloads:()=>`<h2>${t().downloads}</h2>${[70,35,100].map((w,i)=>`<div class="row"><span>${t().titles[i+1]}</span><span class="track"><i style="width:${w}%"></i></span></div>`).join('')}`,
+ profile:()=>`<h2>${t().profile}</h2><div class="me-big"></div><button class="row" data-go="settings"><span>${t().settings}</span>${I.go}</button>${grid('reader',3)}`,
+ settings:()=>head(t().settings)+t().set.map(s=>`<button class="row" data-go="aloud"><span>${s}</span>${I.go}</button>`).join(''),
+ aloud:()=>head(t().aloud)+t().al.map(s=>`<div class="row"><span>${s}</span><span class="track"><i style="width:80%"></i></span></div>`).join(''),
+ novel:i=>head(t().titles[i])+`<button class="hero" data-go="reader" data-i="${i}">${cov(i)}<span>${t().read}</span></button>`+t().text.slice(1).map(p=>`<p style="font-size:14px;margin-bottom:12px">${p}</p>`).join(''),
+ reader:i=>head(t().titles[i])+t().text.map(p=>`<p>${p}</p>`).join('')};
+const ease='cubic-bezier(.22,.8,.2,1)', std='cubic-bezier(.32,.72,0,1)';
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+
+function device(root,desk){
+ let stack=[{p:'library',i:0}],busy=[];
+ const top=()=>stack[stack.length-1];
+ const mainOf=()=>[...stack].reverse().find(s=>MAIN.includes(s.p)).p;
+ root.innerHTML=(desk?'<div class="side"></div>':'')+'<div class="view"></div>'+(desk?'':'<div class="nav"></div>');
+ const view=root.querySelector('.view');
+ const host=s=>s.p==='reader'?root:view; // a book takes the whole window
+ const make=s=>{const d=document.createElement('div');d.className='page'+(s.p==='reader'?' reader':'');d.innerHTML=P[s.p](s.i);return d};
+ let cur=make(top());view.append(cur);
+ function chrome(){
+  const m=mainOf(),b=(k,x,c='')=>`<button class="${c} ${m===k?'on':''}" data-main="${k}" aria-label="${t()[k]}">${x}</button>`;
+  if(desk)root.querySelector('.side').innerHTML='<b>Riwaq</b>'+['library','store','downloads'].map(k=>b(k,t()[k])).join('')+'<span class="sp"></span>'+b('profile',t().profile);
+  else root.querySelector('.nav').innerHTML=b('downloads',I.down,'round')+`<div class="sw">${b('library',t().library)}${b('store',t().store)}</div>`+b('profile','','round me');
+ }
+ function settle(){busy.forEach(a=>{try{a.finish()}catch{}});busy=[]}
+ function play(el,frames,ms,e=ease){const a=el.animate(frames,{duration:calm.matches?1:ms/S.speed,easing:e,fill:'both'});busy.push(a);return a.finished.catch(()=>{})}
+ function change(kind,dir,src){
+  settle();
+  const old=cur,next=cur=make(top()),o=S.opt,sx=rtl();
+  const back=kind==='pop'||kind==='close';
+  if(back&&top().p!=='reader')view.prepend(next);else host(top()).append(next);
+  const done=[],go=(...a)=>done.push(play(...a));
+  // The cover turns to paper as it grows, then the words come in on it.
+  if((kind==='open'||kind==='close')&&o!=='now'){
+   const paper=kind==='open'?next:old,cover=(src&&src.isConnected?src:null)||view.querySelector(`[data-i="${stack.i??0}"] [data-cover]`)||view.querySelector('[data-cover]');
+   if(cover){
+    const f=root.getBoundingClientRect(),c=cover.getBoundingClientRect(),v=root.getBoundingClientRect();
+    const fly=document.createElement('div');fly.className='fly';fly.style.setProperty('--c',cover.style.getPropertyValue('--c'));
+    fly.innerHTML='<i></i>';const bx=root.clientLeft,by=root.clientTop;
+    fly.style.cssText+=`;left:${c.left-v.left-bx}px;top:${c.top-v.top-by}px;width:${c.width}px;height:${c.height}px`;root.append(fly);
+    const small='none',big=`translate(${v.left-c.left}px,${v.top-c.top}px) scale(${v.width/c.width},${v.height/c.height})`;
+    const ks=[{transform:small,borderRadius:'6px'},{transform:big,borderRadius:'0px'}],ki=[{opacity:1},{opacity:0}],kp=[{opacity:0},{opacity:0,offset:.55},{opacity:1}];
+    if(kind==='close'){ks.reverse();ki.reverse();kp.reverse();kp[1].offset=.3}
+    paper.style.zIndex=7;paper.style.background='transparent';
+    go(fly,ks,420,std);go(fly.firstChild,ki,420,kind==='open'?'ease-out':'ease-in');go(paper,kp,420,'linear');
+    Promise.all(done).then(()=>{fly.remove();old.remove();next.style.zIndex=next.style.background=''});return}
+  }
+  if(o==='now'){
+   if(kind==='tab'||desk||kind==='open'||kind==='close'){if(kind==='close')go(old,[{opacity:1},{opacity:0}],200,'ease-out');else{if(back)view.append(next);go(next,[{opacity:0},{opacity:1}],desk?240:200,'ease-out')}}
+   else slide(320);
+  }else if(kind==='tab'){
+   if(o==='a'){const d=desk?0:32*dir*sx,y=desk?10:0;
+    go(old,[{opacity:1,transform:'none'},{opacity:0,transform:`translateX(${-d}px)`}],desk?90:110,'ease-in');
+    go(next,[{opacity:0,transform:`translate(${d}px,${y}px)`},{opacity:0,transform:`translate(${d*.8}px,${y*.8}px)`,offset:.2},{opacity:1,transform:'none'}],desk?200:260)}
+   else{go(old,[{opacity:1},{opacity:0}],90,'ease-in');go(next,[{opacity:0,transform:`scale(${desk?.985:.94})`},{opacity:0,offset:.25},{opacity:1,transform:'none'}],desk?200:280)}
+  }else if(o==='a'){
+   if(desk){const d=28*sx*(back?-1:1);if(back)view.append(next);
+    go(old,[{opacity:1,transform:'none'},{opacity:0,transform:`translateX(${-d}px)`}],100,'ease-in');
+    go(next,[{opacity:0,transform:`translateX(${d}px)`},{opacity:0,offset:.2},{opacity:1,transform:'none'}],240)}
+   else slide(360,true);
+  }else{
+   const upper=back?old:next,under=back?next:old;
+   const u=desk?[{opacity:0,transform:'scale(.97)'},{opacity:1,transform:'none'}]:[{opacity:0,transform:'translateY(14%)'},{opacity:1,offset:.5},{opacity:1,transform:'none'}];
+   const n=desk?[{opacity:1},{opacity:0}]:[{transform:'none',filter:'brightness(1)'},{transform:'scale(.93)',filter:'brightness(.75)'}];
+   if(back){u.reverse();n.reverse();if(!desk)u[1].offset=.5}
+   go(upper,u,desk?240:380,std);go(under,n,desk?240:380,std);
+  }
+  function slide(ms,dim){
+   const upper=back?old:next,under=back?next:old;
+   const u=[{transform:`translateX(${sx*100}%)`},{transform:'none'}],n=[{transform:'none'},{transform:`translateX(${-sx*25}%)`}];
+   if(back){u.reverse();n.reverse()}
+   upper.style.boxShadow='0 0 28px rgba(0,0,0,.25)';
+   go(upper,u,ms,std);go(under,n,ms,std);
+   const d=document.createElement('div');d.className='dim';under.append(d);
+   const k=[{opacity:0},{opacity:dim?.3:.2}];if(back)k.reverse();go(d,k,ms,std);
+   Promise.all(done).then(()=>{d.remove();upper.style.boxShadow=''});
+  }
+  Promise.all(done).then(()=>old.remove());
+ }
+ const nav=root.querySelector('.nav');
+ function bars(){if(nav){nav.style.transition=`transform ${280/S.speed}ms ${ease}`;nav.style.transform=top().p==='reader'?'translateY(110%)':'none'}}
+ root.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.back!==undefined){const was=stack.pop();stack.i=was.i;chrome();bars();change(was.p==='reader'?'close':'pop',-1);}
+  else if(b.dataset.main){const from=mainOf(),to=b.dataset.main;if(top().p===to)return;
+   const d=Math.sign(MAIN.indexOf(to)-MAIN.indexOf(from))||-1;stack=[{p:to,i:0}];chrome();bars();change('tab',d);}
+  else if(b.dataset.go){const p=b.dataset.go,i=+(b.dataset.i??0);const c=b.querySelector('[data-cover]');stack.push({p,i});stack.i=i;chrome();bars();change(p==='reader'?'open':'push',1,c);}
+ };
+ chrome();
+ return ()=>{settle();root.dir=S.lang==='ar'?'rtl':'ltr';root.querySelectorAll('.page,.fly').forEach(x=>x.remove());host(top()).append(cur=make(top()));chrome();bars()};
+}
+const redraw=[device(document.getElementById('phone'),false),device(document.getElementById('desk'),true)];
+const G=[['opt',[['a','Glide'],['b','Depth'],['now','Today']]],['speed',[[1,'Real speed'],[.25,'Slow']]],['look',[['sepia','Sepia'],['dark','Dark']]],['lang',[['en','English'],['ar','العربية']]]];
+const bar=document.getElementById('bar');
+function ui(){
+ document.documentElement.dataset.look=S.look;
+ bar.innerHTML=G.map(([k,o])=>`<div class="seg" role="group">${o.map(([v,n])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${String(S[k])===String(v)}">${n}</button>`).join('')}</div>`).join('');
+ const o=OPT[S.opt];document.getElementById('about').textContent=o.about;
+ document.getElementById('spec').innerHTML=o.spec.map(([h,...p])=>`<div><h3>${h}</h3>${p.map(x=>`<p>${x}</p>`).join('')}</div>`).join('');
+}
+bar.onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;S[k]=k==='speed'?+b.dataset.v:b.dataset.v;ui();if(k==='lang')redraw.forEach(f=>f());bar.querySelector(`[data-k="${k}"][data-v="${b.dataset.v}"]`).focus()};
+ui();
+}
+</script>
+</body>
+</html>

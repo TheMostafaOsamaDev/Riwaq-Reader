@@ -12,7 +12,7 @@ import {
 import { Icon } from "../Icon";
 import { Button } from "../Button";
 import { ShelvesPage, AddTile } from "../ShelvesPage";
-import { MobilePageSwap } from "../MobilePageSwap";
+import { PageSwap } from "../PageSwap";
 import { DownloadQueueView } from "../DownloadQueueView";
 import { back, goStorePage, useNav } from "../../store/navigation";
 import { booksOnShelf } from "../../store/shelfLogic";
@@ -99,7 +99,7 @@ export function MobileLibrary({
   settingsTab,
   onGoLibrary,
 }: LayoutProps) {
-  const { tr, locale, dir } = useI18n();
+  const { tr, locale } = useI18n();
   const glassBottom = glassBar(theme, "bottom");
   const isAr = locale === "ar";
   // Single-shelf detail page (Task 10) — see DesktopLibrary for the same
@@ -219,14 +219,14 @@ export function MobileLibrary({
       }}
     >
       {/* The body: one page at a time. Tabs (Library, Store, Downloads,
-          Profile) fade through; within a tab, going deeper slides in from
-          the side and going back slides out again, following the navigation
-          history — see MobilePageSwap. */}
-      <MobilePageSwap
+          Profile) swell into place; within a tab, going deeper rises from
+          below and going back drops away again, following the navigation
+          history — see PageSwap. */}
+      <PageSwap
+        layout="mobile"
         viewKey={pageKey}
         group={pageGroup}
         move={nav.move}
-        rtl={dir === "rtl"}
         seq={nav.seq}
         background={theme.bg}
       >
@@ -692,7 +692,7 @@ export function MobileLibrary({
             </div>
           </div>
         )}
-      </MobilePageSwap>
+      </PageSwap>
       {/* Bottom navigation. Hidden while the source detail view owns
           the body (NovelDetailView has its own back-arrow header).
           Visible on the shelf and on the Store so the user always

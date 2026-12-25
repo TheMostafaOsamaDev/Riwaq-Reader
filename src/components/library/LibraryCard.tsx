@@ -62,6 +62,7 @@ export const LibraryCard = memo(function LibraryCard({
       <div style={{ cursor: "pointer" }} onClick={() => onOpen(book.id)}>
         <div style={{ position: "relative" }}>
           <BookCover
+            bookId={book.id}
             title={book.title}
             author={book.author}
             palette={paletteForId(book.id)}

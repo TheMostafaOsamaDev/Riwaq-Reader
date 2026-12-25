@@ -408,6 +408,7 @@ function TodayGoal({
             aria-label={book.title || tr("common.untitled")}
           >
             <BookCover
+              bookId={book.id}
               title={book.title}
               author={book.author}
               palette={paletteForId(book.id)}

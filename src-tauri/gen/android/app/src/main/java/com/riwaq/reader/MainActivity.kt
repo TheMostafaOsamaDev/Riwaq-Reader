@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
@@ -27,6 +28,8 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import java.io.File
+import kotlin.concurrent.thread
 
 class MainActivity : TauriActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,6 +41,7 @@ class MainActivity : TauriActivity() {
         // sensible colour per OS DayNight; this narrows it to the theme the
         // reader actually picked, which is independent of that setting.
         applyRememberedLaunchBackground()
+        if (savedInstanceState != null) coverRestore() else pictureFile.delete()
 
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -134,6 +138,63 @@ class MainActivity : TauriActivity() {
     override fun onStop() {
         super.onStop()
         uncoverReturn()
+        // A moment later: the page says whether its picture may be kept as
+        // it is hidden, on a thread of its own.
+        val picture = leftPicture ?: return
+        mainHandler.postDelayed({ storePicture(picture) }, STORE_DELAY_MS)
+    }
+
+    /** The left picture on disk, for when Android ends the app before it is
+     *  come back to. In the cache folder, which is the app's alone. */
+    private val pictureFile by lazy { File(cacheDir, "left-picture.jpg") }
+
+    /** Whether this start brings back an app Android had ended. */
+    @Volatile
+    private var restored = false
+
+    /** The page's word on whether it will come back looking as it does. */
+    @Volatile
+    private var pictureUsable = false
+
+    private fun storePicture(picture: LeftPicture) {
+        // Come back to already.
+        if (picture !== leftPicture) return
+        val usable = pictureUsable
+        thread(name = "left-picture") {
+            try {
+                if (!usable) {
+                    pictureFile.delete()
+                    return@thread
+                }
+                // Written whole or not at all: the app can end part-way.
+                val part = File(cacheDir, "left-picture.part")
+                part.outputStream().use {
+                    picture.bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it)
+                }
+                part.renameTo(pictureFile)
+            } catch (e: Exception) {
+                Log.w("RiwaqResume", "could not keep the left picture", e)
+            }
+        }
+    }
+
+    /** Android ended the app while it was away and is starting it again: put
+     *  the page it was left on in the launch window, in place of the phoenix.
+     *  The page reopens where it was (store/session.ts) and is drawn over it
+     *  once it is all there. */
+    private fun coverRestore() {
+        restored = true
+        val bitmap =
+            try {
+                if (!pictureFile.exists()) return
+                BitmapFactory.decodeFile(pictureFile.path)
+            } catch (e: OutOfMemoryError) {
+                null
+            } finally {
+                pictureFile.delete()
+            } ?: return
+        Log.d("RiwaqResume", "restoring behind the left picture")
+        cover(LeftPicture(bitmap, bitmap.width, bitmap.height), RESTORE_COVER_MS)
     }
 
     /** Copy what is on screen as Riwaq is left — the page, since the WebView
@@ -198,13 +259,17 @@ class MainActivity : TauriActivity() {
     private fun coverReturn() {
         val picture = leftPicture ?: return
         leftPicture = null
+        cover(picture, COVER_MS)
+        Log.d("RiwaqResume", "covered with the left picture")
+    }
+
+    private fun cover(picture: LeftPicture, forMs: Long) {
         covered = true
         val generation = ++coverGeneration
         window.setBackgroundDrawable(LeftPictureDrawable(picture, launchWindowDrawable()))
-        Log.d("RiwaqResume", "covered with the left picture")
         mainHandler.postDelayed({
             if (generation == coverGeneration) uncoverReturn()
-        }, COVER_MS)
+        }, forMs)
     }
 
     private fun uncoverReturn() {
@@ -366,6 +431,18 @@ class MainActivity : TauriActivity() {
         }
         // Read aloud's media notification (ReadAloudService).
         webView.addJavascriptInterface(MediaBridge(this, webView), "RiwaqMedia")
+        webView.addJavascriptInterface(LaunchBridge(), "RiwaqLaunch")
+    }
+
+    /** Called on the page's JS thread. See store/session.ts. */
+    private inner class LaunchBridge {
+        @JavascriptInterface
+        fun restored(): Boolean = restored
+
+        @JavascriptInterface
+        fun keepPicture(keep: Boolean) {
+            pictureUsable = keep
+        }
     }
 
     private var speech: SpeechBridge? = null
@@ -499,6 +576,12 @@ class MainActivity : TauriActivity() {
          *  it. */
         private const val COVER_MS = 1500L
 
+        /** The same after Android ended the app, where the page has to load
+         *  first. Longer than index.html waits for a render (15s). */
+        private const val RESTORE_COVER_MS = 16000L
+
+        private const val STORE_DELAY_MS = 300L
+
         /** The mark's size on the launch window, in dp. */
         private const val MARK_WIDTH_DP = 104f
         private const val MARK_HEIGHT_DP = 112f
@@ -539,6 +622,14 @@ class MainActivity : TauriActivity() {
                 .apply()
 
             activity.runOnUiThread {
+                // The system's own splash comes before any of our code, from
+                // a theme it remembers for us. Left alone it follows the
+                // phone's dark mode, and flashed cream before a dark library.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    activity.splashScreen.setSplashScreenTheme(
+                        splashTheme(backgroundColor),
+                    )
+                }
                 val window = activity.window
                 val controller =
                     WindowInsetsControllerCompat(window, window.decorView)
@@ -549,6 +640,17 @@ class MainActivity : TauriActivity() {
                 controller.isAppearanceLightNavigationBars = !lightIcons
             }
         }
+
+        /** The splash theme for a page colour (values-v31/themes.xml, and
+         *  `bg` in src/styles/tokens.ts); the default for any other. */
+        private fun splashTheme(background: Int): Int =
+            when (background and 0xFFFFFF) {
+                0xF4ECD8 -> R.style.Theme_Riwaq_Splash_Sepia
+                0xFAF8F3 -> R.style.Theme_Riwaq_Splash_Light
+                0x1A1614 -> R.style.Theme_Riwaq_Splash_Dark
+                0x000000 -> R.style.Theme_Riwaq_Splash_Oled
+                else -> R.style.Theme_Riwaq
+            }
 
         /** Hide or restore the status and navigation bars, for the reader's
          *  full-screen mode. Called via JNI from Rust's `set_immersive_mode`

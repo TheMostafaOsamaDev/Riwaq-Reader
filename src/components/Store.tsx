@@ -57,8 +57,7 @@ import { useEffect, useState } from "react";
 import { ExtensionsView } from "./ExtensionsView";
 import { SourcesListView } from "./SourcesListView";
 import { back, goStorePage, type StorePage, useNav } from "../store/navigation";
-import { MobilePageSwap } from "./MobilePageSwap";
-import { useI18n } from "../i18n/useI18n";
+import { PageSwap } from "./PageSwap";
 import { SourceHomeView } from "./SourceHomeView";
 import { NovelDetailView } from "./novel/NovelDetailView";
 import { DownloadRangeDialog } from "./DownloadRangeDialog";
@@ -93,7 +92,6 @@ export function Store({
 }: Props) {
   const view = page ?? ({ kind: "sources" } as const);
   const nav = useNav();
-  const { dir } = useI18n();
   const [rangeDialog, setRangeDialog] = useState<{
     sourceId: string;
     novelUrl: string;
@@ -224,23 +222,19 @@ export function Store({
           flexDirection: "column",
         }}
       >
-        {layout === "mobile" ? (
-          // On the phone each Store page slides in over the last and back
-          // out again, following the navigation history. The Store itself
-          // stays mounted, so the registry is not re-initialised per page.
-          <MobilePageSwap
-            viewKey={storePageKey(view)}
-            group="store"
-            background={theme.bg}
-            move={nav.move}
-            seq={nav.seq}
-            rtl={dir === "rtl"}
-          >
-            {pages}
-          </MobilePageSwap>
-        ) : (
-          pages
-        )}
+        {/* Each Store page opens over the last and closes back to it,
+            following the navigation history. The Store itself stays mounted,
+            so the registry is not re-initialised per page. */}
+        <PageSwap
+          layout={layout}
+          viewKey={storePageKey(view)}
+          group="store"
+          background={theme.bg}
+          move={nav.move}
+          seq={nav.seq}
+        >
+          {pages}
+        </PageSwap>
       </div>
       <DownloadRangeDialog
         theme={theme}
