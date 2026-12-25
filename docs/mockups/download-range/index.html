@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en" data-look="sepia">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riwaq download chapters</title>
+<meta name="claude:search" content="Working designs for choosing which chapters of a novel to download in the Riwaq reading app, on a phone and in a desktop window: quick choices, a slider over the whole novel, a volume checklist, and today's dialog. Each opens with the whole novel chosen. Switch between a new, half-read and very long novel, three themes, and English or Arabic.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300..600&display=swap">
+<style>
+[data-look=sepia]{--bg:#f4ecd8;--ink:#3a2f1f;--muted:#6f5a3d;--rule:rgba(58,47,31,.14);--chrome:#ebe0c5;--hover:rgba(58,47,31,.06);--danger:#a4433c;--desk:#ddcfad;color-scheme:light}
+[data-look=light]{--bg:#faf8f3;--ink:#1f1a14;--muted:#6e6250;--rule:rgba(31,26,20,.12);--chrome:#f0ece2;--hover:rgba(31,26,20,.05);--danger:#a4433c;--desk:#dcd5c6;color-scheme:light}
+[data-look=dark]{--bg:#1a1614;--ink:#d8cbb0;--muted:#9c8e70;--rule:rgba(216,203,176,.16);--chrome:#24201c;--hover:rgba(216,203,176,.07);--danger:#d4796f;--desk:#0e0b0a;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.5 "Readex Pro",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:start}
+:focus-visible{outline:2px solid #c96442;outline-offset:2px}
+h1,h2,h3,p,ul{margin:0;padding:0;font-weight:500;list-style:none}
+svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.wrap{max-width:1240px;margin:auto;padding:28px 20px 56px}
+.wrap>h1{font-size:clamp(28px,4vw,40px);line-height:1.1}
+.lead{max-width:66ch;margin-top:8px;color:var(--muted);font-weight:400}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0}
+.seg{display:flex;flex-wrap:wrap;gap:2px;padding:4px;border-radius:12px;background:var(--bg)}
+.seg button{min-height:40px;padding:0 14px;border-radius:9px;font-size:15px}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 348px;gap:28px;align-items:start}
+.cap{font-size:14px;color:var(--muted);text-align:center;margin-top:10px}
+.device{position:relative;overflow:hidden;background:var(--bg);display:flex;height:740px;box-shadow:0 24px 60px rgba(0,0,0,.28)}
+.phone{border-radius:40px;border:8px solid #100d0b;outline:1px solid var(--rule);flex-direction:column;max-width:372px;margin:auto}
+.desk{border-radius:14px;border:1px solid var(--rule)}
+@media(max-width:1080px){.stage{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.side{display:none!important}}
+
+[hidden]{display:none!important}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.pick button{flex:1 1 210px;padding:12px 16px;border-radius:14px;background:var(--bg);min-height:64px;border:2px solid transparent}
+.pick button[aria-pressed=true]{border-color:var(--ink)}
+.pick b{display:block;font-weight:500;font-size:17px}.pick span{display:block;font-size:14px;font-weight:400;color:var(--muted);line-height:1.4}
+#why{max-width:78ch;min-height:3em;font-weight:400;margin-bottom:20px}
+.bar{margin:14px 0 16px}.device{height:760px}.phone{outline:1px solid var(--rule)}
+/* the novel behind */
+.novel{flex:1;overflow:hidden;padding:30px 20px}.desk .novel{padding:34px 40px}
+.top{display:flex;gap:18px;align-items:center}.cover{width:104px;aspect-ratio:140/208;border-radius:8px;overflow:hidden;flex:none;box-shadow:0 10px 24px rgba(0,0,0,.25)}.cover svg{width:100%;height:100%;stroke:none}
+.top h2{font-size:24px;line-height:1.25}.top p{font-size:13.5px;color:var(--muted);font-weight:400}
+.go{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 18px;border-radius:21px;border:1px solid var(--rule);font-size:14px;white-space:nowrap}
+.btn:hover{background:var(--hover)}.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}.btn.main:hover{opacity:.92}.btn:disabled{opacity:.45;cursor:default}
+.vols{margin-top:26px}.vols div{display:flex;justify-content:space-between;gap:12px;min-height:54px;align-items:center;border-bottom:1px solid var(--rule);font-size:14.5px}.vols span{color:var(--muted);font-size:13px;font-weight:400}
+.toast{position:absolute;inset:auto 16px 22px;margin:auto;width:fit-content;max-width:calc(100% - 32px);padding:12px 18px;border-radius:14px;background:var(--ink);color:var(--bg);font-size:14px;z-index:2;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+/* the dialog */
+.scrim{position:absolute;inset:0;background:rgba(10,7,4,.45);z-index:3}
+.dlg{position:absolute;z-index:4;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.desk .dlg{inset:0;margin:auto;width:min(480px,calc(100% - 32px));height:fit-content;max-height:calc(100% - 40px);border-radius:18px;border:1px solid var(--rule);box-shadow:0 24px 64px rgba(0,0,0,.35)}
+.phone .dlg{inset:auto 0 0;max-height:88%;border-radius:24px 24px 0 0;box-shadow:0 -14px 40px rgba(0,0,0,.35)}
+.phone .dlg::before{content:"";width:38px;height:4px;border-radius:2px;background:var(--rule);margin:10px auto 0;flex:none}
+.dh{display:flex;align-items:center;gap:12px;padding:20px 22px 12px}.phone .dh{padding:12px 18px 10px}.dh>div{flex:1}
+.dh h3{font-size:22px;font-weight:400;line-height:1.3}.dh p{font-size:13px;color:var(--muted);font-weight:400}
+.x{width:36px;height:36px;border-radius:50%;border:1px solid var(--rule);display:grid;place-items:center;flex:none}.x:hover{background:var(--hover)}
+.db{overflow-y:auto;padding:4px 22px 14px;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}.phone .db{padding-inline:18px}
+.df{padding:12px 22px 20px;border-top:1px solid var(--rule)}.phone .df{padding:12px 18px 22px}
+.df .btn{width:100%;min-height:50px;border-radius:14px;font-size:15.5px;font-weight:500}
+.sub{font-size:12.5px;color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
+.one{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.device[dir=ltr] .one{text-align:left}.device[dir=rtl] .one{text-align:right}
+/* quick */
+.opt{border:1px solid var(--rule);border-radius:14px;margin-bottom:9px}.opt.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt>button{display:flex;align-items:center;gap:14px;width:100%;min-height:62px;padding:10px 16px;font-size:15px;border-radius:14px}.opt>button:hover{background:var(--hover)}
+.opt>button>span:nth-child(2){flex:1}.opt .sub{display:block}
+.dot{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--muted);flex:none}.on>button .dot{border:6px solid var(--ink)}
+.more{padding:2px 16px 14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:38px;padding:0 15px;border-radius:19px;border:1px solid var(--rule);font-size:14px}.chips button:hover{background:var(--hover)}.chips [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fld{font-size:13px;color:var(--muted);font-weight:400;display:block}.fld input,.type input{display:block;width:100%;height:46px;margin:4px 0;border:1px solid var(--rule);border-radius:11px;background:var(--bg);color:var(--ink);font:inherit;font-size:18px;padding:0 13px;font-variant-numeric:tabular-nums}
+/* slider */
+.ends{display:flex;justify-content:space-between;gap:16px;margin:4px 0 8px}.ends .fld{flex:1}.ends .fld:last-child{text-align:end}.ends input{height:54px;font-size:27px;border-color:transparent;padding:0;background:none;margin:0}.ends input:hover,.ends input:focus{border-color:var(--rule)}.ends .fld:last-child input{text-align:end}
+.device[dir] .ends .fld:last-child .one{text-align:end}
+.sl{position:relative;height:56px;margin:0 13px;touch-action:none;cursor:pointer}
+.sl .tr{position:absolute;inset:22px -13px auto;height:12px;border-radius:6px;background:var(--chrome);overflow:hidden}
+.sl .tr i{position:absolute;inset-block:0;background:var(--ink)}.sl .tr u{position:absolute;inset-block:0;background:repeating-linear-gradient(115deg,var(--muted) 0 2px,transparent 2px 6px);opacity:.75}
+.sl .tk{position:absolute;top:18px;width:1px;height:20px;background:var(--bg);z-index:1}
+.th{position:absolute;top:14px;width:28px;height:28px;border-radius:50%;background:var(--bg);border:2px solid var(--ink);box-shadow:0 3px 8px rgba(0,0,0,.25);transform:translateX(-50%);z-index:2;cursor:grab;touch-action:none}
+.device[dir=rtl] .th{transform:translateX(50%)}
+.lg{display:flex;align-items:center;gap:8px;margin:0 0 16px}.lg i{width:18px;height:10px;border-radius:3px;background:repeating-linear-gradient(115deg,var(--muted) 0 2px,transparent 2px 6px) var(--chrome)}
+.lbl{font-size:13px;color:var(--muted);font-weight:400;margin:4px 0 8px}
+/* list */
+.type{font-size:13px;color:var(--muted);font-weight:400;display:block;margin-bottom:10px}.type input{font-size:15px}
+.type input::placeholder{color:var(--muted);opacity:.8}
+.v{border:1px solid var(--rule);border-radius:13px;margin-bottom:9px;overflow:hidden}.v.all{border-color:var(--ink)}
+.vr{display:flex;align-items:center}.vr>button:first-child{flex:1;display:flex;align-items:center;gap:13px;min-height:58px;padding:8px 14px;font-size:14.5px}.vr>button:hover{background:var(--hover)}
+.vr>button>span:last-child{flex:1}.vr .ex{width:48px;height:58px;display:grid;place-items:center;color:var(--muted)}.ex[aria-expanded=true] svg{transform:rotate(180deg)}
+.bx{width:22px;height:22px;border-radius:7px;border:1.5px solid var(--muted);display:grid;place-items:center;flex:none;color:var(--bg)}.bx.y,.bx.h{background:var(--ink);border-color:var(--ink)}.bx.h::after{content:"";width:10px;height:2px;background:var(--bg)}
+.cs{border-top:1px solid var(--rule);padding:4px 0}.cs button{display:flex;align-items:center;gap:13px;width:100%;min-height:44px;padding:4px 14px;font-size:13.5px;font-weight:400}.cs button:hover{background:var(--hover)}.cs button>span:nth-child(2){flex:1}.cs .got{opacity:.6;cursor:default}
+.phone .cs .got .sub{display:none}.phone .vr .sub{white-space:normal}
+/* today */
+.old{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;padding:0 14px;border:1px solid var(--rule);border-radius:10px;background:var(--chrome);font-size:14px;font-weight:400;margin:6px 0 14px}.old>span{flex:1}
+.ol{border:1px solid var(--rule);border-radius:10px;max-height:220px;overflow-y:auto;margin:-6px 0 14px}.ol button{display:block;width:100%;min-height:38px;padding:0 14px;font-size:13px;font-weight:400}.ol button:hover{background:var(--hover)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<h1>Ways to choose chapters to download</h1>
+<p class="lead">Pick an approach and use it on the phone or the desktop. Each new one opens with the whole novel chosen, so all of it is one press away. The novel is a sample.</p>
+<div class="pick" id="mode" role="group" aria-label="Approach"></div>
+<div class="bar"><div class="seg" id="scene" role="group" aria-label="Novel"></div><div class="seg" id="look" role="group" aria-label="Theme"></div><div class="seg" id="lang" role="group" aria-label="Language"></div></div>
+<p id="why"></p>
+<div class="stage">
+<div><div class="device desk" data-w="desk"></div><p class="cap">Desktop</p></div>
+<div><div class="device phone" data-w="phone"></div><p class="cap">Phone</p></div>
+</div>
+</main>
+<script>
+{
+const IC={"close": "M18 6L6 18M6 6l12 12", "chevronD": "M6 9l6 6 6-6", "chevronR": "M9 18l6-6-6-6", "check": "M20 6L9 17l-5-5", "download": "M12 3v12M7 10l5 5 5-5M4 21h16", "book": "M12 6.5C10.5 5 7.5 4.5 4 5v13c3.5-.5 6.5 0 8 1.5 1.5-1.5 4.5-2 8-1.5V5c-3.5-.5-6.5 0-8 1.5zM12 6.5V20", "arrowL": "M15 18l-6-6 6-6", "search": "M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.35-4.35"},ART={en:`<rect width="140" height="208" fill="#1b3350"/><circle cx="96" cy="62" r="46" fill="#27496b"/><circle cx="96" cy="62" r="27" fill="#3a6284"/><circle cx="96" cy="62" r="12" fill="#f5c469"/><path d="M0 132Q38 104 78 126T140 112V208H0Z" fill="#14283f"/><path d="M0 164Q52 130 140 158V208H0Z" fill="#0c1a2b"/><path d="M62 208Q84 176 68 160T92 122L97 123Q80 146 88 162T98 208Z" fill="#f0b95a"/><text x="12" y="30" fill="#f7e7c4" font-size="17" font-weight="600">The</text><text x="12" y="49" fill="#f7e7c4" font-size="17" font-weight="600">Lantern</text><text x="12" y="68" fill="#f7e7c4" font-size="17" font-weight="600">Road</text>`,ar:`<rect width="140" height="208" fill="#b4532f"/><circle cx="40" cy="96" r="24" fill="#f0c684"/><path d="M0 128H18V108H34V128H52V84L64 70L76 84V128H92V100H112V128H140V208H0Z" fill="#7a2f1c"/><path d="M0 158H26V142H46V158H84V128L98 112L112 128V158H140V208H0Z" fill="#451609"/><path d="M58 96h10v14H58zM92 138h12v16H92zM30 168h8v12h-8zM66 172h8v12h-8zM118 170h8v12h-8z" fill="#f2c36b"/><text x="128" y="34" text-anchor="end" direction="ltr" fill="#fbe9c8" font-size="19" font-weight="600">حارس المدينة</text><text x="128" y="57" text-anchor="end" fill="#fbe9c8" font-size="19" font-weight="600">القديمة</text>`};
+const ic=(n,s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
+const T={
+en:{t:'The Lantern Road',dl:'Download',read:'Read',cont:n=>`Continue ${n}`,vol:n=>`Volume ${n}`,ch:'Chapter',w:['The Gate at Dusk','Salt and Iron','A Borrowed Name','The Quiet Bridge','Smoke over Varn','Low Water','The Mapmaker'],title:'Download chapters',info:(n,g)=>`${n} chapters${g==='0'?'':` · ${g} already downloaded`}`,chs:n=>`${n} chapters`,all:'Whole novel',allS:n=>`${n} chapters to download`,left:'Everything I haven’t read',next:'The next few chapters',fromC:(a,b)=>`Chapters ${a} to ${b}`,range:'A range',rangeS:'Choose the first and last chapter',from:'From',to:'To',btnAll:n=>`Download whole novel · ${n}`,btn:n=>n==='1'?'Download 1 chapter':`Download ${n} chapters`,none:'Choose some chapters',got:'Already downloaded',toast:n=>`${n} chapters added to Downloads`,close:'Close',jump:'Quick picks',unread:'Unread',type:'Type chapters, or tick them below',ph:'For example 40-80, 95',of:(a,b)=>`${a} of ${b} chosen`,volD:n=>`${n} downloaded`,more:n=>`Show ${n} more`,show:'Show chapters',oldT:'Download a chapter range',oldB:'Pick the first and last chapter to include. Chapters are queued for download and show up in the downloads panel — already-downloaded chapters are skipped.',queue:n=>`Queue ${n}`,cnt:n=>`${n} chapters will be queued for download.`},
+ar:{t:'حارس المدينة القديمة',dl:'تنزيل',read:'اقرأ',cont:n=>`متابعة ${n}`,vol:n=>`المجلد ${n}`,ch:'الفصل',w:['البوابة عند الغروب','الباب المغلق','ليلة المطر','صوت من البئر','الرسالة','الجسر الهادئ','رسام الخرائط'],title:'تنزيل الفصول',info:(n,g)=>`الفصول: ${n}${g==='٠'?'':` · المنزّل منها: ${g}`}`,chs:n=>`الفصول: ${n}`,all:'الرواية كاملة',allS:n=>`الفصول المتبقية للتنزيل: ${n}`,left:'كل ما لم أقرأه',next:'الفصول القليلة التالية',fromC:(a,b)=>`الفصول ${a} إلى ${b}`,range:'نطاق محدد',rangeS:'اختر أول فصل وآخر فصل',from:'من',to:'إلى',btnAll:n=>`تنزيل الرواية كاملة · ${n}`,btn:n=>`تنزيل الفصول · ${n}`,none:'اختر بعض الفصول',got:'سبق تنزيله',toast:n=>`أُضيفت إلى التنزيلات: ${n}`,close:'إغلاق',jump:'اختيارات سريعة',unread:'غير المقروء',type:'اكتب أرقام الفصول أو حددها أدناه',ph:'مثال: 40-80, 95',of:(a,b)=>`المختار: ${a} من ${b}`,volD:n=>`المنزّل: ${n}`,more:n=>`عرض ${n} أخرى`,show:'عرض الفصول',oldT:'تنزيل نطاق من الفصول',oldB:'اختر أول وآخر فصل ليتم تضمينهما. تُضاف الفصول إلى قائمة التنزيل وتظهر في لوحة التنزيلات — يتم تخطي الفصول التي سبق تنزيلها.',queue:n=>`إضافة ${n} إلى القائمة`,cnt:n=>`سيتم إضافة ${n} فصول إلى قائمة التنزيل.`}};
+const MODES={quick:['Quick choices','Say what you want in one tap'],slide:['Slider','Drag across the whole novel'],list:['Volumes','Tick volumes and chapters'],old:['Today','What the app does now']};
+const WHY={quick:'Most people want one of three things: all of it, what they haven’t read, or a few chapters for a trip. Those are the choices, and the range is still there for the rest. Chapters already downloaded are never counted. This is the one I would pick.',slide:'The whole novel is one line, with what you already have marked on it. Drag either end, type a number, or tap a volume. Quick and pleasant for rough ranges. Weak spot: in a very long novel the thumb moves several chapters at once, so you would type the exact number.',list:'You see the novel as volumes and tick what you want, even separate parts. Typing 40-80, 95 works too. The most precise. Weak spot: more to read, and little help when a novel has a single volume.',old:'Two long lists to open and scroll, always starting on chapters 1 to 20. Taking the whole novel means finding the last chapter yourself.'};
+const SC={half:{n:160,read:38,got:45,vs:[40,40,44,36]},fresh:{n:96,read:0,got:0,vs:[32,34,30]},long:{n:1240,read:412,got:430,vs:[200,200,200,200,200,240]}};
+let S={mode:'quick',scene:'half',look:'sepia',lang:'en',open:true,toast:0,opt:'all',n:25,a:1,b:1,sel:new Set,ex:new Set,lim:12,f:null,typed:''},N;
+const num=n=>S.lang==='ar'?String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]):Number(n).toLocaleString('en');
+const lat=s=>String(s).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-0x660);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const seq=(a,b)=>Array.from({length:Math.max(0,b-a+1)},(_,i)=>a+i),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const nm=i=>{const t=T[S.lang];return `${t.ch} ${num(i)}: ${t.w[i%7]}`};
+const vols=()=>{let a=1;return N.vs.map((c,i)=>{const v={i:i+1,a,b:a+c-1};a+=c;return v})};
+function reset(){N=SC[S.scene];S.opt='all';S.n=25;S.a=1;S.b=N.n;S.sel=new Set(seq(N.got+1,N.n));S.ex=new Set;S.lim=12;S.f=null;S.typed='';S.open=true;S.toast=0;if(S.mode==='old')S.b=20;if(S.mode==='quick'&&N.read)S.a=N.read+1}
+function range(){if(S.mode==='list')return[...S.sel];if(S.mode==='quick'){if(S.opt==='all')return seq(1,N.n);if(S.opt==='left')return seq(N.read+1,N.n);if(S.opt==='next')return nextOf(S.n)}return seq(Math.min(S.a,S.b),Math.max(S.a,S.b))}
+const start=()=>Math.max(N.read,N.got)+1,nextOf=c=>seq(start(),Math.min(N.n,start()+c-1));
+const need=r=>r.filter(i=>i>N.got);
+const fld=(k,l)=>`<label class="fld">${l}<input inputmode="numeric" data-f="${k}" data-k="f${k}" value="${num(S[k]).replace(/,/g,'')}" aria-label="${l}"><span class="one">${T[S.lang].w[S[k]%7]}</span></label>`;
+const BODY={
+quick(){const t=T[S.lang],o=(k,l,s,m='')=>`<div class="opt ${S.opt===k?'on':''}"><button role="radio" aria-checked="${S.opt===k}" data-a="opt" data-g="${k}" data-k="o${k}"><span class="dot"></span><span>${l}<span class="sub">${s}</span></span></button>${S.opt===k&&m?`<div class="more">${m}</div>`:''}</div>`;const nx=nextOf(S.n);
+ return `<div role="radiogroup">`+o('all',t.all,t.allS(num(need(seq(1,N.n)).length)))+(N.read?o('left',t.left,t.fromC(num(N.read+1),num(N.n))):'')+o('next',t.next,t.fromC(num(nx[0]),num(nx.at(-1))),`<div class="chips">${[10,25,50,100].map(c=>`<button data-a="n" data-g="${c}" data-k="n${c}" aria-pressed="${S.n===c}">${num(c)}</button>`).join('')}</div>`)+o('range',t.range,S.opt==='range'?t.fromC(num(Math.min(S.a,S.b)),num(Math.max(S.a,S.b))):t.rangeS,`<div class="two">${fld('a',t.from)}${fld('b',t.to)}</div>`)+'</div>'},
+slide(){const t=T[S.lang],p=i=>(i-1)/(N.n-1)*100,s='inset-inline-start:';const is=(a,b)=>S.a===a&&S.b===b,c=(l,a,b)=>`<button data-a="jump" data-g="${a}-${b}" data-k="j${a}-${b}" aria-pressed="${is(a,b)}">${l}</button>`;
+ return `<div class="ends">${fld('a',t.from)}${fld('b',t.to)}</div><div class="sl" data-sl><div class="tr"><i style="${s}${p(S.a)}%;width:${p(S.b)-p(S.a)}%"></i>${N.got?`<u style="${s}0;width:${p(N.got)}%"></u>`:''}</div>${vols().slice(1).map(v=>`<span class="tk" style="${s}${p(v.a)}%"></span>`).join('')}${['a','b'].map(k=>`<button class="th" role="slider" data-th="${k}" data-k="t${k}" aria-label="${k==='a'?t.from:t.to}" aria-valuemin="1" aria-valuemax="${N.n}" aria-valuenow="${S[k]}" style="${s}${p(S[k])}%"></button>`).join('')}</div>${N.got?`<div class="lg sub"><i></i>${t.got}</div>`:''}<p class="lbl">${t.jump}</p><div class="chips">${c(t.all,1,N.n)}${N.read?c(t.unread,N.read+1,N.n):''}${vols().map(v=>c(t.vol(num(v.i)),v.a,v.b)).join('')}</div>`},
+list(){const t=T[S.lang],bx=(c,f)=>`<span class="bx ${c===0?'':c===f?'y':'h'}">${c&&c===f?ic('check',14):''}</span>`,un=need(seq(1,N.n)).length;
+ const row=(k,l,ids,x)=>{const f=need(ids),c=f.filter(i=>S.sel.has(i)).length,g=ids.length-f.length;return `<div class="v ${k==='all'?'all':''}"><div class="vr"><button role="checkbox" aria-checked="${!f.length||c===f.length?'true':c?'mixed':'false'}" data-a="tick" data-g="${k}" data-k="v${k}" ${f.length?'':'disabled style="opacity:.6"'}>${f.length?bx(c,f.length):bx(1,1)}<span><span class="one">${l}</span><span class="sub one">${f.length?t.of(num(c),num(f.length))+(g?' · '+t.volD(num(g)):''):t.got}</span></span></button>${k==='all'?'':`<button class="ex" data-a="ex" data-g="${k}" data-k="x${k}" aria-expanded="${S.ex.has(k)}" aria-label="${t.show}">${ic('chevronD')}</button>`}</div>${x||''}</div>`};
+ return `<label class="type">${t.type}<input data-f="typed" data-k="ftyped" placeholder="${t.ph}" value="${esc(S.typed)}" dir="ltr" style="text-align:${S.lang==='ar'?'right':'left'}"></label>`+row('all',t.all,seq(1,N.n))+vols().map(v=>{const k=String(v.i),ids=seq(v.a,v.b);return row(k,t.vol(num(v.i))+' · '+num(v.a)+'–'+num(v.b),ids,S.ex.has(k)?`<div class="cs">${ids.slice(0,S.lim).map(i=>`<button ${i<=N.got?'class="got" disabled':`role="checkbox" aria-checked="${S.sel.has(i)}" data-a="one" data-g="${i}" data-k="i${i}"`}>${bx(i<=N.got||S.sel.has(i)?1:0,1)}<span class="one">${nm(i)}</span>${i<=N.got?`<span class="sub">${t.got}</span>`:''}</button>`).join('')}${ids.length>S.lim?`<button data-a="more" data-k="more"><span></span><span>${t.more(num(ids.length-S.lim))}</span></button>`:''}</div>`:'')}).join('')},
+old(){const t=T[S.lang],f=(k,l)=>`<p class="sub" style="font-weight:500">${l}</p><button class="old" data-a="of" data-g="${k}" data-k="of${k}" aria-expanded="${S.f===k}"><span class="one">${nm(S[k])}</span>${ic('chevronD',14)}</button>${S.f===k?`<div class="ol">${seq(1,Math.min(N.n,160)).map(i=>`<button data-a="os" data-g="${i}">${nm(i)}</button>`).join('')}</div>`:''}`;return `<p class="sub" style="margin-bottom:14px">${t.oldB}</p>`+f('a',t.from)+f('b',t.to)+`<p class="sub">${t.cnt(num(need(range()).length))}</p>`}};
+const devs=[...document.querySelectorAll('.device')];
+function render(){const t=T[S.lang],r=range(),c=need(r).length,all=c&&c===N.n-N.got&&(S.mode!=='quick'||S.opt==='all');document.documentElement.dataset.look=S.look;
+ const f=document.activeElement,fk=f?.dataset?.k,fd=f?.closest?.('.device');
+ for(const d of devs){d.dir=S.lang==='ar'?'rtl':'ltr';d.lang=S.lang;const sc=d.querySelector('.db')?.scrollTop||0;
+  d.innerHTML=`<div class="novel"><div class="top"><span class="cover"><svg viewBox="0 0 140 208" style="direction:ltr" aria-hidden="true">${ART[S.lang]}</svg></span><div><h2>${t.t}</h2><p>${t.info(num(N.n),num(N.got))}</p><div class="go"><button class="btn main" data-a="noop">${ic('book')}${N.read?t.cont(num(N.read)):t.read}</button><button class="btn" data-a="openit" data-k="openit">${ic('download')}${t.dl}</button></div></div></div><div class="vols">${vols().map(v=>`<div>${t.vol(num(v.i))}<span>${t.chs(num(v.b-v.a+1))}</span></div>`).join('')}</div></div>${S.toast?`<div class="toast" role="status">${t.toast(num(S.toast))}</div>`:''}`+(S.open?`<div class="scrim" data-a="shut"></div><div class="dlg" role="dialog" aria-label="${t.title}"><div class="dh"><div><h3>${S.mode==='old'?t.oldT:t.title}</h3>${S.mode==='old'?'':`<p>${t.info(num(N.n),num(N.got))}</p>`}</div><button class="x" data-a="shut" aria-label="${t.close}">${ic('close')}</button></div><div class="db">${BODY[S.mode]()}</div><div class="df"><button class="btn main" data-a="go" data-k="go" ${c?'':'disabled'}>${S.mode==='old'?t.queue(num(c)):!c?(r.length?t.got:t.none):all?t.btnAll(num(c)):t.btn(num(c))}</button></div></div>`:'');
+  const db=d.querySelector('.db');if(db)db.scrollTop=sc;if(fk&&fd===d)d.querySelector(`[data-k="${CSS.escape(fk)}"]`)?.focus({preventScroll:true})}
+ document.getElementById('why').textContent=WHY[S.mode];
+ document.getElementById('mode').innerHTML=Object.entries(MODES).map(([k,[a,b]])=>`<button data-s="mode" data-v="${k}" aria-pressed="${S.mode===k}"><b>${a}</b><span>${b}</span></button>`).join('');
+ for(const [id,o] of [['scene',{half:'Partly read',fresh:'New novel',long:'1,240 chapters'}],['look',{sepia:'Sepia',light:'Light',dark:'Dark'}],['lang',{en:'English',ar:'العربية'}]])document.getElementById(id).innerHTML=Object.entries(o).map(([k,l])=>`<button data-s="${id}" data-v="${k}" aria-pressed="${S[id]===k}">${l}</button>`).join('')}
+document.addEventListener('click',e=>{const s=e.target.closest('[data-s]');if(s){const {s:k,v}=s.dataset;S[k]=v;if(k==='mode'||k==='scene')reset();render();document.querySelector(`[data-s="${k}"][data-v="${v}"]`).focus();return}
+ const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,g=b.dataset.g;
+ if(a==='noop')return;if(a==='opt')S.opt=g;if(a==='n')S.n=+g;if(a==='jump')[S.a,S.b]=g.split('-').map(Number);
+ if(a==='shut')S.open=false;if(a==='openit'){reset()}if(a==='go'){S.toast=need(range()).length;S.open=false}
+ if(a==='tick'){const v=vols()[g-1],ids=need(g==='all'?seq(1,N.n):seq(v.a,v.b)),full=ids.every(i=>S.sel.has(i));ids.forEach(i=>full?S.sel.delete(i):S.sel.add(i));S.typed=''}
+ if(a==='one'){const i=+g;S.sel.has(i)?S.sel.delete(i):S.sel.add(i);S.typed=''}if(a==='ex'){S.ex.has(g)?S.ex.delete(g):S.ex.add(g);S.lim=12}if(a==='more')S.lim+=60;
+ if(a==='of')S.f=S.f===g?null:g;if(a==='os'){S[S.f]=+g;S.f=null}render()});
+document.addEventListener('change',e=>{const k=e.target.dataset.f;if(!k)return;const v=lat(e.target.value);if(k==='typed'){S.typed=e.target.value;const x=new Set;for(const m of v.matchAll(/(\d+)(?:\s*[-–]\s*(\d+))?/g)){const p=+m[1],q=+(m[2]||m[1]);need(seq(clamp(Math.min(p,q),1,N.n),clamp(Math.max(p,q),1,N.n))).forEach(i=>x.add(i))}S.sel=x}else{const n=parseInt(v,10);if(n)S[k]=clamp(n,1,N.n);if(S.a>S.b)[S.a,S.b]=[S.b,S.a]}render()});
+let drag=null;const move=x=>{const r=drag.r;let p=(x-r.left)/r.width;if(S.lang==='ar')p=1-p;const n=Math.round(clamp(p,0,1)*(N.n-1))+1;S[drag.k]=drag.k==='a'?Math.min(n,S.b):Math.max(n,S.a);render()};
+document.addEventListener('pointerdown',e=>{const sl=e.target.closest('[data-sl]');if(!sl)return;e.preventDefault();const r=sl.getBoundingClientRect();let k=e.target.closest('[data-th]')?.dataset.th;if(!k){let p=(e.clientX-r.left)/r.width;if(S.lang==='ar')p=1-p;const n=p*(N.n-1)+1;k=Math.abs(n-S.a)<Math.abs(n-S.b)?'a':'b'}else if(S.a===S.b)k=S.b===N.n?'a':'b';drag={k,r};move(e.clientX)});
+addEventListener('pointermove',e=>drag&&move(e.clientX));for(const x of ['pointerup','pointercancel'])addEventListener(x,()=>drag=null);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset?.f)e.target.blur();const k=e.target.dataset?.th;if(!k)return;const f=S.lang==='ar'?-1:1,d={ArrowRight:f,ArrowLeft:-f,ArrowUp:1,ArrowDown:-1,PageUp:10,PageDown:-10}[e.key];if(!d)return;e.preventDefault();S[k]=k==='a'?clamp(S.a+d,1,S.b):clamp(S.b+d,S.a,N.n);render()});
+reset();render();
+}
+</script>
+</body>
+</html>
