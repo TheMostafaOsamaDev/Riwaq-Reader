@@ -1,6 +1,6 @@
 [package]
 name = "riwaq"
-version = "0.9.0-beta1"
+version = "0.9.0-beta2"
 description = "Riwaq — a calm, offline-first e-book reader"
 authors = ["Mostafa Osama"]
 edition = "2021"
