@@ -1,5 +1,5 @@
-// Import, in two parts: books, and a folder of them. While an import runs the
-// button is its progress, and pressing it opens the details.
+// Import, in two parts: a book, then (the icon) a folder of them. While an import
+// runs the whole button is its progress, and pressing it opens the details.
 
 import { useI18n } from "../../i18n/useI18n";
 import { useImportIndicator } from "../../store/importIndicator";
@@ -49,19 +49,22 @@ export function ImportButton({
           ind.action === "details" ? () => setMinimized(false) : onImport
         }
         disabled={ind.action === "none"}
+        aria-label={ind.busy || added ? undefined : tr("sidebar.importBook")}
         aria-busy={ind.busy || undefined}
         title={
           ind.action === "details"
             ? tr("import.progress.openDetails")
-            : undefined
+            : ind.busy || added
+              ? undefined
+              : tr("sidebar.importBook")
         }
       >
         {!ind.busy && (
           <Icon
             key={added ? "check" : "plus"}
             name={added ? "check" : "plus"}
-            size={17}
-            stroke={2}
+            size={20}
+            stroke={2.8}
             className={added ? "sb-pop" : "sb-plus"}
           />
         )}
@@ -75,13 +78,13 @@ export function ImportButton({
               : tr("sidebar.importing")
             : added
               ? tr("sidebar.imported", { books: f.count(last.count, "book") })
-              : tr("sidebar.importBook")}
+              : tr("sidebar.book")}
         </span>
         {ind.busy && pct !== null && (
           <span className="sb-import-pct">{f.num(pct)}%</span>
         )}
       </button>
-      {!ind.busy && (
+      {!ind.busy && !added && (
         <button
           type="button"
           className="sb-import-folder"
@@ -90,7 +93,6 @@ export function ImportButton({
           title={tr("sidebar.folderOfBooks")}
         >
           <Icon name="folder" size={17} />
-          <span>{tr("sidebar.folder")}</span>
         </button>
       )}
     </div>

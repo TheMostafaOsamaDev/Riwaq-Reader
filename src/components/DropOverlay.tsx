@@ -140,7 +140,7 @@ export function DropOverlay({ state, theme }: Props) {
           // bg-filled card sitting on the near-black blurred backdrop had
           // no fill of its own — only the 18%-alpha border gave it a
           // shape. `chrome` is this app's existing "surface a few percent
-          // off bg" token (oled: #0c0a08 vs bg #000000; dark: #24201c vs
+          // off bg" token (oled: #161310 vs bg #000000; dark: #24201c vs
           // bg #1a1614, both roughly a 4-5% white lift), already used
           // everywhere else a panel needs to read as distinct from the
           // page behind it — reusing it here instead of inventing a new

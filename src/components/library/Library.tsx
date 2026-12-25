@@ -1171,7 +1171,6 @@ export function Library({
     onOpenShelves,
     shelves,
     onNewShelf: () => setNewShelfOpen(true),
-    onCreateShelf,
     onRenameShelf,
     onRequestRenameShelf: (shelf: Shelf) => setRenaming(shelf),
     onDeleteShelf,
@@ -1189,6 +1188,7 @@ export function Library({
     },
     onEdit: (id: string) => setEditingId(id),
     onCardContextMenu: openContextMenu,
+    onToggleFavorite: (b: BookIndexEntry) => void onToggleFavorite(b),
   };
 
   const layoutEl =

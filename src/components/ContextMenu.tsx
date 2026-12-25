@@ -956,7 +956,11 @@ function SheetRow({
   const padding = compact ? "8px 12px" : "14px 16px";
   const fontSize = compact ? 13 : 15.5;
 
-  const labelColor = destructive ? "#c04a3a" : muted ? theme.muted : theme.ink;
+  const labelColor = destructive
+    ? theme.danger
+    : muted
+      ? theme.muted
+      : theme.ink;
 
   return (
     <div

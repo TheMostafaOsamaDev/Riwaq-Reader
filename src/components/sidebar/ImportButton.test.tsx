@@ -45,12 +45,15 @@ afterEach(() => {
 
 const main = () => host.querySelector<HTMLElement>(".sb-import-main");
 
-it("the folder part imports a folder at once, with no menu", () => {
+it("is two parts, a book and a folder, each opening at once", () => {
   act(() =>
     host.querySelector<HTMLElement>("[aria-label='Folder of books']")?.click(),
   );
   expect(folder).toHaveBeenCalledOnce();
   expect(books).not.toHaveBeenCalled();
+  expect(main()?.getAttribute("aria-label")).toBe("Import book");
+  act(() => main()?.click());
+  expect(books).toHaveBeenCalledOnce();
 });
 
 it("is the import's progress, and opens its details", () => {
@@ -68,9 +71,9 @@ it("says what was added only once it was, then is itself again", () => {
     finishImportRun(null);
   });
   // The reader has yet to confirm the title.
-  expect(main()?.textContent).toBe("Import book");
+  expect(main()?.textContent).toBe("Book");
   act(() => reportAdded(5));
   expect(main()?.textContent).toBe("5 books added");
   act(() => vi.advanceTimersByTime(3000));
-  expect(main()?.textContent).toBe("Import book");
+  expect(main()?.textContent).toBe("Book");
 });

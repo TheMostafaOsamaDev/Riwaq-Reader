@@ -18,6 +18,7 @@ import {
   type Theme,
   Z,
 } from "../styles/tokens";
+import { dashedEdge } from "../styles/surfaces";
 import { useI18n } from "../i18n/useI18n";
 import type {
   CoverCandidate,
@@ -432,9 +433,7 @@ function TileShell({
         overflow: noClip ? "visible" : "hidden",
         cursor: "pointer",
         background: theme.chrome,
-        border: dashed
-          ? `1px dashed ${theme.rule}`
-          : `0.5px solid ${theme.rule}`,
+        border: dashed ? dashedEdge(theme) : `0.5px solid ${theme.rule}`,
         outline: selected ? `2.5px solid ${ACCENT}` : "none",
         outlineOffset: 1,
         transition: "outline-color 120ms ease",

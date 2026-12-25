@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import type { IconProps } from "./Icon";
 import { FONT_STACKS, type Theme, type ThemeKey, Z } from "../styles/tokens";
+import { dashedEdge } from "../styles/surfaces";
 import type { BookIndexEntry } from "../store/library";
 import type { LibraryTab } from "./library/tabs";
 import { listSources } from "../sources/registry";
@@ -460,7 +461,7 @@ export function SearchOverlay({
                   gap: 10,
                   width: "100%",
                   padding: "14px 12px",
-                  border: `1px dashed ${theme.rule}`,
+                  border: dashedEdge(theme),
                   borderRadius: 12,
                   background: "transparent",
                   color: theme.muted,

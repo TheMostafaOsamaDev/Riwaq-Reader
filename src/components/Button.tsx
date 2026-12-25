@@ -5,7 +5,12 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { FONT_STACKS, type Theme, TOUCH_TARGET_MIN } from "../styles/tokens";
+import {
+  FONT_STACKS,
+  type Theme,
+  TOUCH_TARGET_MIN,
+  withAlpha,
+} from "../styles/tokens";
 import { Spinner } from "./Spinner";
 
 export type ButtonVariant =
@@ -207,10 +212,9 @@ function variantStyle(
       };
     case "secondary":
       return {
-        background: theme.chrome,
+        background: hover ? theme.chromeHover : theme.chrome,
         color: theme.ink,
         border: `0.5px solid ${theme.rule}`,
-        boxShadow: hover ? "inset 0 0 0 9999px rgba(0,0,0,0.04)" : "none",
       };
     case "outline":
       return {
@@ -226,9 +230,9 @@ function variantStyle(
       };
     case "destructive":
       return {
-        background: hover ? "rgba(192,74,58,0.10)" : "transparent",
-        color: "#c04a3a",
-        border: "0.5px solid #c04a3a",
+        background: hover ? withAlpha(theme.danger, 0.1) : "transparent",
+        color: theme.danger,
+        border: `0.5px solid ${theme.danger}`,
       };
     case "destructiveGhost":
       // Same red as `destructive` but no border — for inline secondary
@@ -236,8 +240,8 @@ function variantStyle(
       // bordered button would feel too heavy next to a ghost 'Edit
       // details' sibling.
       return {
-        background: hover ? "rgba(192,74,58,0.10)" : "transparent",
-        color: "#c04a3a",
+        background: hover ? withAlpha(theme.danger, 0.1) : "transparent",
+        color: theme.danger,
         border: "none",
       };
   }
@@ -247,7 +251,7 @@ function variantStyle(
 // backdrop. Values are fixed (not from the Theme) because the scrim behind
 // them is always dark regardless of the app theme — so white-on-dark reads
 // consistently in light, sepia, dark, and oled. Reds are lightened from the
-// `#c04a3a` used on light surfaces so they stay legible over the scrim.
+// theme's own `danger` so they stay legible over the scrim.
 function onImageVariantStyle(
   variant: ButtonVariant,
   hover: boolean,

@@ -165,7 +165,7 @@ function Modal({ theme }: { theme: Theme }) {
       >
         {errored ? (
           <>
-            <div style={{ flex: 1, color: "#c04a3a", lineHeight: 1.4 }}>
+            <div style={{ flex: 1, color: theme.danger, lineHeight: 1.4 }}>
               {errorLabel(state.error ?? "", tr)}
             </div>
             <button onClick={onDismiss} style={pillButton(theme)}>
@@ -220,7 +220,7 @@ function ProgressBar({
   errored: boolean;
 }) {
   const pct = Math.round(value * 100);
-  const fill = errored ? "#c04a3a" : ACCENT;
+  const fill = errored ? theme.danger : ACCENT;
   return (
     <div
       role="progressbar"
@@ -258,7 +258,7 @@ function StepRow({ theme, step }: { theme: Theme; step: Step }) {
 
   const opacity = isActive ? 1 : isDone ? 0.7 : isError ? 1 : 0.4;
   const fontWeight = isActive ? 600 : 500;
-  const color = isError ? "#c04a3a" : isActive ? ACCENT : theme.ink;
+  const color = isError ? theme.danger : isActive ? ACCENT : theme.ink;
 
   return (
     <div
@@ -272,7 +272,7 @@ function StepRow({ theme, step }: { theme: Theme; step: Step }) {
         color,
       }}
     >
-      <StepIcon status={step.status} themeMuted={theme.muted} />
+      <StepIcon status={step.status} theme={theme} />
       <div
         style={{
           fontSize: 13.5,
@@ -287,13 +287,7 @@ function StepRow({ theme, step }: { theme: Theme; step: Step }) {
   );
 }
 
-function StepIcon({
-  status,
-  themeMuted,
-}: {
-  status: Step["status"];
-  themeMuted: string;
-}) {
+function StepIcon({ status, theme }: { status: Step["status"]; theme: Theme }) {
   if (status === "active") {
     return (
       <span
@@ -324,7 +318,7 @@ function StepIcon({
   if (status === "done") {
     return (
       <svg width={18} height={18} viewBox="0 0 18 18" aria-hidden>
-        <circle cx={9} cy={9} r={8} fill={themeMuted} opacity={0.45} />
+        <circle cx={9} cy={9} r={8} fill={theme.muted} opacity={0.45} />
         <path
           d="M5 9l3 3 5-6"
           fill="none"
@@ -340,11 +334,11 @@ function StepIcon({
   if (status === "error") {
     return (
       <svg width={18} height={18} viewBox="0 0 18 18" aria-hidden>
-        <circle cx={9} cy={9} r={8} fill="#c04a3a" />
+        <circle cx={9} cy={9} r={8} fill={theme.danger} />
         <path
           d="M6 6l6 6M12 6l-6 6"
           fill="none"
-          stroke="#fff"
+          stroke={theme.bg}
           strokeWidth={1.8}
           strokeLinecap="round"
         />
@@ -359,7 +353,7 @@ function StepIcon({
         cy={9}
         r={7.5}
         fill="none"
-        stroke={themeMuted}
+        stroke={theme.muted}
         strokeWidth={1.2}
         opacity={0.5}
       />

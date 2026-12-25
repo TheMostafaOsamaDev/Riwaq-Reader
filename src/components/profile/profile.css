@@ -251,7 +251,7 @@
   min-height: 38px;
 }
 .pf-empty {
-  border: 1.5px dashed var(--pf-rule-strong);
+  border: var(--pf-dashed);
   border-radius: 14px;
   padding: 26px 24px;
   color: var(--pf-muted);
@@ -366,7 +366,7 @@
 }
 .pf-slot {
   aspect-ratio: 140 / 208;
-  border: 1.5px dashed var(--pf-rule-strong);
+  border: var(--pf-dashed);
   border-radius: 5px;
   display: grid;
   place-items: center;
