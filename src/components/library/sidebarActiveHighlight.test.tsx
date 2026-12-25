@@ -1,29 +1,23 @@
 // @vitest-environment happy-dom
 //
-// Exactly one sidebar destination is highlighted at a time.
+// Exactly one sidebar destination is marked at a time.
 //
-// Opening a single shelf left the Library status filter you came from lit as
-// well: click Wishlist, then a shelf, and both rows wore the active fill.
 // `tab` keeps its last value while a shelf is open (it is the Library's own
-// filter, not the current destination), and the "is the Library the
-// destination?" gate didn't count a single shelf as somewhere else.
+// filter, not the current destination), so Wishlist, then a shelf, once lit
+// both. The mark is one solid bar on the page that is open, a child's row
+// included; its group stands in for it only while the children are hidden.
 //
-// And one solid pill, on the section: a parent whose tree holds the current
-// page used to be solid for Shelves but plain for Library, with the child
-// solid too. Now both parents stay solid while you're anywhere in their
-// section, the child is marked by its text alone, and the rail from the
-// parent down to the child is lit (`data-path` on the rows in between).
-//
-// Read through the sidebar's `data-active` / `data-path` marks and the parent
-// rows' inline style, so this checks what the user sees, not the gate's
-// internals.
+// The bar's place is worked out from the rows' sizes rather than measured, so
+// it is checked against the rows the sidebar really has.
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../../i18n/I18nProvider";
+import type { BookIndexEntry } from "../../store/library";
 import type { Shelf } from "../../store/shelves";
 import { THEMES } from "../../styles/tokens";
+import { GAP, KID, LEAD, ROW } from "../sidebar/parts";
 import { DesktopLibrary } from "./DesktopLibrary";
 import type { LayoutProps } from "./types";
 
@@ -71,7 +65,7 @@ function props(over: Partial<LayoutProps>): LayoutProps {
     onOpenShelves: noop,
     shelves: SHELVES,
     onNewShelf: noop,
-    onCreateShelf: noopAsync,
+    onCreateShelf: async () => "",
     onRenameShelf: noopAsync,
     onRequestRenameShelf: noop,
     onDeleteShelf: noopAsync,
@@ -93,6 +87,10 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  localStorage.clear();
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -113,93 +111,184 @@ function render(over: Partial<LayoutProps>) {
   });
 }
 
-function treeRows(mark: "active" | "path"): string[] {
-  return [...host.querySelectorAll(`aside .riwaq-tree-item[data-${mark}]`)].map(
-    (el) => el.textContent?.trim() ?? "",
+const bar = () =>
+  host.querySelector<HTMLElement>("aside [data-sidebar-marker]");
+/** What the open page's row says, without its count. */
+const current = () =>
+  [...host.querySelectorAll("aside [aria-current=page]")].map(
+    (el) => el.querySelector(".sb-label")?.textContent,
   );
-}
-
-/** Labels of the highlighted rows in the sidebar's two trees. */
-function activeTreeRows(over: Partial<LayoutProps>): string[] {
-  render(over);
-  return treeRows("active");
-}
-
-/** A collapsible parent row's main button, found by its label. */
-function parentRow(label: string): HTMLElement {
-  const el = [...host.querySelectorAll<HTMLElement>("aside button")].find(
-    (b) => b.textContent?.trim() === label,
+const solid = () =>
+  [...host.querySelectorAll("aside .on")].map(
+    (el) => el.querySelector(".sb-label")?.textContent,
   );
-  if (!el) throw new Error(`no parent row "${label}"`);
-  return el;
+const byLabel = (label: string) =>
+  host.querySelector<HTMLElement>(`aside [aria-label="${label}"]`);
+
+/** Where each row starts, by walking the rows as they stack. */
+function rowTops(): Map<string, number> {
+  const tops = new Map<string, number>();
+  let y = 0;
+  const name = (el: Element) => el.querySelector(".sb-label")?.textContent;
+  for (const el of host.querySelector("aside .sb-nav")?.children ?? []) {
+    if (el.matches("[data-sidebar-marker]")) continue;
+    tops.set(name(el) ?? "", y);
+    y += ROW;
+    const tree = el.querySelector(":scope > div:not([inert]) > div > .sb-tree");
+    if (tree) {
+      y += LEAD;
+      for (const kid of tree.children) {
+        tops.set(name(kid) ?? "", y);
+        y += KID;
+      }
+    }
+    y += GAP;
+  }
+  return tops;
+}
+function expectBarOn(label: string) {
+  expect(solid()).toEqual([label]);
+  expect(rowTops().get(label)).toBeDefined();
+  expect(bar()?.style.top).toBe(`${rowTops().get(label)}px`);
 }
 
-const INK = THEMES.dark.ink;
-
-describe("sidebar active highlight", () => {
-  it("lights the Library filter while the Library is the destination", () => {
-    expect(activeTreeRows({})).toEqual(["Wishlist"]);
+describe("the bar", () => {
+  it("is on the Library's filter while the Library is the destination", () => {
+    render({});
+    expect(current()).toEqual(["Wishlist"]);
+    expectBarOn("Wishlist");
   });
 
-  it("lights only the open shelf, not the filter it was opened from", () => {
-    expect(activeTreeRows({ activeShelfId: "fav" })).toEqual(["Summer"]);
+  it("is on the open shelf, not the filter it was opened from", () => {
+    render({ activeShelfId: "later" });
+    expect(current()).toEqual(["To read"]);
+    expectBarOn("To read");
   });
 
   it("falls back to the filter when the open shelf no longer exists", () => {
     // The detail view renders the library grid for a deleted shelf, so the
     // Library is the destination again.
-    expect(activeTreeRows({ activeShelfId: "gone" })).toEqual(["Wishlist"]);
+    render({ activeShelfId: "gone" });
+    expectBarOn("Wishlist");
   });
-});
 
-describe("Downloads", () => {
-  it("is a page of its own: its row lights up and the Library's goes out", () => {
-    render({ downloadsOpen: true });
-    const row = host.querySelector<HTMLElement>('aside [title="Downloads"]')!;
-    expect(row.style.background).toBe(INK);
-    expect(parentRow("Library").style.background).toBe("transparent");
-    expect(treeRows("active")).toEqual([]);
-    expect(host.querySelector("h1")?.textContent).toBe("Downloads");
-    expect(host.querySelector("aside")).not.toBeNull();
-  });
-});
-
-describe("parent row of the current page", () => {
-  it("is solid when it is the destination itself", () => {
+  it("is on a group when its own page is open", () => {
     render({ shelvesActive: true });
-    expect(parentRow("Shelves").style.background).toBe(INK);
-    expect(treeRows("active")).toEqual([]);
+    expectBarOn("Shelves");
+    render({ tab: "all" });
+    expectBarOn("Library");
   });
 
-  it("stays solid while a child is the destination, for both groups", () => {
-    render({ activeShelfId: "fav" });
-    expect(parentRow("Shelves").style.background).toBe(INK);
-    expect(parentRow("Library").style.background).toBe("transparent");
-    render({});
-    expect(parentRow("Library").style.background).toBe(INK);
-    expect(parentRow("Shelves").style.background).toBe("transparent");
+  it("finds the rows under the groups, open or closed", () => {
+    render({ downloadsOpen: true });
+    expectBarOn("Downloads");
+    expect(host.querySelector("h1")?.textContent).toBe("Downloads");
+    act(() => byLabel("Collapse Library")?.click());
+    expectBarOn("Downloads");
   });
 
-  it("marks the child by its text alone, not a second pill", () => {
-    render({ activeShelfId: "fav" });
-    const rows = [
-      ...host.querySelectorAll<HTMLElement>("aside .riwaq-tree-item"),
-    ];
-    const fav = rows.find((r) => r.textContent === "Summer")!;
-    const toRead = rows.find((r) => r.textContent === "To read")!;
-    // No fill of its own: a row's only fill is the CSS hover tint.
-    expect(fav.style.background).toBe("");
-    expect(fav.style.color).toBe(INK);
-    expect(fav.style.fontWeight).toBe("600");
-    // ...which only reads as selected against rows that don't share it.
-    expect(toRead.style.color).not.toBe(INK);
-    expect(toRead.style.fontWeight).toBe("500");
-  });
-
-  it("lights the rail through every row between parent and destination", () => {
+  it("moves up to the group when its children are hidden", () => {
     render({ activeShelfId: "later" });
-    expect(treeRows("path")).toEqual(["Summer"]);
-    render({ tab: "wishlist" });
-    expect(treeRows("path")).toEqual(["Reading", "Finished"]);
+    act(() => byLabel("Collapse Shelves")?.click());
+    expectBarOn("Shelves");
+    expect(bar()?.className).toContain("sb-slide");
+    act(() => byLabel("Expand Shelves")?.click());
+    expectBarOn("To read");
+  });
+
+  it("is nowhere while Profile is open", () => {
+    render({ profilePage: "main" });
+    expect(bar()).toBeNull();
+    expect(solid()).toEqual([]);
+  });
+});
+
+it("counts the books in each filter and shelf", () => {
+  const book = (id: string, over: Partial<BookIndexEntry>) =>
+    ({ id, title: id, author: "", progress: 0, ...over }) as BookIndexEntry;
+  render({
+    tab: "store",
+    books: [
+      book("a", { status: "finished", shelfIds: ["fav"] }),
+      book("b", { status: "finished", shelfIds: ["fav", "later"] }),
+    ],
+  });
+  expect(
+    [...host.querySelectorAll("aside .sb-kid")].map((el) => el.textContent),
+  ).toEqual([
+    "Reading0",
+    "Finished2",
+    "Wishlist0",
+    "Favorites0",
+    "Summer2",
+    "To read1",
+  ]);
+});
+
+describe("new shelf", () => {
+  const input = () => host.querySelector<HTMLInputElement>("aside form input");
+  const start = () =>
+    act(() => host.querySelector<HTMLElement>("aside .sb-new")?.click());
+  const type = (text: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set?.call(input(), text);
+      input()?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const submit = () =>
+    act(async () => {
+      host
+        .querySelector("aside form")
+        ?.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        );
+    });
+
+  it("is named in place, then opened", async () => {
+    const onCreateShelf = vi.fn(async () => "new-id");
+    const onOpenShelf = vi.fn();
+    render({ onCreateShelf, onOpenShelf });
+    start();
+    expect(document.activeElement).toBe(input());
+    type("  Travel ");
+    await submit();
+    expect(onCreateShelf).toHaveBeenCalledWith("Travel");
+    expect(onOpenShelf).toHaveBeenCalledWith("new-id");
+    expect(input()).toBeNull();
+  });
+
+  it("refuses a name another shelf has", async () => {
+    const onCreateShelf = vi.fn(async () => "x");
+    render({ onCreateShelf });
+    start();
+    type("summer");
+    await submit();
+    expect(onCreateShelf).not.toHaveBeenCalled();
+    expect(host.querySelector("aside [role=alert]")).not.toBeNull();
+  });
+
+  it("keeps the name when it could not be saved", async () => {
+    render({
+      onCreateShelf: async () => {
+        throw new Error("disk");
+      },
+    });
+    start();
+    type("Travel");
+    await submit();
+    expect(input()?.value).toBe("Travel");
+  });
+
+  it("Escape gives it up", () => {
+    render({});
+    start();
+    act(() => {
+      input()?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    expect(input()).toBeNull();
   });
 });

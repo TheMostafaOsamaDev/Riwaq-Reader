@@ -14,6 +14,7 @@
 import {
   finishImport,
   failStep,
+  setFiles,
   setMinimized,
   setOverall,
   setStepLabel,
@@ -77,6 +78,7 @@ export function createImportReporter(label: string): ImportReporter {
       total = Math.max(1, t);
       name = fileName;
       phase = "copy";
+      setFiles(i + 1, total);
       push(0);
     },
     phase(next) {

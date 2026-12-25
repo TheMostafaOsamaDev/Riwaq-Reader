@@ -382,7 +382,6 @@ export const en = {
 
   // library sidebar
   "sidebar.searchLibrary": "Search library",
-  "sidebar.main": "Main",
   "sidebar.library": "Library",
   "sidebar.reading": "Reading",
   "sidebar.finished": "Finished",
@@ -394,7 +393,14 @@ export const en = {
   "sidebar.settings": "Settings",
   "sidebar.importBook": "Import book",
   "sidebar.importing": "Importing…",
-  "sidebar.moreImport": "More import options",
+  "sidebar.folder": "Folder",
+  "sidebar.importingCount": "Importing {n} of {total}",
+  "sidebar.imported": "{books} added",
+  "sidebar.shelfName": "Shelf name",
+  "sidebar.shelfTaken": "That name is taken",
+  "sidebar.downloadsStarting": "Starting…",
+  "sidebar.downloadsCount": "{n} of {total}",
+  "sidebar.downloadsDone": "Done",
   "sidebar.folderOfBooks": "Folder of books",
   "sidebar.expand": "Expand {name}",
   "sidebar.collapse": "Collapse {name}",

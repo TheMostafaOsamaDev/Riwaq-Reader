@@ -77,7 +77,8 @@ export interface LayoutProps {
   shelves: Shelf[];
   /** Open the "new shelf" dialog (rendered by the parent). */
   onNewShelf: () => void;
-  onCreateShelf: (name: string) => Promise<void>;
+  /** Resolves to the new shelf's id, once the list has it. */
+  onCreateShelf: (name: string) => Promise<string>;
   onRenameShelf: (id: string, name: string) => Promise<void>;
   /** Open the rename dialog (rendered by the parent) for a given shelf.
    *  Consumed by the overview/single-shelf headers (later tasks). */

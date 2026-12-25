@@ -1,6 +1,6 @@
 // Settings, as the desktop sidebar shows it: the search takes the library
-// search's place and the sections take the main list's. The panel around them,
-// Import and the reader's card stay as they are.
+// search's place and the sections take the main list's, under a title that goes
+// back. The panel around them, Import and the reader's card stay as they are.
 
 import { useI18n } from "../i18n/useI18n";
 import { back, goSettingsCategory, useNav } from "../store/navigation";
@@ -9,7 +9,14 @@ import type { Theme } from "../styles/tokens";
 import { Icon } from "./Icon";
 import { SearchField } from "./SearchField";
 import { CATEGORY_META, CATEGORY_ORDER } from "./SettingsSection";
-import { SIDEBAR_ROW_INSET } from "./sidebarFrame";
+import {
+  GAP,
+  Marker,
+  NavRow,
+  ROW,
+  SLIDE_MS,
+  useJustChanged,
+} from "./sidebar/parts";
 
 /** The settings search: in the sidebar on desktop, above the list on the
  *  phone. */
@@ -26,7 +33,7 @@ export function SettingsSearchBox({ theme }: { theme: Theme }) {
   );
 }
 
-export function SettingsNav({ theme }: { theme: Theme }) {
+export function SettingsNav() {
   const { tr } = useI18n();
   const { base } = useNav().snapshot;
   const searching = settingsSearch.useSelect((s) => s.query.trim() !== "");
@@ -34,77 +41,37 @@ export function SettingsNav({ theme }: { theme: Theme }) {
     CATEGORY_ORDER.find(
       (c) => base.screen === "settings" && c === base.category,
     ) ?? "appearance";
-  const row = {
-    display: "flex",
-    alignItems: "center",
-    gap: 11,
-    width: "100%",
-    padding: "9px 12px",
-    border: 0,
-    borderRadius: 10,
-    fontFamily: "inherit",
-    fontSize: 13.5,
-    textAlign: "start",
-    cursor: "pointer",
-  } as const;
-  const hover = (on: boolean) => (e: { currentTarget: HTMLElement }) => {
-    e.currentTarget.style.background = on ? theme.hover : "transparent";
-  };
+  const slide = useJustChanged(open, SLIDE_MS + 40);
   return (
-    <nav
-      aria-label={tr("sidebar.settings")}
-      className="riwaq-settings-content-in"
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: 5,
-        padding: `0 ${SIDEBAR_ROW_INSET}px`,
-      }}
-    >
+    <nav aria-label={tr("sidebar.settings")} className="sb-nav">
+      {!searching && (
+        <Marker
+          // Below the title.
+          spot={{ top: (CATEGORY_ORDER.indexOf(open) + 1) * (ROW + GAP) }}
+          slide={slide}
+        />
+      )}
       <button
         type="button"
+        className="sb-head"
+        aria-label={tr("common.back")}
         onClick={() => back()}
-        style={{
-          ...row,
-          background: "transparent",
-          color: theme.muted,
-          fontWeight: 500,
-        }}
-        onMouseEnter={hover(true)}
-        onMouseLeave={hover(false)}
       >
         <Icon name="arrowL" size={18} className="rtl-flip-x" />
-        {tr("common.back")}
+        {tr("sidebar.settings")}
       </button>
-      {CATEGORY_ORDER.map((c) => {
-        const on = !searching && c === open;
-        return (
-          <button
-            key={c}
-            type="button"
-            aria-current={on ? "page" : undefined}
-            onClick={() => {
-              settingsSearch.set({ query: "" });
-              goSettingsCategory(c, { replace: true });
-            }}
-            style={{
-              ...row,
-              background: on ? theme.ink : "transparent",
-              color: on ? theme.paper : theme.ink,
-              fontWeight: on ? 600 : 500,
-            }}
-            onMouseEnter={on ? undefined : hover(true)}
-            onMouseLeave={on ? undefined : hover(false)}
-          >
-            <span
-              style={{ display: "flex", color: on ? theme.paper : theme.muted }}
-            >
-              <Icon name={CATEGORY_META[c].icon} size={18} />
-            </span>
-            {tr(CATEGORY_META[c].labelKey)}
-          </button>
-        );
-      })}
+      {CATEGORY_ORDER.map((c) => (
+        <NavRow
+          key={c}
+          icon={CATEGORY_META[c].icon}
+          label={tr(CATEGORY_META[c].labelKey)}
+          active={!searching && c === open}
+          onClick={() => {
+            settingsSearch.set({ query: "" });
+            goSettingsCategory(c, { replace: true });
+          }}
+        />
+      ))}
     </nav>
   );
 }

@@ -699,6 +699,8 @@ export const FONT_ARABIC =
   '"Amiri", "Noto Naskh Arabic", "Scheherazade New", serif';
 
 export const ACCENT = "#c96442"; // warm copper amber, matches design
+/** The accent as a fill under white text: a step darker, for 4.7:1. */
+export const ACCENT_FILL = "#b9552f";
 
 // ── reading surfaces ────────────────────────────────────────────────────────
 

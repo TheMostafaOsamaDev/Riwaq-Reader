@@ -1,6 +1,6 @@
-// Page transitions for the home shell, phone and desktop: "Depth", picked from
-// docs/mockups/transitions. Pages come forward and go back, never sideways,
-// so there is nothing to mirror for Arabic.
+// Page transitions for the home shell, phone and desktop: "Depth". Pages
+// come forward and go back, never sideways, so there is nothing to mirror for
+// Arabic.
 //
 //   - Between main pages (siblings), the old one fades out and the new one
 //     swells gently into place.

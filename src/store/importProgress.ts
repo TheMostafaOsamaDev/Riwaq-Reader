@@ -32,6 +32,9 @@ export interface ProgressState {
   /** Bumps when the run finishes (success or error) so the dock can flash
    *  the completion state briefly before auto-hiding. */
   finishedAt: number | null;
+  /** Which file the run is on, from 1, and of how many. Null until the run
+   *  has files to count. */
+  files: { at: number; of: number } | null;
 }
 
 const initial: ProgressState = {
@@ -42,6 +45,7 @@ const initial: ProgressState = {
   error: null,
   resultBookId: null,
   finishedAt: null,
+  files: null,
 };
 
 let state: ProgressState = initial;
@@ -135,6 +139,7 @@ export function startImport(steps: { id: string; label: string }[]): void {
     error: null,
     resultBookId: null,
     finishedAt: null,
+    files: null,
   };
   emit();
 }
@@ -207,6 +212,26 @@ export function finishImport(resultBookId: string): void {
  */
 export function setOverall(ratio: number): void {
   set({ overall: Math.min(1, Math.max(0, ratio)) });
+}
+
+export function setFiles(at: number, of: number): void {
+  set({ files: { at, of } });
+}
+
+// How many books the last import added. Apart from the run above, which is
+// over before the reader has confirmed a PDF's title: whoever knows the real
+// count says it, once it is true.
+let added = { seq: 0, count: 0 };
+
+export function reportAdded(count: number): void {
+  if (count <= 0) return;
+  added = { seq: added.seq + 1, count };
+  emit();
+}
+
+const getAdded = () => added;
+export function useAdded(): { seq: number; count: number } {
+  return useSyncExternalStore(subscribe, getAdded, getAdded);
 }
 
 export function setMinimized(minimized: boolean): void {

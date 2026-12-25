@@ -14,6 +14,7 @@ function state(patch: Partial<ProgressState> = {}): ProgressState {
     error: null,
     resultBookId: null,
     finishedAt: null,
+    files: null,
     ...patch,
   };
 }

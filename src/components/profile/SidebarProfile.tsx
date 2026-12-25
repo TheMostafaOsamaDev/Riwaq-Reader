@@ -1,8 +1,8 @@
 // The foot of the desktop sidebar: the reader's picture ringed with today's
 // goal, their name and minutes, opening Profile; and a gear that goes straight to
-// Settings. One control in two parts, built like the sidebar's others: the
-// search box's surface and corners, and the Import button's hairline between
-// the parts. The part whose page is open fills, as a nav row does.
+// Settings. No box: a hairline sets them off from Import. Profile fills when its
+// page is open, as a nav row does; the gear only turns orange, because in
+// Settings the solid bar is on the open section.
 
 import { useMemo } from "react";
 import { useI18n } from "../../i18n/useI18n";
@@ -16,8 +16,6 @@ import { Icon } from "../Icon";
 import { useFormat } from "./format";
 import { ProfilePicture } from "./ProfilePicture";
 
-/** Inside the 1px border of an 11px corner. */
-const RADIUS_IN = 10;
 const RING = 42;
 const STROKE = 2.5;
 const RADIUS = RING / 2 - 1.5;
@@ -87,16 +85,17 @@ export function SidebarProfile({
     },
   });
   const profilePart = part(active);
-  const settingsPart = part(settingsActive);
+  const settingsPart = part(false);
 
   return (
     <div
       style={{
         display: "flex",
-        height: 56,
-        background: theme.bg,
-        border: `1px solid ${theme.rule}`,
-        borderRadius: 11,
+        alignItems: "center",
+        gap: 4,
+        marginTop: 10,
+        paddingTop: 8,
+        borderTop: `1px solid ${theme.rule}`,
       }}
     >
       <button
@@ -110,12 +109,12 @@ export function SidebarProfile({
           ...profilePart.style,
           flex: 1,
           minWidth: 0,
+          height: 52,
           display: "flex",
           alignItems: "center",
           gap: 9,
           padding: "0 7px",
-          borderStartStartRadius: RADIUS_IN,
-          borderEndStartRadius: RADIUS_IN,
+          borderRadius: 10,
           textAlign: "start",
         }}
       >
@@ -219,6 +218,8 @@ export function SidebarProfile({
       <button
         {...settingsPart}
         type="button"
+        className="sb-gear"
+        aria-current={settingsActive ? "true" : undefined}
         // Already there, whichever section is open.
         onClick={settingsActive ? undefined : onOpenSettings}
         aria-label={tr(
@@ -228,14 +229,15 @@ export function SidebarProfile({
         style={{
           ...settingsPart.style,
           position: "relative",
-          width: 38,
+          width: 40,
+          height: 40,
           flexShrink: 0,
           display: "grid",
           placeItems: "center",
           padding: 0,
-          borderInlineStart: `1px solid ${theme.rule}`,
-          borderStartEndRadius: RADIUS_IN,
-          borderEndEndRadius: RADIUS_IN,
+          borderRadius: 10,
+          // The orange that reads on this theme, from the sidebar.
+          color: settingsActive ? "var(--sb-accent-text)" : theme.ink,
         }}
       >
         <Icon name="settings" size={18} />
@@ -245,8 +247,8 @@ export function SidebarProfile({
             aria-hidden="true"
             style={{
               position: "absolute",
-              top: 14,
-              insetInlineEnd: 7,
+              top: 7,
+              insetInlineEnd: 6,
               width: 8,
               height: 8,
               borderRadius: "50%",

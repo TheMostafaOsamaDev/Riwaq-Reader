@@ -43,6 +43,7 @@ import {
   acquireImportLock,
   isImportBusy,
   setMinimized,
+  reportAdded,
 } from "../../store/importProgress";
 import { draftDefaultCover } from "../../store/draftDefaults";
 import {
@@ -352,8 +353,9 @@ export function Library({
 
   const onCreateShelf = useCallback(
     async (name: string) => {
-      await createShelfStore(name);
+      const shelf = await createShelfStore(name);
       await reloadShelves();
+      return shelf.id;
     },
     [reloadShelves],
   );
@@ -554,6 +556,7 @@ export function Library({
     setImportQueue([]);
     setQIndex(0);
     const { imported, errors, reused } = importStats.current;
+    reportAdded(imported);
     // One toast, not two. A duplicate-file notice and the import-result
     // notice used to be two separate showToast calls with no await between
     // them — same synchronous continuation, so React batched both setState

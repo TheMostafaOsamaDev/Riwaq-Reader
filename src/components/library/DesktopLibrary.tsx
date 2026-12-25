@@ -54,7 +54,7 @@ export function DesktopLibrary({
   onOpenShelves,
   shelves,
   onNewShelf,
-  onCreateShelf: _onCreateShelf,
+  onCreateShelf,
   onRenameShelf: _onRenameShelf,
   onRequestRenameShelf,
   onDeleteShelf: _onDeleteShelf,
@@ -155,10 +155,11 @@ export function DesktopLibrary({
         settingsActive={settingsTab !== null}
         onOpenSearch={() => setSearchOpen(true)}
         shelfActive={shelfActive}
+        books={books}
         shelves={shelves}
         shelvesActive={shelvesActive}
         onOpenShelves={onOpenShelves}
-        onNewShelf={onNewShelf}
+        onCreateShelf={onCreateShelf}
         onOpenShelf={onOpenShelf}
         activeShelfId={activeShelfId}
       />

@@ -34,6 +34,7 @@ import { useSyncExternalStore } from "react";
 import {
   acquireImportLock,
   isImportBusy,
+  reportAdded,
   subscribe as subscribeProgress,
 } from "./importProgress";
 import type { BookIndexEntry, ImportReporter, StagedPick } from "./library";
@@ -230,6 +231,7 @@ async function kick(): Promise<void> {
     const result = await runBatch(deps, batch).catch((e) =>
       allFailed(batch.paths, message(e)),
     );
+    reportAdded(result.added.length);
     resultSeq += 1;
     setView({
       kind: "result",

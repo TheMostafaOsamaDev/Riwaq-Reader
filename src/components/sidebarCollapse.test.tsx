@@ -17,7 +17,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Collapse, useStoredOpen } from "./LibrarySidebar";
+import { Collapse, useStoredOpen } from "./sidebar/parts";
 
 const CONTENT_HEIGHT = 120;
 let contentHeight = CONTENT_HEIGHT;
