@@ -39,6 +39,7 @@ import {
 } from "../../store/uiIntents";
 import { deferPastPageLoad } from "../../lib/deferPastPageLoad";
 import { onLibraryChanged } from "../../store/backgroundImport";
+import { bookChanged, openImportSheet } from "../../store/importSheet";
 import {
   acquireImportLock,
   isImportBusy,
@@ -732,7 +733,11 @@ export function Library({
     }
   };
 
-  const onImport = () => runImport((report) => pickBooksForImport(report));
+  // The phone has its own sheet for this, mounted in App.
+  const onImport = () =>
+    layout === "mobile"
+      ? openImportSheet()
+      : runImport((report) => pickBooksForImport(report));
 
   // Device → shelf (AddToShelfMenu's "From device"): snapshot the current
   // book ids, then run the *existing* single-file import trigger unchanged.
@@ -743,6 +748,10 @@ export function Library({
   // is a no-op rather than a second concurrent pick.
   const startImportToShelf = async (shelfId: string) => {
     if (isImportBusy()) return;
+    if (layout === "mobile") {
+      openImportSheet(shelfId);
+      return;
+    }
     pendingShelfImportRef.current = {
       shelfId,
       before: new Set(books.map((b) => b.id)),
@@ -824,6 +833,7 @@ export function Library({
 
   const onDelete = async (id: string) => {
     await removeBook(id);
+    void bookChanged(id);
     await refresh();
   };
 
@@ -833,6 +843,7 @@ export function Library({
       if (!updated) {
         setError(tr("status.coverNotFoundInEpub"));
       }
+      void bookChanged(id);
       await refresh();
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
@@ -843,6 +854,7 @@ export function Library({
   const onSetCover = async (id: string) => {
     try {
       await setCoverFromFile(id);
+      void bookChanged(id);
       await refresh();
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
@@ -859,6 +871,7 @@ export function Library({
   ) => {
     try {
       await updateBookMeta(id, patch);
+      void bookChanged(id);
       await refresh();
       setEditingId(null);
     } catch (e) {

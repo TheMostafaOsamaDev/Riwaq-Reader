@@ -669,6 +669,37 @@ export const en = {
   // Label for the import button while a run is in flight — a tap opens the
   // stepper above rather than the file picker.
   "import.progress.openDetails": "Open import progress",
+  // The phone's import sheet (components/importSheet/).
+  "importSheet.title": "Add books",
+  "importSheet.files": "Choose files",
+  "importSheet.filesDetail": "EPUB, PDF or Word",
+  "importSheet.folder": "Choose a folder",
+  "importSheet.folderDetail": "Adds the books inside it",
+  "importSheet.pickFailed":
+    "That didn't open. Try again, or choose another folder.",
+  "importSheet.foundOne": "1 book found",
+  "importSheet.foundOther": "{n} books found",
+  "importSheet.folderEmpty": "No books in this folder",
+  "importSheet.inside": "Include folders inside",
+  "importSheet.selectAll": "Select all",
+  "importSheet.selectNone": "Select none",
+  "importSheet.addOne": "Add 1 book",
+  "importSheet.addOther": "Add {n} books",
+  "importSheet.adding": "Adding {i} of {n}",
+  "importSheet.added": "{n} added",
+  "importSheet.failed": "{n} couldn't be added",
+  "importSheet.noneAdded": "Nothing new to add",
+  "importSheet.status.waiting": "Waiting",
+  "importSheet.status.copying": "Copying",
+  "importSheet.status.reading": "Reading the book",
+  "importSheet.status.added": "Added",
+  "importSheet.status.reused": "Already in your library",
+  "importSheet.status.stopped": "Stopped",
+  "importSheet.unreadable": "This file couldn't be read. It may be damaged.",
+  "importSheet.stop": "Stop adding {title}",
+  "importSheet.hide": "Hide",
+  "importSheet.more": "Add more",
+  "importSheet.done": "Done",
   // Background import (store/backgroundImport.ts) — the toast for a book
   // opened from outside the app. {name}/{n} arrive already formatted.
   "bgImport.preparing": "Opening file…",

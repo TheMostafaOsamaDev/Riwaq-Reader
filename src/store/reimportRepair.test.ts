@@ -82,6 +82,7 @@ let tokens = 0;
 let parseFails = false;
 
 vi.mock("./nativeStaging", () => ({
+  cancelStage: async () => {},
   newStagingToken: () => `token-${++tokens}`,
   onStageProgress: async () => () => {},
   stageImportFile: async (_from: string, to: string) => {
@@ -136,7 +137,12 @@ vi.mock("./fixedImportStage", () => ({
   ) => ({ kind, title: path, author: "", covers: [] }),
 }));
 
-import { importPaths, type BookIndexEntry } from "./library";
+import {
+  type BookIndexEntry,
+  importFile,
+  importPaths,
+  newImportRun,
+} from "./library";
 import { commitDocxBook, commitPdfBook } from "./fixedImport";
 import { bookDir, INDEX, STAGING } from "./paths";
 
@@ -377,5 +383,57 @@ describe("a failed file says whether retrying can help", () => {
     expect(result.errors).toEqual([
       expect.objectContaining({ path: "/picked/book.epub", retryable: true }),
     ]);
+  });
+});
+
+describe("importing two files at once", () => {
+  it("adds the same book once, and hands the second copy the first's", async () => {
+    seed([]);
+    const run = await newImportRun();
+
+    const both = await Promise.all([
+      importFile("/picked/a.epub", run),
+      importFile("/picked/b.epub", run),
+    ]);
+
+    expect(both.map((f) => f.kind).sort()).toEqual(["added", "reused"]);
+    expect(indexEntries()).toHaveLength(1);
+    expect(run.landing.size).toBe(0);
+    expect(Object.keys(files).filter((f) => f.startsWith(STAGING))).toEqual([]);
+  });
+
+  it("imports the second copy when the first one fails", async () => {
+    seed([]);
+    const run = await newImportRun();
+    parseFails = true;
+    const first = importFile("/picked/a.epub", run);
+    const second = importFile("/picked/b.epub", run);
+    await expect(first).rejects.toThrow("corrupt zip");
+    parseFails = false;
+    // Whichever way the second went, it was not left waiting for the first.
+    await second.catch(() => {});
+    expect(run.landing.size).toBe(0);
+  });
+
+  it("leaves nothing behind when stopped, on disk or in the library", async () => {
+    seed([]);
+    const run = await newImportRun();
+    const stop = new AbortController();
+    const file = importFile("/picked/a.epub", run, {
+      signal: stop.signal,
+      report: {
+        file() {},
+        progress() {},
+        parseProgress() {},
+        // Copied and recognised; stopped as it starts to be written out.
+        phase: (p) => p === "write" && stop.abort(),
+      },
+    });
+
+    await expect(file).rejects.toThrow();
+    expect(indexEntries()).toEqual([]);
+    expect(Object.keys(files)).toEqual([INDEX]);
+    // And the same file can be added afterwards.
+    expect((await importFile("/picked/a.epub", run)).kind).toBe("added");
   });
 });

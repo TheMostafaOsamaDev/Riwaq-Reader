@@ -98,6 +98,16 @@ export async function stageImportFile(
   };
 }
 
+/** Stop a copy that is still running; its `stageImportFile` then rejects.
+ *  Never throws: a copy that already ended has nothing to stop. */
+export async function cancelStage(token: string): Promise<void> {
+  try {
+    await invoke("cancel_stage", { token });
+  } catch {
+    // The caller checks its own signal once the copy returns.
+  }
+}
+
 /** Base64-encode a slice without spreading it all onto the argument stack. */
 function toBase64(bytes: Uint8Array): string {
   let binary = "";

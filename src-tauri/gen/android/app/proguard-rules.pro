@@ -99,3 +99,9 @@
 -keepclassmembers class com.riwaq.reader.MediaBridge {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# JS -> Kotlin: choosing a folder of books (FolderBridge, exposed as
+# RiwaqFolder). Reached only by name from JavaScript, like InsetsBridge.
+-keepclassmembers class com.riwaq.reader.FolderBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}

@@ -28,6 +28,12 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { appDataDir, join } from "@tauri-apps/api/path";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import type { FixedImportDraft } from "./fixedImportStage";
+import { draftDefaultCover } from "./draftDefaults";
+import {
+  type BookFolder,
+  hasFolderBridge,
+  pickFolderNatively,
+} from "./bookFolder";
 import { importName } from "./importName";
 import type { HighlightColor } from "../styles/tokens";
 import {
@@ -48,6 +54,7 @@ import {
   onStageProgress,
   renameStaged,
   stageImportFile,
+  cancelStage,
   writeBytesChunked,
   type StageProgress,
 } from "./nativeStaging";
@@ -507,137 +514,227 @@ async function bookFilesPresent(entry: BookIndexEntry): Promise<boolean> {
   return true;
 }
 
+/** What the files of one import run share, so a batch holding the same book
+ *  twice ends up with it once. */
+export interface ImportRun {
+  /** The library as this run sees it: read once, then kept up to date. */
+  known: BookIndexEntry[];
+  /** See `StagedPick.pruned`. */
+  pruned: string[];
+  /** Files being imported right now, by content hash. Two files run at once
+   *  on the phone, so the copy a second one duplicates may not be in `known`
+   *  yet; it waits for that one instead. */
+  landing: Map<string, Promise<void>>;
+}
+
+export async function newImportRun(): Promise<ImportRun> {
+  await ensureRoot();
+  // Copied, because the run appends to it and removes from it, and
+  // `listBooks` hands the array it returns to a fire-and-forget cover
+  // backfill that is still filtering it.
+  return {
+    known: (await listBooks()).slice(),
+    pruned: [],
+    landing: new Map(),
+  };
+}
+
+export type ImportedFile =
+  | { kind: "added"; entry: BookIndexEntry }
+  /** Already in the library; nothing was imported. */
+  | { kind: "reused"; entry: BookIndexEntry }
+  /** A PDF/DOCX still to be committed. */
+  | { kind: "draft"; draft: FixedImportDraft };
+
+interface ImportFileOptions {
+  report?: ImportReporter;
+  /** The file's display name, when the caller knows it already. */
+  name?: string;
+  /** Stops the import. It rejects, leaving nothing behind; once the book is
+   *  in the library's index it is too late and the import just succeeds. */
+  signal?: AbortSignal;
+  /** Add a PDF/DOCX with its default title and cover, instead of handing
+   *  back a draft. */
+  commitDrafts?: boolean;
+}
+
 /**
- * Read + classify a list of picked paths: EPUBs import directly, PDF/DOCX are
- * staged (cover candidates ready) for the import dialog.
+ * Import one file.
  *
- * Each file is first streamed to disk natively. That is what makes a 200 MB
+ * It is first streamed to disk natively. That is what makes a 200 MB
  * book importable at all: the picked bytes never enter the webview, so they
  * never hit Tauri's Android IPC serializer, which would otherwise expand them
  * to one JSON array element per byte and throw `RangeError: Invalid array
  * length` past ~128 MB. See `nativeStaging.ts`.
  */
+export async function importFile(
+  path: string,
+  run: ImportRun,
+  { report, name, signal, commitDrafts = false }: ImportFileOptions = {},
+): Promise<ImportedFile> {
+  const { known, pruned, landing } = run;
+  const token = newStagingToken();
+  const stagedPath = `${STAGING}/${token}`;
+  let unlisten: (() => void) | undefined;
+  let landed: (() => void) | undefined;
+  let hash: string | undefined;
+  const stopCopy = () => void cancelStage(token);
+  try {
+    signal?.throwIfAborted();
+    signal?.addEventListener("abort", stopCopy);
+    // Once per file: all three consumers below want the same answer, and
+    // on Android resolving it can cost an IPC round trip.
+    const title = name ?? (await importName(path));
+    unlisten = await onStageProgress(token, (p) => report?.progress(p));
+
+    // The dialog selection itself grants per-path read permission on Tauri
+    // v2, so we don't need $HOME / $DOCUMENT in the fs scope.
+    const staged = await stageImportFile(path, stagedPath, token);
+    signal?.throwIfAborted();
+
+    // The same bytes are on their way in right now: let them land first.
+    // Re-checked after each wait, as another waiter may have gone ahead.
+    for (let p = landing.get(staged.hash); p; p = landing.get(staged.hash)) {
+      await p;
+    }
+    signal?.throwIfAborted();
+    hash = staged.hash;
+    landing.set(
+      hash,
+      new Promise<void>((resolve) => {
+        landed = resolve;
+      }),
+    );
+
+    // Already have this exact file? Drop the staged copy and hand back
+    // the existing book, so its reading position and highlights survive.
+    const existingId = findByHash(known, staged.hash);
+    if (existingId) {
+      const entry = known.find((e) => e.id === existingId);
+      if (entry && (await bookFilesPresent(entry))) {
+        await deleteStaged(stagedPath);
+        return { kind: "reused", entry };
+      }
+      // The match points at a book whose files are gone — an interrupted
+      // delete, a half-finished legacy-root migration, storage cleared
+      // under us. Re-importing the file is the user's only repair gesture,
+      // so honour it: drop the dead entry and import the staged copy as a
+      // new book. Trusting the index here would strand them for good,
+      // because the same stale entry would shadow every future import of
+      // the same file. Nothing is lost by dropping it — the reading state
+      // it pointed at lived in the directory that went missing.
+      //
+      // For a PDF/DOCX the import that follows is a draft, not a book, so a
+      // cancelled dialog leaves the entry dropped with nothing in its
+      // place. Deliberate: it could not open either way, and `pruned` tells
+      // the view to stop showing it.
+      await deleteBook(existingId);
+      pruned.push(existingId);
+      const dead = known.findIndex((e) => e.id === existingId);
+      if (dead >= 0) known.splice(dead, 1);
+    }
+
+    const fixed = fixedKindFor(staged.format, path);
+
+    if (fixed) {
+      report?.phase("parse");
+      // Dynamic import avoids a static library ↔ staging cycle and keeps the
+      // pdf.js / mammoth toolchains out of the initial bundle.
+      const { stageFixedImport } = await import("./fixedImportStage");
+      // A PDF is read in slices straight off disk (pdf/rangeSource.ts), so
+      // its bytes never enter the webview — reading a 200 MB book in, then
+      // copying it again for pdf.js, is what made the app crawl. DOCX does
+      // still cross the bridge because mammoth needs the whole buffer, but
+      // Rust→JS responses travel as an octet-stream rather than a JSON
+      // number array, so there's no expansion. Either way the staged file
+      // stays put and `commit` renames it into place instead of writing a
+      // second copy.
+      const source =
+        fixed === "pdf"
+          ? { path: stagedPath, length: staged.size }
+          : { bytes: await readFile(stagedPath, { baseDir: BASE }) };
+      const draft = await stageFixedImport(
+        source,
+        path,
+        fixed,
+        { stagedPath, sourceHash: staged.hash },
+        title,
+      );
+      if (!commitDrafts) return { kind: "draft", draft };
+      try {
+        signal?.throwIfAborted();
+        report?.phase("write");
+        const entry = await draft.commit({
+          title: draft.title,
+          cover: draftDefaultCover(draft),
+        });
+        known.push(entry);
+        return { kind: "added", entry };
+      } finally {
+        draft.dispose();
+      }
+    }
+    if (staged.format !== "epub") throw new Error(UNSUPPORTED_FILE);
+    const entry = await importStagedEpub(
+      stagedPath,
+      token,
+      report,
+      staged.hash,
+      title,
+      signal,
+    );
+    // A batch containing the same book twice dedupes against itself.
+    known.push(entry);
+    return { kind: "added", entry };
+  } catch (err) {
+    await deleteStaged(stagedPath);
+    throw err;
+  } finally {
+    signal?.removeEventListener("abort", stopCopy);
+    unlisten?.();
+    if (landed && hash) {
+      landing.delete(hash);
+      landed();
+    }
+  }
+}
+
+/** Read + classify a list of picked paths, one after another: EPUBs import
+ *  directly, PDF/DOCX are staged (cover candidates ready) for the import
+ *  dialog. */
 async function stagePaths(
   paths: string[],
   report?: ImportReporter,
 ): Promise<StagedPick> {
-  await ensureRoot();
-  const autoImported: BookIndexEntry[] = [];
-  const drafts: FixedImportDraft[] = [];
-  const errors: StagedPick["errors"] = [];
-  const reused: BookIndexEntry[] = [];
-  const pruned: string[] = [];
-  // Read once, outside the loop: a multi-file drop shouldn't re-read the
-  // index per file. Entries imported during this same run are appended
-  // below so a batch containing the same book twice still dedupes.
-  //
-  // Copied, because this run appends to it and removes from it, and
-  // `listBooks` hands the array it returns to a fire-and-forget cover
-  // backfill that is still filtering it.
-  const known: BookIndexEntry[] = (await listBooks()).slice();
-
+  const run = await newImportRun();
+  const pick = {
+    autoImported: [] as BookIndexEntry[],
+    drafts: [] as FixedImportDraft[],
+    errors: [] as StagedPick["errors"],
+    reused: [] as BookIndexEntry[],
+    pruned: run.pruned,
+  };
   for (let i = 0; i < paths.length; i++) {
     const path = paths[i];
-    const token = newStagingToken();
-    const stagedPath = `${STAGING}/${token}`;
-    let unlisten: (() => void) | undefined;
     let name: string | undefined;
     try {
-      // Once per file: all three consumers below want the same answer, and
-      // on Android resolving it can cost an IPC round trip.
       name = await importName(path);
       report?.file(i, paths.length, name);
-      unlisten = await onStageProgress(token, (p) => report?.progress(p));
-
-      // The dialog selection itself grants per-path read permission on Tauri
-      // v2, so we don't need $HOME / $DOCUMENT in the fs scope.
-      const staged = await stageImportFile(path, stagedPath, token);
-
-      // Already have this exact file? Drop the staged copy and hand back
-      // the existing book, so its reading position and highlights survive.
-      const existingId = findByHash(known, staged.hash);
-      if (existingId) {
-        const entry = known.find((e) => e.id === existingId);
-        if (entry && (await bookFilesPresent(entry))) {
-          await deleteStaged(stagedPath);
-          reused.push(entry);
-          continue;
-        }
-        // The match points at a book whose files are gone — an interrupted
-        // delete, a half-finished legacy-root migration, storage cleared
-        // under us. Re-importing the file is the user's only repair gesture,
-        // so honour it: drop the dead entry and import the staged copy as a
-        // new book. Trusting the index here would strand them for good,
-        // because the same stale entry would shadow every future import of
-        // the same file. Nothing is lost by dropping it — the reading state
-        // it pointed at lived in the directory that went missing.
-        //
-        // For a PDF/DOCX the import that follows is a draft, not a book, so a
-        // cancelled dialog leaves the entry dropped with nothing in its
-        // place. Deliberate: it could not open either way, and `pruned` tells
-        // the view to stop showing it.
-        await deleteBook(existingId);
-        pruned.push(existingId);
-        const dead = known.findIndex((e) => e.id === existingId);
-        if (dead >= 0) known.splice(dead, 1);
-      }
-
-      const fixed = fixedKindFor(staged.format, path);
-
-      if (fixed) {
-        report?.phase("parse");
-        // Dynamic import avoids a static library ↔ staging cycle and keeps the
-        // pdf.js / mammoth toolchains out of the initial bundle.
-        const { stageFixedImport } = await import("./fixedImportStage");
-        // A PDF is read in slices straight off disk (pdf/rangeSource.ts), so
-        // its bytes never enter the webview — reading a 200 MB book in, then
-        // copying it again for pdf.js, is what made the app crawl. DOCX does
-        // still cross the bridge because mammoth needs the whole buffer, but
-        // Rust→JS responses travel as an octet-stream rather than a JSON
-        // number array, so there's no expansion. Either way the staged file
-        // stays put and `commit` renames it into place instead of writing a
-        // second copy.
-        const source =
-          fixed === "pdf"
-            ? { path: stagedPath, length: staged.size }
-            : { bytes: await readFile(stagedPath, { baseDir: BASE }) };
-        drafts.push(
-          await stageFixedImport(
-            source,
-            path,
-            fixed,
-            { stagedPath, sourceHash: staged.hash },
-            name,
-          ),
-        );
-      } else if (staged.format === "epub") {
-        const entry = await importStagedEpub(
-          stagedPath,
-          token,
-          report,
-          staged.hash,
-          name,
-        );
-        autoImported.push(entry);
-        // A batch containing the same book twice dedupes against itself.
-        known.push(entry);
-      } else {
-        throw new Error(UNSUPPORTED_FILE);
-      }
+      const file = await importFile(path, run, { report, name });
+      if (file.kind === "draft") pick.drafts.push(file.draft);
+      else if (file.kind === "reused") pick.reused.push(file.entry);
+      else pick.autoImported.push(file.entry);
     } catch (err) {
-      await deleteStaged(stagedPath);
       const message = err instanceof Error ? err.message : String(err);
-      errors.push({
+      pick.errors.push({
         path,
         name: name || (path.split(/[\\/]/).pop() ?? path),
         message,
         retryable: message !== UNSUPPORTED_FILE,
       });
-    } finally {
-      unlisten?.();
     }
   }
-  return { autoImported, drafts, errors, reused, pruned };
+  return pick;
 }
 
 /**
@@ -699,6 +796,17 @@ export async function sweepStaleStaging(before: number): Promise<number> {
   return removed.filter(Boolean).length;
 }
 
+/** Prompt for one or more books. Null if the user cancelled. */
+export async function chooseBookFiles(): Promise<string[] | null> {
+  const picked = await open({
+    multiple: true,
+    directory: false,
+    filters: [{ name: "Books", extensions: ["epub", "pdf", "docx"] }],
+  });
+  if (!picked) return null;
+  return Array.isArray(picked) ? picked : [picked];
+}
+
 /**
  * Prompt for one or more books, then import them. Null if the user
  * cancelled.
@@ -706,14 +814,8 @@ export async function sweepStaleStaging(before: number): Promise<number> {
 export async function pickBooksForImport(
   report?: ImportReporter,
 ): Promise<StagedPick | null> {
-  const picked = await open({
-    multiple: true,
-    directory: false,
-    filters: [{ name: "Books", extensions: ["epub", "pdf", "docx"] }],
-  });
-  if (!picked) return null;
-  const paths = Array.isArray(picked) ? picked : [picked];
-  return importPaths(paths, report);
+  const paths = await chooseBookFiles();
+  return paths && importPaths(paths, report);
 }
 
 /** Write the default (empty) reading state for a freshly imported book. */
@@ -904,14 +1006,17 @@ async function commitEpubAt(
    *  title-less EPUB landed in the library as "untitled" even when the file
    *  it came from was named perfectly well. */
   fallbackTitle?: string,
+  signal?: AbortSignal,
 ): Promise<BookIndexEntry> {
   const dir = bookDir(id);
   report?.phase("parse");
   const src = await openNativeZip(`${dir}/book.epub`, token);
   try {
     const { book, cover, images } = await parseEpubFromSource(src, id, {
-      onChapter: (done, total) =>
-        report?.parseProgress(total > 0 ? done / total : 1),
+      onChapter: (done, total) => {
+        signal?.throwIfAborted();
+        report?.parseProgress(total > 0 ? done / total : 1);
+      },
     });
 
     report?.phase("write");
@@ -941,6 +1046,8 @@ async function commitEpubAt(
     // back to the original and the backfill retries on a later launch.
     const thumbFile = coverFile ? await writeCoverThumb(id, coverFile) : null;
 
+    // The last moment to stop: from here it is a book in the library.
+    signal?.throwIfAborted();
     return appendIndexEntry({
       id: book.id,
       title: book.title.trim() || (fallbackTitle ?? ""),
@@ -967,6 +1074,7 @@ async function importStagedEpub(
   report?: ImportReporter,
   sourceHash?: string,
   fallbackTitle?: string,
+  signal?: AbortSignal,
 ): Promise<BookIndexEntry> {
   const id = crypto.randomUUID();
   const dir = bookDir(id);
@@ -975,7 +1083,14 @@ async function importStagedEpub(
     // Keeping the original zip lets us re-extract the cover later when the
     // parser improves, without re-asking the user for the file.
     await renameStaged(stagedPath, `${dir}/book.epub`);
-    return await commitEpubAt(id, token, report, sourceHash, fallbackTitle);
+    return await commitEpubAt(
+      id,
+      token,
+      report,
+      sourceHash,
+      fallbackTitle,
+      signal,
+    );
   } catch (err) {
     // A failed parse shouldn't leave a partial book (or a 200 MB orphan)
     // behind.
@@ -1201,28 +1316,42 @@ export async function importFromSourceUrl(
   ) as Promise<BookIndexEntry>;
 }
 
+/** Prompt for a folder and list the books in it. Null if the user cancelled.
+ *  On Android the folders inside it are listed too, marked `sub`. */
+export async function chooseBookFolder(): Promise<BookFolder | null> {
+  if (hasFolderBridge()) return pickFolderNatively();
+  const picked = await open({ multiple: false, directory: true });
+  if (!picked) return null;
+  const dir = Array.isArray(picked) ? picked[0] : picked;
+  const names = (await readDir(dir))
+    .filter((e) => e.isFile && /\.(epub|pdf|docx)$/i.test(e.name))
+    .map((e) => e.name);
+  return {
+    name: dir.split(/[\\/]/).pop() ?? "",
+    files: await Promise.all(
+      names.map(async (name) => ({
+        path: await join(dir, name),
+        name,
+        sub: false,
+      })),
+    ),
+  };
+}
+
 /**
- * Prompt for a folder, shallow-scan for .epub/.pdf/.docx files (no recursion).
+ * Prompt for a folder, then import the books directly in it (no recursion).
  * EPUBs import immediately; PDF/DOCX are staged for the dialog queue. Null if
  * the user cancelled; `empty: true` when the folder held no importable files.
  */
 export async function pickFolderForImport(
   report?: ImportReporter,
 ): Promise<StagedPick | null> {
-  const picked = await open({ multiple: false, directory: true });
-  if (!picked) return null;
-  const dir = Array.isArray(picked) ? picked[0] : picked;
-
-  const entries = await readDir(dir);
-  const files = entries.filter(
-    (e) => e.isFile && /\.(epub|pdf|docx)$/i.test(e.name),
-  );
-  if (files.length === 0) {
+  const folder = await chooseBookFolder();
+  if (!folder) return null;
+  const paths = folder.files.filter((f) => !f.sub).map((f) => f.path);
+  if (paths.length === 0) {
     return { autoImported: [], drafts: [], errors: [], empty: true };
   }
-
-  const paths: string[] = [];
-  for (const e of files) paths.push(await join(dir, e.name));
   return { ...(await stagePaths(paths, report)), empty: false };
 }
 
@@ -1365,6 +1494,12 @@ export async function setCoverFromFile(
   });
 }
 
+/** Books this session has already looked in for a cover. One that has none
+ *  still has none on the next read of the library, and an import re-reads it
+ *  after every book: without this, each read opened and re-parsed every
+ *  coverless book again, while the import was trying to run. */
+const coverSought = new Set<string>();
+
 /**
  * Fire-and-forget cover backfill. Runs in the background after `listBooks`
  * to auto-heal any book whose cover wasn't found the first time. Does
@@ -1372,6 +1507,8 @@ export async function setCoverFromFile(
  */
 async function backfillMissingCovers(entries: BookIndexEntry[]): Promise<void> {
   for (const entry of entries.filter((e) => !e.coverFile)) {
+    if (coverSought.has(entry.id)) continue;
+    coverSought.add(entry.id);
     try {
       await rescanCover(entry.id);
     } catch {

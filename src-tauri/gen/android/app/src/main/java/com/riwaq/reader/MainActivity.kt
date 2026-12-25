@@ -24,6 +24,7 @@ import android.view.PixelCopy
 import android.view.Window
 import android.webkit.JavascriptInterface
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -432,7 +433,18 @@ class MainActivity : TauriActivity() {
         // Read aloud's media notification (ReadAloudService).
         webView.addJavascriptInterface(MediaBridge(this, webView), "RiwaqMedia")
         webView.addJavascriptInterface(LaunchBridge(), "RiwaqLaunch")
+        folders = FolderBridge(contentResolver, webView) { folderPicker.launch(null) }.also {
+            webView.addJavascriptInterface(it, "RiwaqFolder")
+        }
     }
+
+    private var folders: FolderBridge? = null
+
+    /** Registered with the activity, as Android requires, not when used. */
+    private val folderPicker =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
+            folders?.onPicked(it)
+        }
 
     /** Called on the page's JS thread. See store/session.ts. */
     private inner class LaunchBridge {
