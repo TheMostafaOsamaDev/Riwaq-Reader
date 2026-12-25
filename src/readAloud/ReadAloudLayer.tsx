@@ -7,9 +7,19 @@
 // highlight uses the CSS Custom Highlight API: neither touches the text's
 // DOM, so selection, notes and highlights work as they always do.
 
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { jumpScrollTop } from "../components/scrollJump";
+import { GLASS_CLASS } from "../reader/chrome/glass";
+import { MOTION, useReducedMotion } from "../styles/motion";
+import {
+  clearOfBars,
+  followHeld,
+  followScroll,
+  pagedReader,
+  spokenOffset,
+  watchHandScroll,
+} from "./follow";
 import { readAloudPrefs } from "./prefs";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { MOTION } from "../styles/motion";
 import { type ReadAloudState, readAloud } from "./controller";
 import { Player } from "./Player";
 import type { Theme } from "../styles/tokens";
@@ -20,7 +30,7 @@ interface Props {
   theme: Theme;
   /** The chapter the reader is showing. */
   currentChapter: number;
-  /** Bring (chapter, paragraph) into view: changes chapter if needed. */
+  /** Go to the paragraph, in another chapter than the one on screen. */
   onFollow: (chapter: number, index: number) => void;
   /** Open the Read aloud settings page. */
   onManageVoices: () => void;
@@ -75,32 +85,84 @@ export function ReadAloudPlayer({
   );
 }
 
+/** While a move of ours is still gliding, its line is not where it will be. */
+const GLIDE_MS = 700;
+
 function useFollow(
   s: ReadAloudState,
   currentChapter: number,
   onFollow: (chapter: number, index: number) => void,
 ) {
+  const follow = readAloudPrefs.useSelect((p) => p.follow);
+  const reduced = useReducedMotion();
   const last = useRef(0);
+  const glideUntil = useRef(0);
+  useEffect(() => (s.active ? watchHandScroll() : undefined), [s.active]);
+
+  // The voice went on to another chapter: so does the reader.
   useEffect(() => {
     if (!s.active || s.index < 0 || s.followNonce === last.current) return;
     last.current = s.followNonce;
-    if (s.chapter !== currentChapter) {
-      onFollow(s.chapter, s.index);
-      return;
-    }
+    if (s.chapter !== currentChapter) onFollow(s.chapter, s.index);
+  }, [s.followNonce]);
+
+  // Within it, keep the line being spoken in view: checked on every tick of
+  // the voice, not once a paragraph, which on a phone can be longer than the
+  // screen.
+  useEffect(() => {
+    if (!s.active || s.index < 0 || s.chapter !== currentChapter) return;
+    const now = performance.now();
+    if (!follow || followHeld(now) || now < glideUntil.current) return;
     const el = document.querySelector<HTMLElement>(
       `[data-p-index="${s.index}"]`,
     );
-    // "Follow the voice" off: the page stays where the reader left it.
-    if (!el || !readAloudPrefs.state.follow) return;
-    const r = el.getBoundingClientRect();
-    const h = window.innerHeight;
-    const w = window.innerWidth;
-    // Already readable where it is: leave the page alone.
-    const onScreen =
-      r.left >= -2 && r.right <= w + 2 && r.top >= 60 && r.top < h * 0.7;
-    if (!onScreen) onFollow(s.chapter, s.index);
-  }, [s.followNonce]);
+    if (!el) return;
+    const length = el.textContent?.length ?? 0;
+    const at = spokenOffset(s.sentence, s.progress, length, s.system);
+    const line = lineAt(el, at);
+    const scroller = scrollerOf(el);
+    if (!scroller) {
+      if (!pagedReader.current) return;
+      pagedReader.current(line);
+      glideUntil.current = now + GLIDE_MS;
+      return;
+    }
+    const bars = Array.from(
+      document.querySelectorAll(`.${GLASS_CLASS}`),
+      (bar) => bar.getBoundingClientRect(),
+    ).filter((r) => r.width > window.innerWidth / 2);
+    const view = clearOfBars(scroller.getBoundingClientRect(), bars);
+    // Clear of the status bar's strip when no bar of ours covers it.
+    view.top = Math.max(view.top, 40);
+    const by = followScroll(line, view);
+    const max = scroller.scrollHeight - scroller.clientHeight;
+    const top = Math.min(max, Math.max(0, scroller.scrollTop + by));
+    if (Math.abs(top - scroller.scrollTop) < 2) return;
+    glideUntil.current = now + GLIDE_MS;
+    if (reduced || Math.abs(by) > 2 * scroller.clientHeight) {
+      jumpScrollTop(scroller, top);
+    } else {
+      scroller.scrollTo({ top, behavior: "smooth" });
+    }
+  }, [s.followNonce, s.sentence, s.progress, currentChapter, follow]);
+}
+
+/** The box of the line holding character `at` of `el`. */
+function lineAt(el: HTMLElement, at: number): DOMRect {
+  // A few characters, as the first may be a space that takes no room.
+  const range = rangeOf(el, at, at + 12) ?? rangeOf(el, at, at + 1);
+  const rects = range ? Array.from(range.getClientRects()) : [];
+  return rects.find((r) => r.height > 0) ?? el.getBoundingClientRect();
+}
+
+/** What scrolls `el`, or null in the paged layout, where nothing does. */
+function scrollerOf(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    if (p.scrollHeight <= p.clientHeight + 1) continue;
+    const { overflowY } = getComputedStyle(p);
+    if (overflowY === "auto" || overflowY === "scroll") return p;
+  }
+  return null;
 }
 
 function useSentenceHighlight(s: ReadAloudState, currentChapter: number) {
@@ -167,7 +229,7 @@ function Thread({ s, theme }: { s: ReadAloudState; theme: Theme }) {
       `::highlight(${SPOKEN_HIGHLIGHT}) { background: color-mix(in srgb, ${theme.ink} 13%, transparent); }`,
       `${sel(s.index)} { position: relative; }`,
       `${sel(s.index)}::before { content: ""; position: absolute; inset-inline-start: calc(-1 * clamp(7px, 2vw, 16px)); top: 0.25em; bottom: 0.25em; width: 2px; border-radius: 2px; background: color-mix(in srgb, ${theme.ink} 14%, transparent); }`,
-      `${sel(s.index)}::after { content: ""; position: absolute; inset-inline-start: calc(-1 * clamp(7px, 2vw, 16px)); top: 0.25em; width: 2px; border-radius: 2px; height: calc((100% - 0.5em) * var(--ra-progress, 0)); background: ${theme.ink}; transition: height 0.25s linear; }`,
+      `${sel(s.index)}::after { content: ""; position: absolute; inset-inline-start: calc(-1 * clamp(7px, 2vw, 16px)); top: 0.25em; bottom: 0.25em; width: 2px; border-radius: 2px; background: ${theme.ink}; transform: scaleY(var(--ra-progress, 0)); transform-origin: top; transition: transform 0.25s linear; }`,
     ];
     for (const [k, v] of Object.entries(s.ahead)) {
       const i = Number(k);
@@ -190,10 +252,18 @@ function Thread({ s, theme }: { s: ReadAloudState; theme: Theme }) {
     );
     return rules.join("\n");
   }, [s.index, s.ahead, theme.ink]);
-  return (
-    <>
-      <style>{css}</style>
-      <style>{`[data-p-index="${s.index}"] { --ra-progress: ${s.progress.toFixed(3)}; }`}</style>
-    </>
-  );
+  // Four times a second, so on the paragraph alone: a new stylesheet each
+  // time had the browser restyle the whole chapter.
+  useLayoutEffect(() => {
+    document
+      .querySelector<HTMLElement>(`[data-p-index="${s.index}"]`)
+      ?.style.setProperty("--ra-progress", s.progress.toFixed(3));
+  }, [s.index, s.progress]);
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>(
+      `[data-p-index="${s.index}"]`,
+    );
+    return () => void el?.style.removeProperty("--ra-progress");
+  }, [s.index]);
+  return <style>{css}</style>;
 }

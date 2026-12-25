@@ -10,6 +10,7 @@ import {
   readAloud,
 } from "../../readAloud/controller";
 import { readAloudPrefs } from "../../readAloud/prefs";
+import { followHeld, watchHandScroll } from "../../readAloud/follow";
 import { ReadAloudPlayer } from "../../readAloud/ReadAloudLayer";
 import type { FixedBook } from "../../store/library";
 import { type Theme, withAlpha } from "../../styles/tokens";
@@ -129,6 +130,19 @@ function useFollowVoice(
     return () => window.clearTimeout(timer);
     // One move per paragraph, not per progress tick.
   }, [here, s.followNonce, source]);
+
+  // A long paragraph runs on below the screen: keep up sentence by sentence.
+  useEffect(() => (here ? watchHandScroll() : undefined), [here]);
+  const { start, end } = s.sentence ?? { start: -1, end: -1 };
+  useEffect(() => {
+    if (!here || !source || start <= 0 || followHeld()) return;
+    if (!readAloudPrefs.state.follow) return;
+    const viewer = viewerRef.current;
+    const host = viewer?.pageHost(s.chapter);
+    if (!viewer || !host || viewer.isTurning()) return;
+    const range = source.speechRange?.(s.chapter, s.index, start, end, host);
+    if (range) viewer.reveal(range);
+  }, [here, source, s.chapter, s.index, start, end]);
 }
 
 /** Wash the spoken words on the page they are on. Drawn into the page itself,
