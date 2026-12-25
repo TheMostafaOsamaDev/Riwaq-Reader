@@ -7,8 +7,11 @@ import {
   resolveTextColor,
   sanitizeTextColors,
   TEXT_COLORS,
+  type Theme,
   THEMES,
 } from "./tokens";
+import { dashedEdge } from "./surfaces";
+import { READER_THEMES } from "./readerThemes";
 
 const KEYS = ["light", "sepia", "dark", "oled"] as const;
 
@@ -136,6 +139,41 @@ describe("text-color palettes", () => {
           ).toBeGreaterThanOrEqual(4.5);
         }
       }
+    }
+  });
+});
+
+describe("edges and fills on the dark themes", () => {
+  // A black page has nothing darker to set a field into, so an input, an
+  // outline button or a card is only as visible as these are.
+  const dark: [string, Theme][] = [
+    ["dark", THEMES.dark],
+    ["oled", THEMES.oled],
+    ...Object.entries(READER_THEMES.oled.themes).map(
+      ([id, t]): [string, Theme] => [`reader ${id}`, t.theme],
+    ),
+  ];
+
+  it.each(dark)("%s: can be told from the page", (key, t) => {
+    const oled = key !== "dark";
+    const against = (tint: string) => contrast(over(t.bg, tint), t.bg);
+    expect(against(t.rule), "rule").toBeGreaterThanOrEqual(oled ? 1.4 : 1.35);
+    expect(against(t.ruleStrong), "strong").toBeGreaterThanOrEqual(
+      oled ? 1.9 : 1.65,
+    );
+    expect(against(t.hover), "hover").toBeGreaterThanOrEqual(1.1);
+    expect(contrast(t.chrome, t.bg), "chrome").toBeGreaterThanOrEqual(1.08);
+    expect(contrast(t.muted, t.chrome), "muted").toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t.danger, t.chrome), "danger").toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("dashedEdge", () => {
+  it.each(KEYS)("%s: shows on the page and on a card", (k) => {
+    const t = THEMES[k];
+    const tint = dashedEdge(t).replace("1.5px dashed ", "");
+    for (const base of [t.bg, t.chrome]) {
+      expect(contrast(over(base, tint), base)).toBeGreaterThanOrEqual(3);
     }
   });
 });

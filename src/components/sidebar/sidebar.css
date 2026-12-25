@@ -69,213 +69,14 @@
   color: var(--sb-muted);
   transition: color 150ms ease;
 }
-.sb .sb-top {
-  position: relative;
-  display: flex;
-}
-.sb .sb-top .sb-row {
-  flex: 1;
-  width: auto;
-  min-width: 0;
-}
-.sb .sb-toggle {
-  position: relative;
-  width: 38px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border-radius: 10px;
-  color: var(--sb-muted);
-  transition:
-    background-color 150ms ease,
-    color 150ms ease;
-}
-.sb .sb-row.on,
-.sb .sb-top.on .sb-row,
-.sb .sb-top.on .sb-toggle {
+.sb .sb-row.on {
   color: var(--sb-paper);
-}
-.sb .sb-row.on,
-.sb .sb-top.on .sb-row,
-.sb .sb-top.within .sb-row {
   font-weight: 600;
 }
 .sb-row.on > .sb-ic,
-.sb-row.on > .sb-dl-icon,
-.sb-top.on .sb-ic {
+.sb-row.on > .sb-dl-icon {
   color: inherit;
 }
-.sb-top.within .sb-ic {
-  color: var(--sb-ink);
-}
-/* On the bar, a line parts the name from its arrow. */
-.sb .sb-top.on .sb-row {
-  border-start-end-radius: 0;
-  border-end-end-radius: 0;
-}
-.sb .sb-top.on .sb-toggle {
-  border-inline-start: 1px solid var(--sb-on-rule);
-  border-start-start-radius: 0;
-  border-end-start-radius: 0;
-}
-
-/* children */
-.sb-tree {
-  position: relative;
-  transition: transform var(--sb-slide) var(--sb-settle);
-  padding-top: var(--sb-lead);
-  padding-inline-start: var(--sb-indent);
-}
-[inert] > div > .sb-tree {
-  transform: translateY(-5px);
-}
-.sb .sb-kid {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: var(--sb-kid);
-  box-sizing: border-box;
-  padding: 0 12px;
-  border-radius: 9px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--sb-muted);
-  transition:
-    background-color 150ms ease,
-    color 150ms ease;
-}
-.sb .sb-kid.on {
-  color: var(--sb-paper);
-  font-weight: 600;
-}
-.sb-count {
-  font-size: 12px;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-/* The branch: one line down the group, drawn a row at a time. */
-.sb-kid::after {
-  content: "";
-  position: absolute;
-  inset-inline-start: -15px;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: var(--sb-rule-strong);
-  pointer-events: none;
-}
-.sb-kid:first-child::after {
-  top: 3px;
-}
-.sb-kid:last-child::after {
-  bottom: 3px;
-}
-
-/* new shelf */
-.sb .sb-new {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 100%;
-  height: var(--sb-kid);
-  box-sizing: border-box;
-  padding: 0 12px;
-  border-radius: 9px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--sb-muted);
-  transition: color 150ms ease;
-}
-.sb-new-plus {
-  position: absolute;
-  inset-inline-start: -25.5px;
-  top: 5px;
-  width: 22px;
-  height: 22px;
-  box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--sb-rule-strong);
-  border-radius: 50%;
-  background: var(--sb-chrome);
-  color: var(--sb-accent-text);
-  transition:
-    background-color 180ms ease,
-    border-color 180ms ease,
-    color 180ms ease;
-}
-/* The branch runs on into the +, except when it starts there. */
-.sb-new:not(:first-child)::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: -15px;
-  top: 0;
-  height: 5px;
-  width: 1px;
-  background: var(--sb-rule-strong);
-}
-.sb-name > div {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-}
-.sb-name input {
-  flex: 1;
-  min-width: 0;
-  height: 32px;
-  box-sizing: border-box;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 0;
-  outline: 0;
-  background:
-    linear-gradient(var(--sb-accent), var(--sb-accent)) center bottom / 100%
-    1.5px no-repeat;
-  color: var(--sb-ink);
-  font: inherit;
-  font-size: 13px;
-  animation: sb-write 280ms var(--sb-settle);
-}
-.sb .sb-name input:focus-visible {
-  outline: 0;
-}
-.sb-name.taken input {
-  background-image: linear-gradient(var(--sb-danger), var(--sb-danger));
-}
-.sb-name p {
-  margin: 0;
-  padding: 2px 12px 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  color: var(--sb-danger);
-}
-.sb .sb-name button {
-  flex-shrink: 0;
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border-radius: 50%;
-  background: var(--sb-accent-fill);
-  color: #fff;
-}
-.sb .sb-name button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-@keyframes sb-write {
-  from {
-    background-size: 0 1.5px;
-  }
-}
-
 /* downloads */
 .sb-dl-icon {
   position: relative;
@@ -355,15 +156,15 @@
   stroke: currentColor;
 }
 
-/* import */
+/* import: the app's main button (ink, like New shelf), with a folder part */
 .sb-import {
   position: relative;
   display: flex;
   height: 42px;
   overflow: hidden;
-  border-radius: 12px;
-  background: var(--sb-accent-fill);
-  color: #fff;
+  border-radius: 11px;
+  background: var(--sb-ink);
+  color: var(--sb-paper);
   font-size: 13.5px;
   font-weight: 600;
 }
@@ -372,34 +173,41 @@
   top: 0;
   bottom: 0;
   inset-inline-start: 0;
-  background: rgba(0, 0, 0, 0.16);
+  background: var(--sb-on-fill);
   transition: width 200ms ease-out;
 }
 .sb .sb-import button {
   position: relative;
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition:
-    background-color 150ms ease,
-    width 260ms var(--sb-settle);
+  gap: 8px;
+  padding: 0 10px;
+  transition: background-color 150ms ease;
+}
+.sb .sb-import .sb-import-folder {
+  flex: 0 0 46px;
+  padding: 0;
+  border-inline-start: 1px solid var(--sb-on-rule);
 }
 .sb .sb-import button:focus-visible {
-  outline-color: #fff;
+  outline-color: var(--sb-paper);
   outline-offset: -4px;
-  border-radius: 12px;
+  border-radius: 10px;
 }
-.sb .sb-import-main {
-  flex: 1;
-  min-width: 0;
-  gap: 8px;
-  padding: 0 6px;
+/* In line with the rows above: icon under icon, name under name. */
+.sb .sb-import .sb-import-main {
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 11px;
 }
-.sb-import-main .sb-label {
+.sb-import svg {
+  flex-shrink: 0;
+}
+.sb-import .sb-label {
   flex: 0 1 auto;
-}
-.sb .busy .sb-import-main {
-  padding: 0 14px;
 }
 .busy .sb-import-main .sb-label {
   flex: 1;
@@ -410,35 +218,6 @@
 .sb-import-pct {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-}
-.sb .sb-import-folder {
-  width: 42px;
-  flex-shrink: 0;
-  overflow: hidden;
-  padding: 0;
-  border-inline-start: 1px solid rgba(255, 255, 255, 0.3);
-}
-.sb-import-folder > svg {
-  flex-shrink: 0;
-}
-.sb-import-folder > span {
-  max-width: 0;
-  overflow: hidden;
-  opacity: 0;
-  font-size: 12.5px;
-  white-space: nowrap;
-  transition:
-    max-width 260ms var(--sb-settle),
-    margin 260ms var(--sb-settle),
-    opacity 150ms ease;
-}
-.sb .sb-import-folder:focus-visible {
-  width: 86px;
-}
-.sb-import-folder:focus-visible > span {
-  max-width: 56px;
-  margin-inline-start: 6px;
-  opacity: 1;
 }
 
 /* settings: the title takes you back */
@@ -542,45 +321,20 @@
     transform: rotate(60deg);
   }
   .sb .sb-row:hover,
-  .sb .sb-toggle:hover,
-  .sb .sb-kid:hover,
   .sb .sb-head:hover {
     background: var(--sb-hover);
   }
-  .sb .sb-row.on:hover,
-  .sb .sb-kid.on:hover,
-  .sb .sb-top.on .sb-row:hover,
-  .sb .sb-top.on .sb-toggle:hover {
+  .sb .sb-row.on:hover {
     background: var(--sb-on-hover);
   }
   .sb-head:hover > svg {
     inset-inline-start: -2px;
   }
-  .sb .sb-new:hover {
-    color: var(--sb-ink);
-  }
-  .sb-new:hover .sb-new-plus {
-    background: var(--sb-accent-fill);
-    border-color: var(--sb-accent-fill);
-    color: #fff;
-  }
   .sb .sb-import button:not(:disabled):hover {
-    background: rgba(0, 0, 0, 0.13);
+    background: var(--sb-on-hover);
   }
-  .sb .sb-import-folder:hover {
-    width: 86px;
-  }
-  .sb-import-folder:hover > span {
-    max-width: 56px;
-    margin-inline-start: 6px;
-    opacity: 1;
-  }
-  .sb-import-main:hover .sb-plus,
-  .sb-new:hover svg {
+  .sb-import-main:hover .sb-plus {
     transform: rotate(90deg);
-  }
-  .sb-new svg {
-    transition: transform 220ms var(--sb-settle);
   }
   .sb-row:hover .sb-ic-grid path:nth-child(1) {
     transform: translate(-1.2px, -1.2px);
@@ -609,8 +363,6 @@
 }
 /* Pressed. The bar under a row stays as it is. */
 .sb-row:active,
-.sb-kid:active,
-.sb-new:active,
 .sb-head:active,
 .sb-import button:active > * {
   transform: scale(0.97);

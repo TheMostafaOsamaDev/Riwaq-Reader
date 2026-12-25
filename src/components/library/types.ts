@@ -77,8 +77,6 @@ export interface LayoutProps {
   shelves: Shelf[];
   /** Open the "new shelf" dialog (rendered by the parent). */
   onNewShelf: () => void;
-  /** Resolves to the new shelf's id, once the list has it. */
-  onCreateShelf: (name: string) => Promise<string>;
   onRenameShelf: (id: string, name: string) => Promise<void>;
   /** Open the rename dialog (rendered by the parent) for a given shelf.
    *  Consumed by the overview/single-shelf headers (later tasks). */
@@ -104,13 +102,15 @@ export interface LayoutProps {
   onAddToShelf: (shelfId: string) => void;
   /** Navigate to a specific shelf's detail view (wired in Task 9). */
   onOpenShelf: (id: string) => void;
-  /** The shelf whose detail view is open, if any — drives the sidebar's
-   *  per-shelf active highlight (Task 9). */
+  /** The shelf whose detail view is open, if any — the page to show, and
+   *  the sidebar's Shelves highlight. */
   activeShelfId?: string;
   /** The Store page from nav history, when the Store is the destination. */
   storePage?: StorePage;
   onDelete: (id: string) => void;
   onEdit: (id: string) => void;
+  /** Add a book to the favorites, or take it off. */
+  onToggleFavorite: (book: BookIndexEntry) => void;
   /** Optional 4th arg: the shelf id, when the card lives in a shelf-scoped
    *  grid (the single-shelf detail page) — threaded through to `<ContextMenu
    *  shelfContextId>` so it can show the "Remove from shelf" row. Omitted

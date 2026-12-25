@@ -1,0 +1,69 @@
+.lib-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 26px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.lib-pills button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding-block: 0;
+  padding-inline: 15px 7px;
+  border: 1px solid var(--lp-rule);
+  border-radius: 18px;
+  background: var(--lp-fill);
+  color: var(--lp-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+.lib-pills button[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--lp-ink);
+  color: var(--lp-paper);
+}
+.lib-pills button:focus-visible {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: 2px;
+}
+.lib-pills svg {
+  color: var(--lp-accent);
+}
+.lib-pills-n {
+  min-width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  padding: 0 7px;
+  border-radius: 11px;
+  background: var(--lp-count);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.lib-pills button[aria-pressed="true"] .lib-pills-n {
+  background: var(--lp-count-on);
+}
+.lib-pills-gap {
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--lp-rule-strong);
+}
+@media (hover: hover) {
+  .lib-pills button[aria-pressed="false"]:hover {
+    background: var(--lp-hover);
+  }
+}

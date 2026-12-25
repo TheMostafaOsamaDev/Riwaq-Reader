@@ -1,11 +1,13 @@
 // The "Shelves" content page — opened from the sidebar's Shelves item.
-// Each custom shelf renders as its own horizontal row of book covers,
+// Favorites comes first: the very books Profile shows, so it can't be renamed
+// or deleted. Each custom shelf then renders as its own horizontal row of book covers,
 // ending in a dashed "add a book" tile. An empty shelf shows *only* that
 // add tile — no separate "no books yet" placeholder — so there's always a
 // one-click way to start filling it.
 
 import { useRef, useState, memo, type RefObject } from "react";
 import {
+  ACCENT,
   FONT_SERIF_DISPLAY,
   FONT_STACKS,
   homeBarInset,
@@ -13,6 +15,7 @@ import {
   titleFontFor,
   Z,
 } from "../styles/tokens";
+import { dashedEdge } from "../styles/surfaces";
 import { Icon, type IconProps } from "./Icon";
 import { BookCover, BOOK_COVER_DIMS } from "./BookCover";
 import { SectionCarousel } from "./SectionCarousel";
@@ -20,7 +23,10 @@ import { useI18n } from "../i18n/useI18n";
 import type { Shelf } from "../store/shelves";
 import type { BookIndexEntry } from "../store/library";
 import { booksOnShelf } from "../store/shelfLogic";
+import { goProfile } from "../store/navigation";
 import { paletteForId } from "../store/palette";
+import { favoritesHint } from "./library/EmptyState";
+import { favoritesOf } from "./profile/profileData";
 import { MenuSurface } from "./MenuSurface";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useOutsidePress } from "../hooks/useOutsidePress";
@@ -46,6 +52,7 @@ interface Props {
    *  touch-only build) just skips the affordance — touch users still reach
    *  the same action from the book's own context menu. */
   onRemoveFromShelf?: (bookId: string, shelfId: string) => void;
+  onToggleFavorite: (book: BookIndexEntry) => void;
 }
 
 export function ShelvesPage({
@@ -60,6 +67,7 @@ export function ShelvesPage({
   onRequestDeleteShelf,
   onNewShelf,
   onRemoveFromShelf,
+  onToggleFavorite,
   layout = "desktop",
 }: Props) {
   const { tr, dir } = useI18n();
@@ -136,6 +144,16 @@ export function ShelvesPage({
           <Icon name="plus" size={15} /> {tr("shelves.newShelf")}
         </button>
       </div>
+
+      <FavoritesSection
+        theme={theme}
+        layout={layout}
+        books={books}
+        covers={covers}
+        rtl={dir === "rtl"}
+        onOpenBook={onOpenBook}
+        onToggleFavorite={onToggleFavorite}
+      />
 
       {shelves.length === 0 ? (
         <div
@@ -217,10 +235,10 @@ export function AddTile({
         gap: 8,
         minWidth: 116,
         height: 172,
-        border: `1px dashed ${theme.rule}`,
+        border: dashedEdge(theme),
         borderRadius: 12,
         background: hover ? theme.hover : "transparent",
-        color: theme.muted,
+        color: theme.ink,
         cursor: "pointer",
         font: "inherit",
         transition: "background 120ms ease",
@@ -229,6 +247,99 @@ export function AddTile({
       <Icon name="plus" size={20} />
       <span style={{ fontSize: 12.5 }}>{label ?? tr("shelves.addBook")}</span>
     </button>
+  );
+}
+
+function FavoritesSection({
+  theme,
+  layout,
+  books,
+  covers,
+  rtl,
+  onOpenBook,
+  onToggleFavorite,
+}: {
+  theme: Theme;
+  layout: "desktop" | "mobile";
+  books: BookIndexEntry[];
+  covers: Record<string, string>;
+  rtl: boolean;
+  onOpenBook: (id: string) => void;
+  onToggleFavorite: (book: BookIndexEntry) => void;
+}) {
+  const { tr } = useI18n();
+  const all = favoritesOf(books);
+  return (
+    <section style={{ marginBottom: 34 }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          minHeight: 36,
+          marginBottom: 12,
+        }}
+      >
+        <span style={{ color: ACCENT, display: "flex", flexShrink: 0 }}>
+          <Icon name="heart" size={16} fill="currentColor" />
+        </span>
+        <h2
+          style={{
+            fontFamily: FONT_SERIF_DISPLAY,
+            fontWeight: 400,
+            fontSize: layout === "mobile" ? 17 : 20,
+            margin: 0,
+            color: theme.ink,
+          }}
+        >
+          {tr("sidebar.favorites")}
+        </h2>
+        {all.length > 0 && (
+          <button
+            type="button"
+            onClick={() => goProfile("favorites")}
+            style={{
+              marginInlineStart: "auto",
+              minHeight: 36,
+              padding: "0 8px",
+              border: 0,
+              background: "transparent",
+              color: theme.muted,
+              font: "inherit",
+              fontSize: 13,
+              cursor: "pointer",
+            }}
+          >
+            {tr("shelves.seeAll")}
+          </button>
+        )}
+      </div>
+      {all.length === 0 ? (
+        <p style={{ margin: 0, fontSize: 13, color: theme.muted }}>
+          {favoritesHint(layout, tr)}
+        </p>
+      ) : (
+        <SectionCarousel
+          theme={theme}
+          rtl={rtl}
+          cardWidth={BOOK_COVER_DIMS.sm.w}
+          gap={14}
+        >
+          {all.map((b) => (
+            <div key={b.id} style={{ flexShrink: 0 }}>
+              <ShelfBookTile
+                theme={theme}
+                book={b}
+                coverSrc={covers[b.id]}
+                onOpen={onOpenBook}
+                onRemove={() => onToggleFavorite(b)}
+                removeLabel={tr("favorites.remove")}
+              />
+            </div>
+          ))}
+        </SectionCarousel>
+      )}
+    </section>
   );
 }
 
@@ -343,19 +454,22 @@ function ShelfSection({
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              width: 30,
-              height: 30,
-              borderRadius: 8,
+              width: 36,
+              height: 36,
+              padding: 0,
+              borderRadius: 9,
               border: 0,
               background: menuOpen || menuHover ? theme.hover : "transparent",
-              color: theme.muted,
+              color: theme.ink,
               cursor: "pointer",
-              fontSize: 18,
-              lineHeight: 1,
-              font: "inherit",
             }}
           >
-            ⋯
+            <Icon
+              name="more"
+              size={20}
+              stroke={2.8}
+              style={{ transform: "rotate(90deg)" }}
+            />
           </button>
           {menuOpen && (
             <ShelfOverflowMenu
@@ -429,11 +543,13 @@ const ShelfBookTile = memo(function ShelfBookTile({
   shelfId,
   onOpen,
   onRemove,
+  removeLabel,
 }: {
   theme: Theme;
   book: BookIndexEntry;
   coverSrc?: string;
-  shelfId: string;
+  /** Absent in Favorites, which is not a shelf. */
+  shelfId?: string;
   onOpen: (id: string) => void;
   /** Optional parity affordance (Task 14) — shows a small hover "×" over
    *  the cover that removes the book from just this shelf. Undefined when
@@ -441,6 +557,7 @@ const ShelfBookTile = memo(function ShelfBookTile({
    *  to the book itself (touch users still reach "Remove from shelf" via the
    *  book's own context menu on the single-shelf detail page). */
   onRemove?: (bookId: string, shelfId: string) => void;
+  removeLabel?: string;
 }) {
   const { tr } = useI18n();
   const [hover, setHover] = useState(false);
@@ -486,10 +603,10 @@ const ShelfBookTile = memo(function ShelfBookTile({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              onRemove(book.id, shelfId);
+              onRemove(book.id, shelfId ?? "");
             }}
-            aria-label={tr("shelves.removeFromShelf")}
-            title={tr("shelves.removeFromShelf")}
+            aria-label={removeLabel ?? tr("shelves.removeFromShelf")}
+            title={removeLabel ?? tr("shelves.removeFromShelf")}
             style={{
               position: "absolute",
               top: 4,
@@ -631,7 +748,7 @@ function ShelfMenuItem({
         gap: 10,
         border: 0,
         background: hover ? theme.hover : "transparent",
-        color: destructive ? "#c04a3a" : theme.ink,
+        color: destructive ? theme.danger : theme.ink,
         borderRadius: 7,
         padding: "8px 10px",
         font: "inherit",

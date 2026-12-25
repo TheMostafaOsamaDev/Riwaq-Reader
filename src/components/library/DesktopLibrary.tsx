@@ -21,7 +21,8 @@ import { EmptyState, FilteredEmptyState } from "./EmptyState";
 import { ErrorBanner } from "./ErrorBanner";
 import { HeroContinueCard } from "./HeroContinueCard";
 import { LibraryCard } from "./LibraryCard";
-import { matchesTab, shelfHeadingFor } from "./tabs";
+import { FilterPills } from "./FilterPills";
+import { type LibraryTab, matchesTab } from "./tabs";
 import type { LayoutProps } from "./types";
 
 export function DesktopLibrary({
@@ -54,7 +55,6 @@ export function DesktopLibrary({
   onOpenShelves,
   shelves,
   onNewShelf,
-  onCreateShelf,
   onRenameShelf: _onRenameShelf,
   onRequestRenameShelf,
   onDeleteShelf: _onDeleteShelf,
@@ -71,6 +71,7 @@ export function DesktopLibrary({
   onDelete: _onDelete,
   onEdit: _onEdit,
   onCardContextMenu,
+  onToggleFavorite,
   heroStyle,
 }: LayoutProps) {
   const { tr } = useI18n();
@@ -96,10 +97,8 @@ export function DesktopLibrary({
     ? (shelves.find((s) => s.id === activeShelfId) ?? null)
     : null;
   // The shelf is the active destination only when we're not on the Store,
-  // the Shelves page, a single shelf, or an open novel detail. Gates the
-  // sidebar's Library row + status-filter highlight so a lingering filter
-  // doesn't stay lit after navigating to a sibling destination — `tab` keeps
-  // its last value (e.g. "wishlist") while a shelf is open. Keyed on the
+  // the Shelves page, a single shelf, or an open novel detail: `tab` keeps
+  // its last value (e.g. "wishlist") while those are open. Keyed on the
   // resolved `activeShelf`, not the id: a deleted shelf's detail falls back
   // to the library grid, and then the Library highlight is right again.
   const shelfActive =
@@ -119,12 +118,17 @@ export function DesktopLibrary({
         b.title.toLowerCase().includes(q) ||
         (b.author ?? "").toLowerCase().includes(q),
     );
-  // Hero is the "continue reading" affordance — only meaningful on the full
-  // library view. On a filtered tab we render a flat shelf so every match is
-  // equally weighted.
-  const hero =
-    tab === "all" ? visible.find((b) => b.lastReadAt !== undefined) : undefined;
-  const others = hero ? visible.filter((b) => b.id !== hero.id) : visible;
+  // The "continue reading" card stays put while the filters under it change,
+  // so the pills never move from beneath the pointer. A filter lists every
+  // match, that book too; only the full library leaves it out of the grid.
+  const hero = (q ? visible : books).find((b) => b.lastReadAt !== undefined);
+  const others =
+    hero && tab === "all" ? visible.filter((b) => b.id !== hero.id) : visible;
+  // Choosing a filter also ends a search carried over from the search box.
+  const pickTab = (t: LibraryTab) => {
+    setQuery("");
+    setTab(t);
+  };
 
   return (
     <div
@@ -143,7 +147,7 @@ export function DesktopLibrary({
         theme={theme}
         themeKey={themeKey}
         tab={tab}
-        setTab={setTab}
+        setTab={pickTab}
         importing={importing}
         onImport={onImport}
         onImportFolder={onImportFolder}
@@ -155,13 +159,8 @@ export function DesktopLibrary({
         settingsActive={settingsTab !== null}
         onOpenSearch={() => setSearchOpen(true)}
         shelfActive={shelfActive}
-        books={books}
-        shelves={shelves}
-        shelvesActive={shelvesActive}
+        shelvesActive={shelvesActive || activeShelf !== null}
         onOpenShelves={onOpenShelves}
-        onCreateShelf={onCreateShelf}
-        onOpenShelf={onOpenShelf}
-        activeShelfId={activeShelfId}
       />
       <div
         style={{
@@ -191,7 +190,9 @@ export function DesktopLibrary({
                       ? "shelves"
                       : sourceDetailView
                         ? `novel:${sourceDetailView.libraryEntryId ?? sourceDetailView.novelUrl}`
-                        : `tab:${tab}`
+                        : tab === "store"
+                          ? "store"
+                          : "library"
           }
           group={
             settingsTab || profilePage
@@ -258,6 +259,7 @@ export function DesktopLibrary({
               onRequestDeleteShelf={onRequestDeleteShelf}
               onNewShelf={onNewShelf}
               onRemoveFromShelf={onRemoveBookFromShelf}
+              onToggleFavorite={onToggleFavorite}
             />
           ) : sourceDetailView ? (
             // Source-backed library entries replace the shelf with the same
@@ -442,8 +444,6 @@ export function DesktopLibrary({
                   onImport={onImport}
                   importing={importing}
                 />
-              ) : visible.length === 0 ? (
-                <FilteredEmptyState theme={theme} tab={tab} layout="desktop" />
               ) : (
                 <>
                   {hero && (
@@ -452,72 +452,48 @@ export function DesktopLibrary({
                       layout="desktop"
                       variant={heroStyle}
                       book={hero}
-                      books={visible}
+                      books={books}
                       covers={covers}
                       onOpen={onOpen}
                       onMenu={onCardContextMenu}
                     />
                   )}
 
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "baseline",
-                      justifyContent: "space-between",
-                      marginBottom: 20,
-                    }}
-                  >
-                    <div>
-                      <h2
-                        style={{
-                          fontFamily: FONT_SERIF_DISPLAY,
-                          fontWeight: 400,
-                          fontSize: 24,
-                          margin: 0,
-                          letterSpacing: "-0.01em",
-                        }}
-                      >
-                        {tab === "all"
-                          ? tr("library.yourShelf")
-                          : shelfHeadingFor(tab, tr)}
-                      </h2>
-                      <div
-                        style={{
-                          fontSize: 12,
-                          color: theme.muted,
-                          marginTop: 2,
-                        }}
-                      >
-                        {tr(
-                          others.length === 1
-                            ? "library.bookCountOne"
-                            : "library.bookCountOther",
-                          { n: others.length },
-                        )}
-                      </div>
-                    </div>
-                  </div>
+                  <FilterPills
+                    theme={theme}
+                    tab={tab}
+                    setTab={pickTab}
+                    books={books}
+                  />
 
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns:
-                        "repeat(auto-fill, minmax(140px, 1fr))",
-                      gap: 32,
-                      rowGap: 40,
-                    }}
-                  >
-                    {others.map((b) => (
-                      <LibraryCard
-                        key={b.id}
-                        theme={theme}
-                        book={b}
-                        coverSrc={covers[b.id]}
-                        onOpen={onOpen}
-                        onContextMenu={onCardContextMenu}
-                      />
-                    ))}
-                  </div>
+                  {visible.length === 0 ? (
+                    <FilteredEmptyState
+                      theme={theme}
+                      tab={tab}
+                      layout="desktop"
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns:
+                          "repeat(auto-fill, minmax(140px, 1fr))",
+                        gap: 32,
+                        rowGap: 40,
+                      }}
+                    >
+                      {others.map((b) => (
+                        <LibraryCard
+                          key={b.id}
+                          theme={theme}
+                          book={b}
+                          coverSrc={covers[b.id]}
+                          onOpen={onOpen}
+                          onContextMenu={onCardContextMenu}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </>
               )}
             </div>

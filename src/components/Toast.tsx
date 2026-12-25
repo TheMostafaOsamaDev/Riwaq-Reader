@@ -41,7 +41,7 @@ export function Toast({ theme, toast, onDismiss, ttl = 3500, bottom }: Props) {
 
   const accent =
     toast.kind === "error"
-      ? "#c04a3a"
+      ? theme.danger
       : toast.kind === "warn"
         ? TOAST_WARN
         : theme.ink;

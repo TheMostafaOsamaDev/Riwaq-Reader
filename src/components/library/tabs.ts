@@ -1,5 +1,5 @@
 import type { BookIndexEntry, BookStatus } from "../../store/library";
-import type { MsgKey, Tr } from "../../i18n";
+import type { MsgKey } from "../../i18n";
 
 /** "store" is a top-level destination, not a book filter — when the tab
  *  is set to "store" the body swaps out the shelf for the source browser. */
@@ -34,15 +34,4 @@ export function matchesTab(b: BookIndexEntry, tab: LibraryTab): boolean {
   if (tab === "favorites") return b.favoriteAt !== undefined;
   if (tab === "reading") return isReading(b);
   return b.status === tab;
-}
-
-export function shelfHeadingFor(tab: LibraryTab, tr: Tr): string {
-  // "all" and "store" are handled by the caller before they get here —
-  // we keep them in the union so the call site doesn't need a separate
-  // narrowing helper.
-  if (tab === "reading") return tr("library.currentlyReading");
-  if (tab === "finished") return tr("sidebar.finished");
-  if (tab === "wishlist") return tr("sidebar.wishlist");
-  if (tab === "favorites") return tr("sidebar.favorites");
-  return tr("library.shelf");
 }

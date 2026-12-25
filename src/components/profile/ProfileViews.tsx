@@ -915,7 +915,8 @@ export function FavoritesPage({
       <div className="pf-wrap pf-favpage">
         <button type="button" className="pf-link" onClick={() => back()}>
           <Icon name="arrowL" size={16} className="rtl-flip-x" />
-          {tr("sidebar.profile")}
+          {/* Opened from Profile and from Shelves. */}
+          {tr("common.back")}
         </button>
         <div className="pf-hd">
           <h1>

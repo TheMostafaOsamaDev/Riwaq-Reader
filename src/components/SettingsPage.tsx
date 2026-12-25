@@ -360,7 +360,7 @@ export function SettingsPage({
                     style={{
                       display: "flex",
                       flexShrink: 0,
-                      color: previousLaunch.ok ? theme.ink : "#c04a3a",
+                      color: previousLaunch.ok ? theme.ink : theme.danger,
                     }}
                   >
                     <Icon

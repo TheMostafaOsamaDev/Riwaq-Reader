@@ -161,22 +161,23 @@ export const THEMES: Record<ThemeKey, Theme> = {
     // 5.79:1 on bg, 5.15:1 hovered.
     danger: "#d4796f",
   },
+  // On pure black there is no darker shade to set a control into and shadows
+  // do not show, so edges and fills carry everything: they are stronger here
+  // than on the other dark themes. textColors.test.ts holds the floor.
   oled: {
     bg: "#000000",
     paper: "#000000",
-    ink: "#b8ad94",
-    // Lightened from #6a6148 to clear WCAG AA (4.5:1) on the near-black
-    // surfaces (was ~3.2:1).
-    muted: "#8a7f61",
-    rule: "rgba(184,173,148,0.10)",
-    ruleStrong: "rgba(184,173,148,0.18)",
-    chrome: "#0c0a08",
-    chromeGlass: "rgba(12,10,8,0.52)",
-    chromeInk: "#a89d84",
-    hover: "rgba(184,173,148,0.05)",
-    chromeHover: "#211d17",
-    // 6.26:1 on bg, 5.94:1 hovered.
-    danger: "#cf7268",
+    ink: "#d0c5ab",
+    // 6.65:1 on bg, 4.81:1 on chromeHover.
+    muted: "#9c9072",
+    rule: "rgba(208,197,171,0.22)",
+    ruleStrong: "rgba(208,197,171,0.34)",
+    chrome: "#161310",
+    chromeGlass: "rgba(22,19,16,0.52)",
+    chromeInk: "#c2b79d",
+    hover: "rgba(208,197,171,0.10)",
+    chromeHover: "#2a251e",
+    danger: "#e0837a",
   },
 };
 

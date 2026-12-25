@@ -22,6 +22,7 @@ import {
   type ThemeKey,
   isDarkTheme,
   shade,
+  THEMES,
   withAlpha,
 } from "./tokens";
 
@@ -80,26 +81,28 @@ function buildReaderTheme(
   theme: ReaderTheme;
 } {
   const dark = isDarkTheme(category);
+  // Black needs stronger edges and fills: see THEMES.oled.
+  const oled = category === "oled";
   const theme: ReaderTheme = {
     bg: c.bg,
     paper: c.paper,
     ink: c.ink,
     muted: c.muted,
     // Rule/ruleStrong are the theme ink at the alphas the app themes use.
-    rule: withAlpha(c.ink, dark ? 0.14 : 0.1),
-    ruleStrong: withAlpha(c.ink, dark ? 0.22 : 0.18),
+    rule: withAlpha(c.ink, oled ? 0.2 : dark ? 0.14 : 0.1),
+    ruleStrong: withAlpha(c.ink, oled ? 0.32 : dark ? 0.22 : 0.18),
     chrome: c.chrome,
     // Sheer chrome for blurred reader bars (see reader/chrome/glass.ts). The
     // app themes bake 0.52 into their chromeGlass; mirror that here.
     chromeGlass: withAlpha(c.chrome, 0.52),
     chromeInk: c.chromeInk,
-    hover: withAlpha(c.ink, dark ? 0.06 : 0.05),
+    hover: withAlpha(c.ink, oled ? 0.1 : dark ? 0.06 : 0.05),
     // A sibling of chrome one step lighter (dark) / darker (light), so a
     // chrome-filled control keeps a solid fill on press.
     chromeHover: shade(c.chrome, dark ? 0.1 : -0.06),
     // Light-carrying red on dark surfaces, dark red on light — matches the
     // app themes' per-mode danger so destructive affordances stay in AA.
-    danger: dark ? "#d4796f" : "#a4433c",
+    danger: oled ? THEMES.oled.danger : dark ? "#d4796f" : "#a4433c",
     link: c.link,
     selection: c.selection,
   };
@@ -212,7 +215,7 @@ export const READER_THEMES: Record<ReaderCategory, ReaderCategoryDef> = {
         muted: "#8a8372",
         link: "#7aa2f7",
         selection: "rgba(122,162,247,0.30)",
-        chrome: "#0a0a0a",
+        chrome: "#151515",
         chromeInk: "#c4bfb2",
       },
       {
@@ -224,7 +227,7 @@ export const READER_THEMES: Record<ReaderCategory, ReaderCategoryDef> = {
         muted: "#9a86b0",
         link: "#c792ea",
         selection: "rgba(199,146,234,0.30)",
-        chrome: "#0c0410",
+        chrome: "#190c21",
         chromeInk: "#d6c4ea",
       },
       {
@@ -236,7 +239,7 @@ export const READER_THEMES: Record<ReaderCategory, ReaderCategoryDef> = {
         muted: "#7f93ab",
         link: "#64b5f6",
         selection: "rgba(100,181,246,0.30)",
-        chrome: "#03070e",
+        chrome: "#0b1421",
         chromeInk: "#bcd2ec",
       },
       {
@@ -248,7 +251,7 @@ export const READER_THEMES: Record<ReaderCategory, ReaderCategoryDef> = {
         muted: "#7fa589",
         link: "#81c784",
         selection: "rgba(129,199,132,0.30)",
-        chrome: "#030a05",
+        chrome: "#0a180e",
         chromeInk: "#bcdcc2",
       },
     ],

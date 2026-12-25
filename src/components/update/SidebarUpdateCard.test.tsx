@@ -77,12 +77,8 @@ async function mount(locale: Locale = "en") {
           settingsActive={false}
           onOpenSearch={noop}
           shelfActive
-          books={[]}
-          shelves={[]}
           shelvesActive={false}
           onOpenShelves={noop}
-          onCreateShelf={async () => ""}
-          onOpenShelf={noop}
         />
         <DesktopSettingsUpdateCard theme={theme} />
         <DesktopUpdateLayer theme={theme} />

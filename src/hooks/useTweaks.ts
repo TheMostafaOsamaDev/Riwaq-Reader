@@ -5,6 +5,7 @@ import {
   FONT_STACKS,
   LEGACY_FONT_FAMILY,
   sanitizeTextColors,
+  THEMES,
   UI_FONT_STACKS,
 } from "../styles/tokens";
 import { appVersion } from "virtual:whats-new";
@@ -69,6 +70,7 @@ export function acceptsTweak(k: string, v: unknown): boolean {
     !(typeof v === "number" && !Number.isFinite(v)) &&
     // A string of the right type can still name a value that does not
     // exist (an export from a newer build, or a hand edit).
+    !(k === "theme" && v !== "system" && !((v as string) in THEMES)) &&
     !(k === "heroStyle" && !isHeroStyle(v)) &&
     !(k === "readerBar" && !isReaderBarStyle(v)) &&
     !(k === "homeBar" && !isHomeBarStyle(v)) &&
@@ -140,6 +142,10 @@ export function loadTweaks(): Tweaks {
     // persisted value (or any unknown one) back to the default so the picker
     // and the chrome font stay valid.
     if (!(merged.uiFont in UI_FONT_STACKS)) merged.uiFont = "readex";
+    // A theme this build does not have would leave the app with no colours.
+    if (merged.theme !== "system" && !(merged.theme in THEMES)) {
+      merged.theme = DEFAULT_TWEAKS.theme;
+    }
     if (!isHeroStyle(merged.heroStyle)) {
       merged.heroStyle = DEFAULT_TWEAKS.heroStyle;
     }

@@ -35,6 +35,21 @@ describe("loadTweaks", () => {
   });
 });
 
+describe("theme", () => {
+  it("falls back when the stored theme is not one this build has", () => {
+    localStorage.setItem(
+      "riwaq:tweaks:v1",
+      JSON.stringify({ theme: "red", fontSize: 19 }),
+    );
+    expect(loadTweaks().theme).toBe(DEFAULT_TWEAKS.theme);
+    expect(loadTweaks().fontSize).toBe(19);
+    expect(acceptsTweak("theme", "red")).toBe(false);
+    for (const ok of ["system", "oled"]) {
+      expect(acceptsTweak("theme", ok)).toBe(true);
+    }
+  });
+});
+
 describe("updateOverMobile", () => {
   beforeEach(() => localStorage.clear());
 

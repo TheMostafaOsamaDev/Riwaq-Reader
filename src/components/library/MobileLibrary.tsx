@@ -75,7 +75,7 @@ export function MobileLibrary({
   onOpenShelves,
   shelves,
   onNewShelf,
-  onCreateShelf: _onCreateShelf,
+  onToggleFavorite,
   onRenameShelf: _onRenameShelf,
   onRequestRenameShelf,
   onDeleteShelf: _onDeleteShelf,
@@ -298,6 +298,7 @@ export function MobileLibrary({
               onRequestDeleteShelf={onRequestDeleteShelf}
               onNewShelf={onNewShelf}
               onRemoveFromShelf={onRemoveBookFromShelf}
+              onToggleFavorite={onToggleFavorite}
             />
           </div>
         ) : sourceDetailView ? (

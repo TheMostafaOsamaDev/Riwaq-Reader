@@ -136,7 +136,7 @@ export const THEME_SWATCHES: ReadonlyArray<{
   { key: "light", bg: "#ffffff", ink: "#1f1a14" },
   { key: "sepia", bg: "#f4ecd8", ink: "#3a2f1f" },
   { key: "dark", bg: "#1a1614", ink: "#d8cbb0" },
-  { key: "oled", bg: "#000000", ink: "#b8ad94" },
+  { key: "oled", bg: "#000000", ink: "#d0c5ab" },
 ];
 
 // ── shared Arabic-aware preview tokens ──────────────────────────────────────
@@ -1563,7 +1563,7 @@ export function ActionRow({
               border: "none",
               borderBottom: `0.5px solid ${theme.rule}`,
             }),
-        color: danger ? "#c04a3a" : theme.ink,
+        color: danger ? theme.danger : theme.ink,
         cursor: "pointer",
         fontFamily: FONT_STACKS.sans,
         textAlign: "start",
@@ -1573,7 +1573,7 @@ export function ActionRow({
         <span
           style={{
             display: "flex",
-            color: danger ? "#c04a3a" : theme.chromeInk,
+            color: danger ? theme.danger : theme.chromeInk,
           }}
         >
           {icon}

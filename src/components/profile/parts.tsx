@@ -30,6 +30,7 @@ import {
   withAlpha,
   Z,
 } from "../../styles/tokens";
+import { dashedEdge } from "../../styles/surfaces";
 import { BookCover } from "../BookCover";
 import { Icon } from "../Icon";
 import { MobileSheet } from "../MobileSheet";
@@ -53,6 +54,7 @@ export function themeVars(theme: Theme, themeKey: ThemeKey): CSSProperties {
     "--pf-chrome": theme.chrome,
     "--pf-chrome-ink": theme.chromeInk,
     "--pf-hover": theme.hover,
+    "--pf-dashed": dashedEdge(theme),
     "--pf-danger": theme.danger,
     "--pf-accent": ACCENT,
     "--pf-track": withAlpha(ACCENT, 0.2),

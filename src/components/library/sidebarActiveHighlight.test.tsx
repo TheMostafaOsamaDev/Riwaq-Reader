@@ -2,13 +2,13 @@
 //
 // Exactly one sidebar destination is marked at a time.
 //
-// `tab` keeps its last value while a shelf is open (it is the Library's own
-// filter, not the current destination), so Wishlist, then a shelf, once lit
-// both. The mark is one solid bar on the page that is open, a child's row
-// included; its group stands in for it only while the children are hidden.
+// `tab` keeps its last value while a shelf is open (it is the Library page's
+// own filter, not the current destination), so it must not mark the Library
+// then. The bar's place is worked out from the rows' sizes, not measured, so it
+// is checked against the rows the sidebar really has.
 //
-// The bar's place is worked out from the rows' sizes rather than measured, so
-// it is checked against the rows the sidebar really has.
+// Also here: the filters, which are pills on the library page, and Favorites,
+// which leads the Shelves page.
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -17,7 +17,7 @@ import { I18nProvider } from "../../i18n/I18nProvider";
 import type { BookIndexEntry } from "../../store/library";
 import type { Shelf } from "../../store/shelves";
 import { THEMES } from "../../styles/tokens";
-import { GAP, KID, LEAD, ROW } from "../sidebar/parts";
+import { GAP, ROW } from "../sidebar/parts";
 import { DesktopLibrary } from "./DesktopLibrary";
 import type { LayoutProps } from "./types";
 
@@ -65,7 +65,6 @@ function props(over: Partial<LayoutProps>): LayoutProps {
     onOpenShelves: noop,
     shelves: SHELVES,
     onNewShelf: noop,
-    onCreateShelf: async () => "",
     onRenameShelf: noopAsync,
     onRequestRenameShelf: noop,
     onDeleteShelf: noopAsync,
@@ -78,6 +77,7 @@ function props(over: Partial<LayoutProps>): LayoutProps {
     activeShelfId: undefined,
     onDelete: noop,
     onEdit: noop,
+    onToggleFavorite: noop,
     onCardContextMenu: noop,
     ...over,
   };
@@ -113,7 +113,7 @@ function render(over: Partial<LayoutProps>) {
 
 const bar = () =>
   host.querySelector<HTMLElement>("aside [data-sidebar-marker]");
-/** What the open page's row says, without its count. */
+/** What the open page's row says. */
 const current = () =>
   [...host.querySelectorAll("aside [aria-current=page]")].map(
     (el) => el.querySelector(".sb-label")?.textContent,
@@ -122,78 +122,42 @@ const solid = () =>
   [...host.querySelectorAll("aside .on")].map(
     (el) => el.querySelector(".sb-label")?.textContent,
   );
-const byLabel = (label: string) =>
-  host.querySelector<HTMLElement>(`aside [aria-label="${label}"]`);
+const text = (sel: string) =>
+  [...host.querySelectorAll(sel)].map((el) => el.textContent);
 
-/** Where each row starts, by walking the rows as they stack. */
-function rowTops(): Map<string, number> {
-  const tops = new Map<string, number>();
-  let y = 0;
-  const name = (el: Element) => el.querySelector(".sb-label")?.textContent;
-  for (const el of host.querySelector("aside .sb-nav")?.children ?? []) {
-    if (el.matches("[data-sidebar-marker]")) continue;
-    tops.set(name(el) ?? "", y);
-    y += ROW;
-    const tree = el.querySelector(":scope > div:not([inert]) > div > .sb-tree");
-    if (tree) {
-      y += LEAD;
-      for (const kid of tree.children) {
-        tops.set(name(kid) ?? "", y);
-        y += KID;
-      }
-    }
-    y += GAP;
-  }
-  return tops;
-}
 function expectBarOn(label: string) {
+  expect(current()).toEqual([label]);
   expect(solid()).toEqual([label]);
-  expect(rowTops().get(label)).toBeDefined();
-  expect(bar()?.style.top).toBe(`${rowTops().get(label)}px`);
+  const at = text("aside .sb-nav .sb-row .sb-label").indexOf(label);
+  expect(bar()?.style.top).toBe(`${at * (ROW + GAP)}px`);
 }
 
 describe("the bar", () => {
-  it("is on the Library's filter while the Library is the destination", () => {
+  it("is on the Library whatever its filter", () => {
     render({});
-    expect(current()).toEqual(["Wishlist"]);
-    expectBarOn("Wishlist");
-  });
-
-  it("is on the open shelf, not the filter it was opened from", () => {
-    render({ activeShelfId: "later" });
-    expect(current()).toEqual(["To read"]);
-    expectBarOn("To read");
-  });
-
-  it("falls back to the filter when the open shelf no longer exists", () => {
-    // The detail view renders the library grid for a deleted shelf, so the
-    // Library is the destination again.
-    render({ activeShelfId: "gone" });
-    expectBarOn("Wishlist");
-  });
-
-  it("is on a group when its own page is open", () => {
-    render({ shelvesActive: true });
-    expectBarOn("Shelves");
+    expectBarOn("Library");
     render({ tab: "all" });
     expectBarOn("Library");
   });
 
-  it("finds the rows under the groups, open or closed", () => {
+  it("is on Shelves for the page and for an open shelf", () => {
+    render({ shelvesActive: true });
+    expectBarOn("Shelves");
+    render({ activeShelfId: "later" });
+    expectBarOn("Shelves");
+  });
+
+  it("falls back to the Library when the open shelf no longer exists", () => {
+    render({ activeShelfId: "gone" });
+    expectBarOn("Library");
+  });
+
+  it("is on the Store and Downloads", () => {
+    render({ tab: "store" });
+    expectBarOn("Store");
     render({ downloadsOpen: true });
     expectBarOn("Downloads");
     expect(host.querySelector("h1")?.textContent).toBe("Downloads");
-    act(() => byLabel("Collapse Library")?.click());
-    expectBarOn("Downloads");
-  });
-
-  it("moves up to the group when its children are hidden", () => {
-    render({ activeShelfId: "later" });
-    act(() => byLabel("Collapse Shelves")?.click());
-    expectBarOn("Shelves");
-    expect(bar()?.className).toContain("sb-slide");
-    act(() => byLabel("Expand Shelves")?.click());
-    expectBarOn("To read");
   });
 
   it("is nowhere while Profile is open", () => {
@@ -203,92 +167,64 @@ describe("the bar", () => {
   });
 });
 
-it("counts the books in each filter and shelf", () => {
-  const book = (id: string, over: Partial<BookIndexEntry>) =>
-    ({ id, title: id, author: "", progress: 0, ...over }) as BookIndexEntry;
-  render({
-    tab: "store",
-    books: [
-      book("a", { status: "finished", shelfIds: ["fav"] }),
-      book("b", { status: "finished", shelfIds: ["fav", "later"] }),
-    ],
+const book = (id: string, over: Partial<BookIndexEntry> = {}) =>
+  ({ id, title: id, author: "", progress: 0, ...over }) as BookIndexEntry;
+
+describe("the filters", () => {
+  const pill = (label: string) =>
+    [...host.querySelectorAll<HTMLElement>(".lib-pills button")].find((b) =>
+      b.textContent?.startsWith(label),
+    );
+
+  it("are on the library page, with their counts, and none in the sidebar", () => {
+    const setTab = vi.fn();
+    render({ setTab, books: [book("a", { status: "wishlist" })] });
+    expect(text(".lib-pills button")).toEqual([
+      "All books1",
+      "Reading0",
+      "Finished0",
+      "Wishlist1",
+      "Favorites0",
+    ]);
+    expect(pill("Wishlist")?.getAttribute("aria-pressed")).toBe("true");
+    expect(text("aside .sb-nav .sb-label")).toEqual([
+      "Library",
+      "Shelves",
+      "Store",
+      "Downloads",
+    ]);
+    act(() => pill("Favorites")?.click());
+    expect(setTab).toHaveBeenCalledWith("favorites");
   });
-  expect(
-    [...host.querySelectorAll("aside .sb-kid")].map((el) => el.textContent),
-  ).toEqual([
-    "Reading0",
-    "Finished2",
-    "Wishlist0",
-    "Favorites0",
-    "Summer2",
-    "To read1",
-  ]);
+
+  it("stay, under the same card, when a filter has no books", () => {
+    render({ tab: "finished", books: [book("a", { lastReadAt: 1 })] });
+    expect(pill("All books")).toBeDefined();
+    expect(host.textContent).toContain("Continue");
+  });
 });
 
-describe("new shelf", () => {
-  const input = () => host.querySelector<HTMLInputElement>("aside form input");
-  const start = () =>
-    act(() => host.querySelector<HTMLElement>("aside .sb-new")?.click());
-  const type = (text: string) =>
-    act(() => {
-      Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        "value",
-      )?.set?.call(input(), text);
-      input()?.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-  const submit = () =>
-    act(async () => {
-      host
-        .querySelector("aside form")
-        ?.dispatchEvent(
-          new Event("submit", { bubbles: true, cancelable: true }),
-        );
-    });
-
-  it("is named in place, then opened", async () => {
-    const onCreateShelf = vi.fn(async () => "new-id");
-    const onOpenShelf = vi.fn();
-    render({ onCreateShelf, onOpenShelf });
-    start();
-    expect(document.activeElement).toBe(input());
-    type("  Travel ");
-    await submit();
-    expect(onCreateShelf).toHaveBeenCalledWith("Travel");
-    expect(onOpenShelf).toHaveBeenCalledWith("new-id");
-    expect(input()).toBeNull();
-  });
-
-  it("refuses a name another shelf has", async () => {
-    const onCreateShelf = vi.fn(async () => "x");
-    render({ onCreateShelf });
-    start();
-    type("summer");
-    await submit();
-    expect(onCreateShelf).not.toHaveBeenCalled();
-    expect(host.querySelector("aside [role=alert]")).not.toBeNull();
-  });
-
-  it("keeps the name when it could not be saved", async () => {
+describe("Favorites on the Shelves page", () => {
+  it("leads with the hearted books, newest first, and takes one off", () => {
+    const onToggleFavorite = vi.fn();
+    const b = book("b", { favoriteAt: 2 });
     render({
-      onCreateShelf: async () => {
-        throw new Error("disk");
-      },
+      shelvesActive: true,
+      onToggleFavorite,
+      books: [book("a", { favoriteAt: 1 }), b, book("c")],
     });
-    start();
-    type("Travel");
-    await submit();
-    expect(input()?.value).toBe("Travel");
+    expect(text("h2")).toEqual(["Favorites", "Summer", "To read"]);
+    const off = host.querySelectorAll<HTMLElement>(
+      "[aria-label='Remove from favorites']",
+    );
+    expect(off).toHaveLength(2);
+    act(() => off[0].click());
+    expect(onToggleFavorite).toHaveBeenCalledWith(b);
+    expect(host.querySelector("[aria-label='Favorites options']")).toBeNull();
   });
 
-  it("Escape gives it up", () => {
-    render({});
-    start();
-    act(() => {
-      input()?.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-      );
-    });
-    expect(input()).toBeNull();
+  it("says how to add one while it is empty", () => {
+    render({ shelvesActive: true });
+    expect(host.textContent).toContain("Right-click a book");
   });
 });
