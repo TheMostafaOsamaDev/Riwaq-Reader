@@ -24,7 +24,7 @@ interface Props {
 
 export function SiteFilterBar({ theme, filter, placeholder }: Props) {
   const { tr } = useI18n();
-  const { query, setQuery, languages, language, setLanguage } = filter;
+  const { query, setQuery } = filter;
   return (
     <div
       style={{
@@ -93,29 +93,42 @@ export function SiteFilterBar({ theme, filter, placeholder }: Props) {
         )}
       </div>
 
-      {languages.length > 1 && (
-        <div
-          role="group"
-          aria-label={tr("store.languageFilter")}
-          style={{ display: "flex", gap: 6, flexWrap: "wrap" }}
-        >
-          <LanguageChip
-            theme={theme}
-            label={tr("store.allLanguages")}
-            selected={language === null}
-            onSelect={() => setLanguage(null)}
-          />
-          {languages.map((l) => (
-            <LanguageChip
-              key={l.code}
-              theme={theme}
-              label={l.name}
-              selected={language === l.code}
-              onSelect={() => setLanguage(l.code)}
-            />
-          ))}
-        </div>
-      )}
+      <LanguageChips theme={theme} filter={filter} />
+    </div>
+  );
+}
+
+/** "All" and one chip per language; nothing when there is only one. */
+export function LanguageChips({
+  theme,
+  filter: { languages, language, setLanguage },
+}: {
+  theme: Theme;
+  filter: Pick<SiteFilter, "languages" | "language" | "setLanguage">;
+}) {
+  const { tr } = useI18n();
+  if (languages.length < 2) return null;
+  return (
+    <div
+      role="group"
+      aria-label={tr("store.languageFilter")}
+      style={{ display: "flex", gap: 6, flexWrap: "wrap" }}
+    >
+      <LanguageChip
+        theme={theme}
+        label={tr("store.allLanguages")}
+        selected={language === null}
+        onSelect={() => setLanguage(null)}
+      />
+      {languages.map((l) => (
+        <LanguageChip
+          key={l.code}
+          theme={theme}
+          label={l.name}
+          selected={language === l.code}
+          onSelect={() => setLanguage(l.code)}
+        />
+      ))}
     </div>
   );
 }

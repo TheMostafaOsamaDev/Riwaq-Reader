@@ -86,6 +86,7 @@ export function DownloadRangeDialog({ open, ...props }: Props) {
   if (layout === "mobile") {
     return (
       <MobileSheet
+        overShell
         theme={theme}
         open={shown}
         onClose={onCancel}

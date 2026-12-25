@@ -20,6 +20,21 @@ const PILLS: { key: LibraryTab; label: MsgKey }[] = [
   { key: "favorites", label: "sidebar.favorites" },
 ];
 
+/** The colours filterPills.css draws a row of pills with. */
+export function pillVars(theme: Theme): React.CSSProperties {
+  return {
+    "--lp-ink": theme.ink,
+    "--lp-paper": theme.paper,
+    "--lp-fill": theme.chrome,
+    "--lp-hover": theme.chromeHover,
+    "--lp-rule": theme.rule,
+    "--lp-rule-strong": theme.ruleStrong,
+    "--lp-accent": ACCENT,
+    "--lp-count": withAlpha(theme.ink, 0.12),
+    "--lp-count-on": withAlpha(theme.paper, 0.2),
+  } as React.CSSProperties;
+}
+
 export function FilterPills({
   theme,
   tab,
@@ -41,19 +56,7 @@ export function FilterPills({
     <fieldset
       className="lib-pills"
       aria-label={tr("library.filterBooks")}
-      style={
-        {
-          "--lp-ink": theme.ink,
-          "--lp-paper": theme.paper,
-          "--lp-fill": theme.chrome,
-          "--lp-hover": theme.chromeHover,
-          "--lp-rule": theme.rule,
-          "--lp-rule-strong": theme.ruleStrong,
-          "--lp-accent": ACCENT,
-          "--lp-count": withAlpha(theme.ink, 0.12),
-          "--lp-count-on": withAlpha(theme.paper, 0.2),
-        } as React.CSSProperties
-      }
+      style={pillVars(theme)}
     >
       {PILLS.map(({ key, label }, i) => (
         <Fragment key={key}>

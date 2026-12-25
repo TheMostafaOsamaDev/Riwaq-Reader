@@ -8,7 +8,9 @@ import { useMemo } from "react";
 import { useI18n } from "../i18n/useI18n";
 import { pickDescription } from "../sources/description";
 import { languageName, useSiteFilter } from "../sources/filter";
+import { setSearchLanguage } from "../sources/globalSearch";
 import { listSources } from "../sources/registry";
+import { goStoreSearch } from "../store/navigation";
 import type { SourceMetadata } from "../sources/types";
 import {
   FONT_SERIF_DISPLAY,
@@ -19,7 +21,8 @@ import {
 } from "../styles/tokens";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
-import { SiteFilterBar } from "./SiteFilterBar";
+import { NovelSearchField } from "./search/NovelSearchField";
+import { LanguageChips } from "./SiteFilterBar";
 import { SourceIcon } from "./SourceIcon";
 
 interface Props {
@@ -44,8 +47,8 @@ export function SourcesListView({
   const isMobile = layout === "mobile";
   const { tr } = useI18n();
   const sources = useMemo(() => listSources(), []);
-  // Live filter over the installed sources by name / URL / description,
-  // and by language once one is chosen.
+  // The language choice narrows the cards; the box above them searches every
+  // website for a novel. (⌘K still finds a website by name.)
   const filter = useSiteFilter(sources);
   const filtered = sources.filter(filter.matches);
 
@@ -111,11 +114,24 @@ export function SourcesListView({
       </div>
 
       {sources.length > 0 && (
-        <SiteFilterBar
-          theme={theme}
-          filter={filter}
-          placeholder={tr("store.filterWebsites")}
-        />
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            flexWrap: "wrap",
+            marginBottom: 22,
+          }}
+        >
+          <NovelSearchField
+            theme={theme}
+            onSearch={(query) => {
+              setSearchLanguage(filter.language);
+              goStoreSearch(query);
+            }}
+          />
+          <LanguageChips theme={theme} filter={filter} />
+        </div>
       )}
 
       {sources.length === 0 ? (
@@ -128,17 +144,6 @@ export function SourcesListView({
           }}
         >
           {tr("store.noSources")}
-        </div>
-      ) : filtered.length === 0 ? (
-        <div
-          style={{
-            padding: 40,
-            color: theme.muted,
-            textAlign: "center",
-            fontSize: 13,
-          }}
-        >
-          {tr("store.noMatchingWebsites", { query: filter.query.trim() })}
         </div>
       ) : (
         <div
