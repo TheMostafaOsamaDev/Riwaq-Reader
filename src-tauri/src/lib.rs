@@ -125,6 +125,7 @@ pub fn run() {
             notify::start_task_service,
             notify::stop_task_service,
             archive::stage_import_file,
+            archive::cancel_stage,
             archive::zip_entries,
             archive::zip_read_texts,
             archive::zip_extract,

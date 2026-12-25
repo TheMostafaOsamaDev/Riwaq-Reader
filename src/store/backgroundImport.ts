@@ -139,7 +139,7 @@ export function onLibraryChanged(fn: () => void): () => void {
   };
 }
 
-function notifyLibraryChanged(): void {
+export function notifyLibraryChanged(): void {
   for (const fn of libraryListeners) {
     try {
       fn();
@@ -195,6 +195,13 @@ export function isBackgroundImportBusy(): boolean {
 /** Hide the in-progress toast. The import carries on. */
 export function hideBackgroundImport(): void {
   if (view.kind === "working") setView({ ...view, hidden: true });
+}
+
+/** Report a run that happened elsewhere (the phone's import sheet, when it
+ *  was hidden before the run ended) with the same toast. */
+export function showImportResult(result: BackgroundImportResult): void {
+  resultSeq += 1;
+  setView({ kind: "result", seq: resultSeq, result, waiting: queuedFiles() });
 }
 
 /** Dismiss a result. A no-op for anything else, so a toast timer firing

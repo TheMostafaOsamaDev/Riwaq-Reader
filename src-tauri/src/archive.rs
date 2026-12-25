@@ -22,6 +22,7 @@
 //
 // Commands:
 //   stage_import_file — stream a picked file into app-data, sniffing format
+//   cancel_stage      — stop a stage_import_file that is still copying
 //   zip_entries       — list entry names in a staged archive
 //   zip_read_texts    — batch-read entries as UTF-8 text
 //   zip_extract       — batch-extract entries straight to disk
@@ -33,9 +34,12 @@
 // All caller-supplied paths are relative to the app-data dir and are
 // resolved through `resolve()`, which refuses anything that escapes it.
 
+use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
@@ -193,6 +197,58 @@ fn sniff_zip_entries(path: &Path) -> Option<String> {
     is_docx.then(|| "docx".into())
 }
 
+// ── stopping a copy ─────────────────────────────────────────────────────────
+
+/// Copies in progress, by token, each with the flag that stops it.
+static LIVE_COPIES: LazyLock<Mutex<HashMap<String, Arc<AtomicBool>>>> =
+    LazyLock::new(Default::default);
+
+/// A copy's entry in `LIVE_COPIES`, removed however the copy ends.
+struct LiveCopy {
+    token: String,
+    stop: Arc<AtomicBool>,
+}
+
+impl LiveCopy {
+    fn start(token: &str) -> Self {
+        let stop = Arc::new(AtomicBool::new(false));
+        LIVE_COPIES
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(token.to_string(), stop.clone());
+        Self {
+            token: token.to_string(),
+            stop,
+        }
+    }
+
+    fn stopped(&self) -> bool {
+        self.stop.load(Ordering::Relaxed)
+    }
+}
+
+impl Drop for LiveCopy {
+    fn drop(&mut self) {
+        LIVE_COPIES
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&self.token);
+    }
+}
+
+/// Stop the copy running under `token`. Nothing to do when it already ended;
+/// the caller checks for that itself and deletes whatever was written.
+#[tauri::command]
+pub fn cancel_stage(token: String) {
+    if let Some(stop) = LIVE_COPIES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&token)
+    {
+        stop.store(true, Ordering::Relaxed);
+    }
+}
+
 // ── commands ───────────────────────────────────────────────────────────────
 
 /// Stream a picked file into `dest` (relative to app-data) without the bytes
@@ -210,6 +266,7 @@ pub async fn stage_import_file<R: Runtime>(
     token: String,
 ) -> Result<StagedFile, String> {
     let dest_path = resolve(&app, &dest)?;
+    let live = LiveCopy::start(&token);
     let file_path: FilePath = src
         .parse()
         .map_err(|_| format!("unrecognised source path: {src}"))?;
@@ -242,6 +299,9 @@ pub async fn stage_import_file<R: Runtime>(
         let mut hasher = Sha256::new();
 
         loop {
+            if live.stopped() {
+                return Err("import stopped".to_string());
+            }
             let n = reader
                 .read(&mut buf)
                 .map_err(|e| format!("read failed: {e}"))?;
@@ -585,6 +645,28 @@ mod tests {
         head.resize(EPUB_MIMETYPE_OFFSET, 0);
         head.extend_from_slice(EPUB_MIMETYPE);
         assert_eq!(sniff_format(&head, None), "epub");
+    }
+
+    #[test]
+    fn cancel_stops_only_its_own_copy() {
+        let a = LiveCopy::start("cancel-a");
+        let b = LiveCopy::start("cancel-b");
+        cancel_stage("cancel-a".into());
+        cancel_stage("no-such-copy".into());
+        assert!(a.stopped());
+        assert!(!b.stopped());
+        drop(a);
+        assert!(!LIVE_COPIES.lock().unwrap().contains_key("cancel-a"));
+    }
+
+    /// The hardware path must give the same answer as the portable one: these
+    /// hashes are stored in every library and matched against new files.
+    #[test]
+    fn sha256_known_answer() {
+        assert_eq!(
+            format!("{:x}", Sha256::digest(b"abc")),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
     }
 
     #[test]

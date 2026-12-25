@@ -16,6 +16,7 @@ import {
 import { Spinner } from "../Spinner";
 import { useImportIndicator } from "../../store/importIndicator";
 import { setMinimized } from "../../store/importProgress";
+import { getImportSheet, openImportSheet } from "../../store/importSheet";
 import type { Theme } from "../../styles/tokens";
 import { useI18n } from "../../i18n/useI18n";
 import { flowInput, useAndroidUpdateSelect } from "../../store/androidUpdate";
@@ -72,6 +73,11 @@ export function MobileBottomNav(props: MobileBottomNavProps) {
   }
 }
 
+function showRunningImport() {
+  if (getImportSheet().running) openImportSheet();
+  else setMinimized(false);
+}
+
 export interface NavFabButtonProps {
   theme: Theme;
   importing: boolean;
@@ -97,9 +103,10 @@ export function NavFabButton({
   // affordance. Sits flush with the bar rather than protruding above it.
   //
   // While an import runs this is the *only* progress indicator in the app,
-  // so it stays tappable: a tap re-opens the stepper modal instead of the
-  // file picker. `useImportIndicator` also picks up Store imports, which
-  // never reach this component's `importing` prop.
+  // so it stays tappable: a tap opens what is being imported (the sheet, or
+  // the stepper for a Store book) instead of the choice of files.
+  // `useImportIndicator` also picks up Store imports, which never reach this
+  // component's `importing` prop.
   const { tr } = useI18n();
   const ind = useImportIndicator(importing);
   const details = ind.action === "details";
@@ -110,7 +117,7 @@ export function NavFabButton({
       : tr("library.importEpub");
   return (
     <button
-      onClick={details ? () => setMinimized(false) : onClick}
+      onClick={details ? showRunningImport : onClick}
       disabled={ind.action === "none"}
       aria-label={label}
       aria-busy={ind.busy || undefined}

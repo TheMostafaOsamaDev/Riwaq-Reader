@@ -29,6 +29,7 @@ import { DesktopReader } from "./components/DesktopReader";
 import { DropOverlay } from "./components/DropOverlay";
 import { ImportProgress } from "./components/ImportProgress";
 import { BackgroundImportToast } from "./components/BackgroundImportToast";
+import { ImportSheet } from "./components/importSheet/ImportSheet";
 import { Library } from "./components/library/Library";
 import { Lightbox } from "./components/Lightbox";
 import { MobileReader } from "./components/MobileReader";
@@ -1765,6 +1766,11 @@ function App() {
           layout={isMobile ? "mobile" : "desktop"}
           onOpenBook={(id) => void openBook(id)}
         />
+        {/* Adding books on the phone. Here rather than in the library, so the
+            run's sheet outlives it. */}
+        {isMobile && (
+          <ImportSheet theme={theme} onOpenBook={(id) => void openBook(id)} />
+        )}
         {/* Image lightbox — opens when a chapter image is tapped, anywhere. */}
         <Lightbox
           src={lightbox.src}
