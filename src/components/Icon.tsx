@@ -23,9 +23,11 @@ export const ICONS = {
   alignCenter: "M21 6H3M17 12H7M19 18H5",
   alignRight: "M21 6H3M21 12H9M21 18H7",
   alignJustify: "M3 6h18M3 12h18M3 18h18",
-  grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  // Drawn in parts, so the sidebar can move them (sidebar.css): this one,
+  // `layers`, `globe` and `download`.
+  grid: ["M3 3h7v7H3z", "M14 3h7v7h-7z", "M3 14h7v7H3z", "M14 14h7v7h-7z"],
   book: "M12 6.5C10.5 5 7.5 4.5 4 5v13c3.5-.5 6.5 0 8 1.5 1.5-1.5 4.5-2 8-1.5V5c-3.5-.5-6.5 0-8 1.5zM12 6.5V20",
-  layers: "M12 2 2 7l10 5 10-5-10-5zM2 12l10 5 10-5M2 17l10 5 10-5",
+  layers: ["M12 2 2 7l10 5 10-5-10-5z", "M2 12l10 5 10-5", "M2 17l10 5 10-5"],
   highlight: "M4 19h16M5 15l5-5 7 7-5 5H5v-7zM13 5l5 5",
   search: "M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.35-4.35",
   arrowL: "M15 18l-6-6 6-6",
@@ -76,7 +78,9 @@ export const ICONS = {
   externalLink:
     "M15 3h6v6M10 14L21 3M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6",
   retry: "M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7",
-  download: "M12 3v12M7 10l5 5 5-5M4 21h16",
+  download: ["M12 3v12M7 10l5 5 5-5", "M4 21h16"],
+  /** Something needs the reader: for inside a ring (cf. `alert`). */
+  bang: "M12 6v8M12 18.5h.01",
   // Read aloud: speed (a dial) and voices (a waveform).
   gauge: "M4 17a8 8 0 1 1 16 0M12 17l4-5",
   waveform: "M4 11v2M8 8v8M12 5v14M16 8v8M20 11v2",
@@ -89,6 +93,10 @@ export const ICONS = {
   pencil: "M4 20l4-1 11-11-3-3L5 16l-1 4z",
   info: "M12 22a10 10 0 100-20 10 10 0 000 20zM12 7v7M12 17h.01",
   doc: "M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9zM14 3v6h6M9 13h6M9 17h6",
+  /** General settings. */
+  sliders:
+    "M3 8h9.4M17.6 8H21M3 16h3.4M11.6 16H21M12.4 8a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0-5.2 0M6.4 16a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0-5.2 0",
+  archive: "M3 4h18v5H3zM5 9v11h14V9M10 13h4",
   slider: "M3 12h6M15 12h6M10 12a2 2 0 1 0 4 0 2 2 0 1 0 -4 0",
   // Local storage — the "downloaded / on device" marker in the chapter list.
   // Card body then the contact pins; the pins must stay a separate subpath so
@@ -109,8 +117,10 @@ export const ICONS = {
     "M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6",
   more: "M12 5h.01M12 12h.01M12 19h.01",
   bookmark: "M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z",
-  globe:
-    "M12 22a10 10 0 100-20 10 10 0 000 20zM2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z",
+  globe: [
+    "M12 22a10 10 0 100-20 10 10 0 000 20zM2 12h20",
+    "M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z",
+  ],
   settings:
     "M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z",
 } as const;

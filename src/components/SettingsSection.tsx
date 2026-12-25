@@ -88,9 +88,9 @@ export const CATEGORY_META: Record<
     icon: "headphones",
     labelKey: "settings.section.readAloud",
   },
-  general: { icon: "settings", labelKey: "settings.section.general" },
+  general: { icon: "sliders", labelKey: "settings.section.general" },
   downloads: { icon: "download", labelKey: "settings.section.downloads" },
-  backup: { icon: "doc", labelKey: "settings.section.backup" },
+  backup: { icon: "archive", labelKey: "settings.section.backup" },
   about: { icon: "info", labelKey: "settings.section.about" },
 };
 

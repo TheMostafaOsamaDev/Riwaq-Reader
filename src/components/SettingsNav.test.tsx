@@ -22,7 +22,7 @@ function Shell() {
     <>
       <aside>
         <SettingsSearchBox theme={theme} />
-        <SettingsNav theme={theme} />
+        <SettingsNav />
       </aside>
       <main>
         <SettingsPage
