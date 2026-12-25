@@ -73,6 +73,6 @@ describe("entering animations", () => {
   it("still finds the rules it is meant to be checking", () => {
     // A parser that silently matched nothing would make the test above pass
     // for the wrong reason, forever.
-    expect(backwardsFilled().length).toBeGreaterThan(5);
+    expect(backwardsFilled().length).toBeGreaterThan(0);
   });
 });

@@ -13,6 +13,9 @@ import {
   scrimUnder,
 } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
+import { Dialog } from "./Dialog";
+import { EASE, MOTION } from "../styles/motion";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 
 interface Props {
   theme: Theme;
@@ -29,12 +32,11 @@ interface Props {
   onRescanCover: () => Promise<void> | void;
 }
 
-// Match the context-menu's enter/exit so the two surfaces feel like they
-// belong to the same family.
-const ENTER_MS = 260;
-const EXIT_MS = 200;
-const ENTER_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
-const EXIT_EASE = "cubic-bezier(0.4, 0, 1, 1)";
+// The phone's full-screen page; the desktop dialog moves with styles/pop.ts.
+const ENTER_MS = MOTION.med;
+const EXIT_MS = MOTION.fast;
+const ENTER_EASE = EASE.enter;
+const EXIT_EASE = EASE.exit;
 
 export function EditBookModal({
   theme,
@@ -79,9 +81,8 @@ export function EditBookModal({
 
   const requestClose = useCallback(() => {
     if (leaving) return;
-    // Desktop modal doesn't have a slide-out — closing should be immediate so
-    // we don't introduce a 200ms blank delay before unmount. Touch path needs
-    // the delay so the slide-down animation finishes before onClose fires.
+    // The desktop dialog plays its own way out (styles/pop.ts). The touch
+    // page has to slide away before it unmounts.
     if (!isTouch) {
       onClose();
       return;
@@ -90,14 +91,8 @@ export function EditBookModal({
     window.setTimeout(() => onClose(), EXIT_MS);
   }, [isTouch, leaving, onClose]);
 
-  // Esc closes via the slide-out so the page doesn't snap shut.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") requestClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [requestClose]);
+  // The desktop dialog has its own.
+  useEscapeKey(isTouch, requestClose);
 
   const submit = async () => {
     if (saving) return;
@@ -139,194 +134,168 @@ export function EditBookModal({
 
   // Desktop / hover-capable: original centered modal.
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={tr("dialog.editBook.ariaLabel")}
-      onClick={requestClose}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: Z.modal,
-        background: "rgba(0,0,0,0.45)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 24,
-        fontFamily: FONT_STACKS.sans,
-      }}
+    <Dialog
+      theme={theme}
+      zIndex={Z.modal}
+      onClose={requestClose}
+      width={720}
+      label={tr("dialog.editBook.ariaLabel")}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
         style={{
-          width: "min(720px, 100%)",
-          maxHeight: "90vh",
-          background: theme.bg,
-          color: theme.ink,
-          borderRadius: 14,
-          boxShadow: "0 24px 64px rgba(0,0,0,0.35)",
+          padding: "16px 20px",
+          borderBottom: `0.5px solid ${theme.rule}`,
           display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-          border: `0.5px solid ${theme.rule}`,
+          alignItems: "center",
+          justifyContent: "space-between",
         }}
       >
-        <div
-          style={{
-            padding: "16px 20px",
-            borderBottom: `0.5px solid ${theme.rule}`,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <div>
-            <div
-              style={{
-                fontFamily: FONT_SERIF_DISPLAY,
-                fontSize: 18,
-                color: theme.ink,
-              }}
-            >
-              {tr("dialog.editBook.title")}
-            </div>
-            <div style={{ fontSize: 11, color: theme.muted, marginTop: 2 }}>
-              {tr("dialog.editBook.subtitle")}
-            </div>
-          </div>
-          <button
-            onClick={requestClose}
-            aria-label={tr("common.close")}
+        <div>
+          <div
             style={{
-              width: 28,
-              height: 28,
-              border: "none",
-              background: "transparent",
-              color: theme.chromeInk,
-              borderRadius: 6,
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
+              fontFamily: FONT_SERIF_DISPLAY,
+              fontSize: 18,
+              color: theme.ink,
             }}
           >
-            <Icon name="close" size={14} />
-          </button>
-        </div>
-
-        <div
-          style={{
-            flex: 1,
-            overflowY: "auto",
-            padding: 20,
-            display: "grid",
-            gridTemplateColumns: "auto 1fr",
-            gap: 24,
-            alignItems: "start",
-          }}
-        >
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <BookCover
-              title={book.title}
-              author={book.author}
-              palette={paletteForId(book.id)}
-              size="md"
-              src={coverSrc}
-            />
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <Button
-                theme={theme}
-                variant="outline"
-                size="sm"
-                onClick={() => onSetCover()}
-              >
-                {tr("dialog.editBook.replaceCover")}
-              </Button>
-              <Button
-                theme={theme}
-                variant="outline"
-                size="sm"
-                onClick={() => onRescanCover()}
-              >
-                {tr("dialog.editBook.rescanCover")}
-              </Button>
-            </div>
+            {tr("dialog.editBook.title")}
           </div>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <FieldLabel theme={theme}>
-              {tr("dialog.editBook.fieldTitle")}
-            </FieldLabel>
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              style={textInput(theme)}
-            />
-
-            <FieldLabel theme={theme}>
-              {tr("dialog.editBook.fieldAuthor")}
-            </FieldLabel>
-            <input
-              value={author}
-              onChange={(e) => setAuthor(e.target.value)}
-              style={textInput(theme)}
-            />
-
-            <FieldLabel theme={theme}>
-              {tr("dialog.editBook.fieldDescription")}
-            </FieldLabel>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={6}
-              style={{
-                ...textInput(theme),
-                resize: "vertical",
-                minHeight: 100,
-                fontFamily: FONT_STACKS.sans,
-              }}
-            />
+          <div style={{ fontSize: 11, color: theme.muted, marginTop: 2 }}>
+            {tr("dialog.editBook.subtitle")}
           </div>
         </div>
-
-        <div
+        <button
+          onClick={requestClose}
+          aria-label={tr("common.close")}
           style={{
-            padding: "12px 20px",
-            borderTop: `0.5px solid ${theme.rule}`,
+            width: 28,
+            height: 28,
+            border: "none",
+            background: "transparent",
+            color: theme.chromeInk,
+            borderRadius: 6,
+            cursor: "pointer",
             display: "flex",
             alignItems: "center",
-            gap: 8,
+            justifyContent: "center",
           }}
         >
-          <Button
-            theme={theme}
-            variant="destructive"
-            size="sm"
-            onClick={() => void onDelete()}
-          >
-            {tr("library.removeFromLibrary")}
-          </Button>
-          <div style={{ flex: 1 }} />
-          <Button
-            theme={theme}
-            variant="outline"
-            size="sm"
-            onClick={requestClose}
-          >
-            {tr("common.cancel")}
-          </Button>
-          <Button
-            theme={theme}
-            variant="primary"
-            size="sm"
-            onClick={submit}
-            disabled={saving}
-          >
-            {saving ? tr("common.saving") : tr("common.save")}
-          </Button>
+          <Icon name="close" size={14} />
+        </button>
+      </div>
+
+      <div
+        style={{
+          flex: 1,
+          overflowY: "auto",
+          padding: 20,
+          display: "grid",
+          gridTemplateColumns: "auto 1fr",
+          gap: 24,
+          alignItems: "start",
+        }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <BookCover
+            title={book.title}
+            author={book.author}
+            palette={paletteForId(book.id)}
+            size="md"
+            src={coverSrc}
+          />
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <Button
+              theme={theme}
+              variant="outline"
+              size="sm"
+              onClick={() => onSetCover()}
+            >
+              {tr("dialog.editBook.replaceCover")}
+            </Button>
+            <Button
+              theme={theme}
+              variant="outline"
+              size="sm"
+              onClick={() => onRescanCover()}
+            >
+              {tr("dialog.editBook.rescanCover")}
+            </Button>
+          </div>
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <FieldLabel theme={theme}>
+            {tr("dialog.editBook.fieldTitle")}
+          </FieldLabel>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            style={textInput(theme)}
+          />
+
+          <FieldLabel theme={theme}>
+            {tr("dialog.editBook.fieldAuthor")}
+          </FieldLabel>
+          <input
+            value={author}
+            onChange={(e) => setAuthor(e.target.value)}
+            style={textInput(theme)}
+          />
+
+          <FieldLabel theme={theme}>
+            {tr("dialog.editBook.fieldDescription")}
+          </FieldLabel>
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={6}
+            style={{
+              ...textInput(theme),
+              resize: "vertical",
+              minHeight: 100,
+              fontFamily: FONT_STACKS.sans,
+            }}
+          />
         </div>
       </div>
-    </div>
+
+      <div
+        style={{
+          padding: "12px 20px",
+          borderTop: `0.5px solid ${theme.rule}`,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+        }}
+      >
+        <Button
+          theme={theme}
+          variant="destructive"
+          size="sm"
+          onClick={() => void onDelete()}
+        >
+          {tr("library.removeFromLibrary")}
+        </Button>
+        <div style={{ flex: 1 }} />
+        <Button
+          theme={theme}
+          variant="outline"
+          size="sm"
+          onClick={requestClose}
+        >
+          {tr("common.cancel")}
+        </Button>
+        <Button
+          theme={theme}
+          variant="primary"
+          size="sm"
+          onClick={submit}
+          disabled={saving}
+        >
+          {saving ? tr("common.saving") : tr("common.save")}
+        </Button>
+      </div>
+    </Dialog>
   );
 }
 

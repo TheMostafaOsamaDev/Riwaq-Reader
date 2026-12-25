@@ -40,8 +40,6 @@ export type LibraryView =
   | { kind: "shelf" }
   | { kind: "store"; page?: StorePage }
   | { kind: "shelves" }
-  // The phone's Downloads tab: a page of the home shell, with the bottom bar.
-  // The desktop shows downloads as an overlay ({ kind: "downloads" } below).
   | { kind: "downloads" }
   | { kind: "shelfDetail"; shelfId: string }
   | {
@@ -69,7 +67,6 @@ export type BaseLocation =
 /** A layer rendered on top of the base without replacing it. */
 export type Overlay =
   | { kind: "stream"; sourceId: string; novelUrl: string; chapterId?: number }
-  | { kind: "downloads" }
   // The phone library's search. In history so the system back gesture
   // closes it, as it does every other layer.
   | { kind: "search" };

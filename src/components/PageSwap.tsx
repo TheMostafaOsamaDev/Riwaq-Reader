@@ -55,8 +55,6 @@ const MS = {
 const OUT_MS = 90;
 /** Going back: eases off as well as in. EASE.enter covers most of the way at
  *  once, right for a page arriving and abrupt for one leaving. */
-const BACK_CURVE = "cubic-bezier(0.3, 0, 0.3, 1)";
-const MAIN_CURVE = "cubic-bezier(0.22, 0.8, 0.2, 1)";
 
 export function PageSwap({
   layout,
@@ -250,7 +248,7 @@ function slotStyles(
         opacity: running ? 1 : 0,
         transform: running ? "none" : `scale(${phone ? 0.94 : 0.985})`,
         transition: ease(
-          `opacity ${ms - wait}ms ${MAIN_CURVE} ${wait}ms, transform ${ms}ms ${MAIN_CURVE}`,
+          `opacity ${ms - wait}ms ${EASE.settle} ${wait}ms, transform ${ms}ms ${EASE.settle}`,
         ),
       },
     };
@@ -259,7 +257,7 @@ function slotStyles(
   const back = mode === "back";
   // Leaving is quicker than arriving: the reader has finished with the page.
   const ms = MS[layout][back ? "back" : "sub"];
-  const curve = back ? BACK_CURVE : EASE.enter;
+  const curve = back ? EASE.leave : EASE.enter;
   // "Open" is the deeper page on top, the other stepped back.
   const open = back ? !running : running;
   const upper: CSSProperties = {

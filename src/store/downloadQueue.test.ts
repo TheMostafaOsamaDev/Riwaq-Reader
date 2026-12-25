@@ -49,7 +49,7 @@ vi.mock("./sourceLibrary", () => ({
 import {
   __resetQueueForTests,
   cancelJobsForChapters,
-  clearTerminals,
+  clearJobs,
   downloadChapter,
   enqueue,
   getState,
@@ -59,9 +59,9 @@ beforeEach(() => {
   // Synchronous pump, no backoff — these cases assert on queue state right
   // after enqueue() and must not be paced or slept by the new throttle/retry.
   __resetQueueForTests();
-  clearTerminals();
+  clearJobs();
   for (const j of getState().jobs) j.status = "cancelled";
-  clearTerminals();
+  clearJobs();
   snapshot = null;
   source = null;
   writeCalls = 0;

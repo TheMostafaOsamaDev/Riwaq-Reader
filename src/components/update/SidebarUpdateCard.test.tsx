@@ -70,6 +70,7 @@ async function mount(locale: Locale = "en") {
           onImport={noop}
           onImportFolder={noop}
           onOpenQueue={noop}
+          downloadsActive={false}
           onOpenProfile={noop}
           onOpenSettings={noop}
           profileActive={false}

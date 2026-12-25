@@ -12,6 +12,8 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ComponentProps,
+  type RefObject,
 } from "react";
 import {
   ACCENT,
@@ -29,6 +31,9 @@ import { ScrollArea } from "./ScrollArea";
 import { useSheet } from "./sheet/SheetContext";
 import { useI18n } from "../i18n/useI18n";
 import type { MsgKey } from "../i18n";
+import { useEscapeKey } from "../hooks/useEscapeKey";
+import { useOutsidePress } from "../hooks/useOutsidePress";
+import { usePop } from "../styles/pop";
 
 const GROUP_KEY: Record<FontGroup, MsgKey> = {
   naskh: "settings.fontGroup.naskh",
@@ -241,24 +246,9 @@ export function FontSelect({
     return () => cancelAnimationFrame(raf);
   }, [open, sheet]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      // Claim the key: Esc closes this list, not the sheet around it.
-      e.preventDefault();
-      close();
-    };
-    const onDown = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) close();
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onDown);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onDown);
-    };
-  }, [open, close]);
+  // Esc closes this list, not the sheet around it.
+  useEscapeKey(open, close);
+  useOutsidePress(open, ref, close);
 
   const groups = FONT_GROUP_ORDER.map(
     (g) => [g, READING_FONTS.filter((f) => f.group === g)] as const,
@@ -303,7 +293,7 @@ export function FontSelect({
       </button>
 
       {open && (
-        <ScrollArea
+        <Popover
           alwaysVisible
           ref={popoverRef}
           color={theme.muted}
@@ -367,8 +357,18 @@ export function FontSelect({
               </div>
             ))}
           </div>
-        </ScrollArea>
+        </Popover>
       )}
     </div>
   );
+}
+
+/** The open list. Its own component so that it exists only while open. */
+function Popover(
+  props: ComponentProps<typeof ScrollArea> & {
+    ref: RefObject<HTMLDivElement | null>;
+  },
+) {
+  usePop(props.ref, "menu");
+  return <ScrollArea {...props} />;
 }

@@ -3,13 +3,14 @@ import { type ReactNode, useRef } from "react";
 import { useArmed } from "../../hooks/useArmed";
 import { useI18n } from "../../i18n/useI18n";
 import { parseReleaseNotes } from "../../store/releaseNotes";
-import { FONT_STACKS, type Theme, TOUCH_TARGET_MIN } from "../../styles/tokens";
+import { type Theme, TOUCH_TARGET_MIN } from "../../styles/tokens";
 import { AnimatedDialog } from "../AnimatedDialog";
 import { Button } from "../Button";
 import { MobileSheet } from "../MobileSheet";
 import { NotesView } from "./NotesView";
 import { useDialogKeys } from "./parts";
 import { StoryPages } from "./StoryPages";
+import { dialogCard } from "../../styles/surfaces";
 
 // The bundled value is raw JSON: validate it once, and only trust it when it
 // describes the version actually running.
@@ -118,19 +119,7 @@ function WhatsNewDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="whats-new-title"
-        style={{
-          width: "min(560px, calc(100vw - 32px))",
-          maxHeight: "min(80vh, 720px)",
-          display: "flex",
-          flexDirection: "column",
-          background: theme.bg,
-          color: theme.ink,
-          borderRadius: 14,
-          boxShadow: "0 24px 64px rgba(0,0,0,0.35)",
-          border: `0.5px solid ${theme.rule}`,
-          overflow: "hidden",
-          fontFamily: FONT_STACKS.sans,
-        }}
+        style={{ ...dialogCard(theme, 560), maxHeight: "min(80vh, 720px)" }}
       >
         <div style={{ padding: "20px 22px 12px", flex: "none" }}>
           <h2

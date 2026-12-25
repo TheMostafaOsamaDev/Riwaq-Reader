@@ -20,8 +20,8 @@ export interface LayoutProps {
   searchOpen: boolean;
   onOpenSearch: () => void;
   onCloseSearch: () => void;
-  /** Phone: the Downloads tab is open (a page of the shell, not a sheet). */
-  downloadsTab: boolean;
+  /** The Downloads page is open. */
+  downloadsOpen: boolean;
   /** The Settings page, when it is open. On the phone it is within the
    *  Profile tab. */
   settingsTab: ReactNode;

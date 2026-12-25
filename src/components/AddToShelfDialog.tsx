@@ -10,13 +10,10 @@ import { VirtualList } from "./VirtualList";
 import { paletteForId } from "../store/palette";
 import { isOnShelf } from "../store/shelfLogic";
 import type { BookIndexEntry } from "../store/library";
-import {
-  FONT_SERIF_DISPLAY,
-  FONT_STACKS,
-  titleFontFor,
-  type Theme,
-} from "../styles/tokens";
+import { FONT_SERIF_DISPLAY, titleFontFor, type Theme } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
+import { dialogCard } from "../styles/surfaces";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 
 interface Props {
   theme: Theme;
@@ -46,12 +43,8 @@ export function AddToShelfDialog({
 
   useEffect(() => {
     inputRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
+  useEscapeKey(true, onClose);
 
   const q = query.trim().toLowerCase();
   const filtered = useMemo(
@@ -86,17 +79,8 @@ export function AddToShelfDialog({
       aria-modal="true"
       aria-labelledby="add-to-shelf-title"
       style={{
-        width: "min(440px, calc(100vw - 32px))",
+        ...dialogCard(theme, 440),
         maxHeight: "min(620px, calc(100vh - 32px))",
-        background: theme.bg,
-        color: theme.ink,
-        borderRadius: 14,
-        border: `0.5px solid ${theme.rule}`,
-        boxShadow: "0 24px 64px rgba(0,0,0,0.35)",
-        fontFamily: FONT_STACKS.sans,
-        display: "flex",
-        flexDirection: "column",
-        overflow: "hidden",
       }}
     >
       {/* Header */}

@@ -11,15 +11,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
-import {
-  FONT_SERIF_DISPLAY,
-  FONT_STACKS,
-  type Theme,
-  Z,
-} from "../styles/tokens";
+import { FONT_SERIF_DISPLAY, type Theme, Z } from "../styles/tokens";
 import { enqueueConversion } from "../store/downloadQueue";
 import { readSnapshot, type SourceSnapshot } from "../store/sourceLibrary";
 import { useI18n } from "../i18n/useI18n";
+import { Dialog } from "./Dialog";
 
 type ConvertMode = "single" | "per-volume";
 
@@ -97,211 +93,190 @@ export function SaveAsOfflineBookDialog({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="save-offline-heading"
-      onClick={onCancel}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: Z.menuDialog,
-        background: "rgba(0,0,0,0.45)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: isMobile ? 0 : 24,
-        fontFamily: FONT_STACKS.sans,
-      }}
+    <Dialog
+      theme={theme}
+      zIndex={Z.menuDialog}
+      onClose={onCancel}
+      width={540}
+      labelledBy="save-offline-heading"
+      cardStyle={
+        isMobile
+          ? {
+              width: "100%",
+              height: "100%",
+              maxHeight: "100%",
+              border: 0,
+              borderRadius: 0,
+              paddingTop: "env(safe-area-inset-top, 0px)",
+              paddingBottom: "var(--safe-bottom)",
+              paddingLeft: "env(safe-area-inset-left, 0px)",
+              paddingRight: "env(safe-area-inset-right, 0px)",
+            }
+          : undefined
+      }
     >
       <div
-        onClick={(e) => e.stopPropagation()}
         style={{
-          width: isMobile ? "100%" : "min(540px, 100%)",
-          maxHeight: isMobile ? "100%" : "90vh",
-          height: isMobile ? "100%" : "auto",
-          background: theme.bg,
-          color: theme.ink,
-          borderRadius: isMobile ? 0 : 14,
-          boxShadow: "0 24px 64px rgba(0,0,0,0.35)",
-          border: `0.5px solid ${theme.rule}`,
-          overflow: "hidden",
           display: "flex",
-          flexDirection: "column",
-          ...(isMobile
-            ? {
-                paddingTop: "env(safe-area-inset-top, 0px)",
-                paddingBottom: "var(--safe-bottom)",
-                paddingLeft: "env(safe-area-inset-left, 0px)",
-                paddingRight: "env(safe-area-inset-right, 0px)",
-                boxSizing: "border-box",
-              }
-            : null),
+          alignItems: "center",
+          gap: 12,
+          padding: "16px 18px 14px",
+          borderBottom: `0.5px solid ${theme.rule}`,
         }}
       >
-        <div
+        <button
+          onClick={onCancel}
+          aria-label={tr("common.back")}
           style={{
+            width: 34,
+            height: 34,
+            borderRadius: 17,
+            border: `0.5px solid ${theme.rule}`,
+            background: theme.bg,
+            color: theme.ink,
+            cursor: "pointer",
             display: "flex",
             alignItems: "center",
-            gap: 12,
-            padding: "16px 18px 14px",
-            borderBottom: `0.5px solid ${theme.rule}`,
+            justifyContent: "center",
+            flexShrink: 0,
           }}
         >
-          <button
-            onClick={onCancel}
-            aria-label={tr("common.back")}
+          <Icon name="arrowL" size={16} className="rtl-flip-x" />
+        </button>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h2
+            id="save-offline-heading"
             style={{
-              width: 34,
-              height: 34,
-              borderRadius: 17,
-              border: `0.5px solid ${theme.rule}`,
-              background: theme.bg,
-              color: theme.ink,
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              flexShrink: 0,
+              fontFamily: FONT_SERIF_DISPLAY,
+              fontWeight: 400,
+              fontSize: 22,
+              margin: 0,
+              letterSpacing: "-0.01em",
             }}
           >
-            <Icon name="arrowL" size={16} className="rtl-flip-x" />
-          </button>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <h2
-              id="save-offline-heading"
-              style={{
-                fontFamily: FONT_SERIF_DISPLAY,
-                fontWeight: 400,
-                fontSize: 22,
-                margin: 0,
-                letterSpacing: "-0.01em",
-              }}
-            >
-              {tr("downloads.saveOffline.title")}
-            </h2>
-            <div
-              style={{
-                marginTop: 2,
-                fontSize: 11,
-                color: theme.muted,
-                letterSpacing: "0.04em",
-                textTransform: "uppercase",
-                fontWeight: 500,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {novelTitle}
-            </div>
+            {tr("downloads.saveOffline.title")}
+          </h2>
+          <div
+            style={{
+              marginTop: 2,
+              fontSize: 11,
+              color: theme.muted,
+              letterSpacing: "0.04em",
+              textTransform: "uppercase",
+              fontWeight: 500,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {novelTitle}
           </div>
         </div>
-
-        <div
-          style={{
-            flex: 1,
-            minHeight: 0,
-            overflowY: "auto",
-            padding: "16px 18px 8px",
-            display: "flex",
-            flexDirection: "column",
-            gap: 14,
-          }}
-        >
-          {loading ? (
-            <div
-              style={{
-                padding: "30px 0",
-                textAlign: "center",
-                color: theme.muted,
-                fontSize: 13,
-              }}
-            >
-              {tr("downloads.saveOffline.loading")}
-            </div>
-          ) : !snapshot ? (
-            <div
-              style={{
-                padding: 16,
-                background: "rgba(180,60,60,0.10)",
-                border: "0.5px solid rgba(180,60,60,0.4)",
-                borderRadius: 10,
-                fontSize: 13,
-                lineHeight: 1.5,
-              }}
-            >
-              {tr("downloads.saveOffline.readError")}
-            </div>
-          ) : (
-            <>
-              <p
-                style={{
-                  margin: 0,
-                  fontSize: 13,
-                  lineHeight: 1.55,
-                  color: theme.muted,
-                }}
-              >
-                {tr("downloads.saveOffline.description")}
-              </p>
-
-              <ModeOption
-                theme={theme}
-                title={tr("downloads.saveOffline.singleTitle")}
-                detail={tr("downloads.saveOffline.singleDetail")}
-                selected={mode === "single"}
-                onSelect={() => setMode("single")}
-                disabled={snapshot.volumes.length === 0}
-              />
-              <ModeOption
-                theme={theme}
-                title={tr("downloads.saveOffline.perVolumeTitle")}
-                detail={tr(
-                  stats.volumes === 1
-                    ? "downloads.saveOffline.perVolumeDetailOne"
-                    : "downloads.saveOffline.perVolumeDetailOther",
-                  { n: stats.volumes },
-                )}
-                selected={mode === "per-volume"}
-                onSelect={() => setMode("per-volume")}
-                disabled={snapshot.volumes.length <= 1}
-                disabledReason={
-                  snapshot.volumes.length <= 1
-                    ? tr("downloads.saveOffline.onlyOneVolume")
-                    : undefined
-                }
-              />
-
-              <StatsRow theme={theme} stats={stats} />
-            </>
-          )}
-        </div>
-
-        <div
-          style={{
-            padding: "14px 18px 18px",
-            borderTop: `0.5px solid ${theme.rule}`,
-            display: "flex",
-            justifyContent: "flex-end",
-            gap: 8,
-          }}
-        >
-          <Button theme={theme} variant="ghost" size="sm" onClick={onCancel}>
-            {tr("common.cancel")}
-          </Button>
-          <Button
-            theme={theme}
-            variant="primary"
-            size="sm"
-            disabled={loading || !snapshot}
-            onClick={onSave}
-          >
-            {tr("common.save")}
-          </Button>
-        </div>
       </div>
-    </div>
+
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          padding: "16px 18px 8px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 14,
+        }}
+      >
+        {loading ? (
+          <div
+            style={{
+              padding: "30px 0",
+              textAlign: "center",
+              color: theme.muted,
+              fontSize: 13,
+            }}
+          >
+            {tr("downloads.saveOffline.loading")}
+          </div>
+        ) : !snapshot ? (
+          <div
+            style={{
+              padding: 16,
+              background: "rgba(180,60,60,0.10)",
+              border: "0.5px solid rgba(180,60,60,0.4)",
+              borderRadius: 10,
+              fontSize: 13,
+              lineHeight: 1.5,
+            }}
+          >
+            {tr("downloads.saveOffline.readError")}
+          </div>
+        ) : (
+          <>
+            <p
+              style={{
+                margin: 0,
+                fontSize: 13,
+                lineHeight: 1.55,
+                color: theme.muted,
+              }}
+            >
+              {tr("downloads.saveOffline.description")}
+            </p>
+
+            <ModeOption
+              theme={theme}
+              title={tr("downloads.saveOffline.singleTitle")}
+              detail={tr("downloads.saveOffline.singleDetail")}
+              selected={mode === "single"}
+              onSelect={() => setMode("single")}
+              disabled={snapshot.volumes.length === 0}
+            />
+            <ModeOption
+              theme={theme}
+              title={tr("downloads.saveOffline.perVolumeTitle")}
+              detail={tr(
+                stats.volumes === 1
+                  ? "downloads.saveOffline.perVolumeDetailOne"
+                  : "downloads.saveOffline.perVolumeDetailOther",
+                { n: stats.volumes },
+              )}
+              selected={mode === "per-volume"}
+              onSelect={() => setMode("per-volume")}
+              disabled={snapshot.volumes.length <= 1}
+              disabledReason={
+                snapshot.volumes.length <= 1
+                  ? tr("downloads.saveOffline.onlyOneVolume")
+                  : undefined
+              }
+            />
+
+            <StatsRow theme={theme} stats={stats} />
+          </>
+        )}
+      </div>
+
+      <div
+        style={{
+          padding: "14px 18px 18px",
+          borderTop: `0.5px solid ${theme.rule}`,
+          display: "flex",
+          justifyContent: "flex-end",
+          gap: 8,
+        }}
+      >
+        <Button theme={theme} variant="ghost" size="sm" onClick={onCancel}>
+          {tr("common.cancel")}
+        </Button>
+        <Button
+          theme={theme}
+          variant="primary"
+          size="sm"
+          disabled={loading || !snapshot}
+          onClick={onSave}
+        >
+          {tr("common.save")}
+        </Button>
+      </div>
+    </Dialog>
   );
 }
 

@@ -14,6 +14,8 @@ import { useLoadedExtensions } from "../sources/useExtensions";
 import { SourceIcon } from "./SourceIcon";
 import { useI18n } from "../i18n/useI18n";
 import type { MsgKey } from "../i18n";
+import { Overlay } from "./Dialog";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 
 const RECENT_KEY = "riwaq:recent-searches:v1";
 
@@ -101,12 +103,8 @@ export function SearchOverlay({
 
   useEffect(() => {
     inputRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
+  useEscapeKey(true, onClose);
 
   const q = term.trim().toLowerCase();
   const results = useMemo(
@@ -168,17 +166,13 @@ export function SearchOverlay({
   };
 
   return (
-    <div
-      onClick={onClose}
+    <Overlay
+      zIndex={Z.overlay}
+      onScrimClick={onClose}
       style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: Z.overlay,
         background: dark ? "rgba(0,0,0,0.55)" : "rgba(20,15,8,0.4)",
         backdropFilter: "blur(10px)",
         WebkitBackdropFilter: "blur(10px)",
-        display: "flex",
-        justifyContent: "center",
         alignItems: "flex-start",
         // A phone opens it near the top, under the status bar, leaving the
         // rest of the screen for the keyboard; a desktop window centres it
@@ -186,17 +180,13 @@ export function SearchOverlay({
         padding: isMobile
           ? "calc(env(safe-area-inset-top, 0px) + 10px) 10px 10px"
           : "12vh 20px 20px",
-        animation: "riwaqFadeIn 140ms ease",
       }}
     >
-      <style>{`@keyframes riwaqFadeIn{from{opacity:0}to{opacity:1}}@keyframes riwaqRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}`}</style>
       <div
-        onClick={(e) => e.stopPropagation()}
         style={{
           width: "100%",
           maxWidth: 720,
           fontFamily: FONT_STACKS.sans,
-          animation: "riwaqRise 160ms ease",
           // The whole palette — input AND body — is one opaque `paper` card.
           // The body used to be transparent, which painted `ink`/`muted` text
           // straight onto the blurred library behind the scrim; contrast then
@@ -613,7 +603,7 @@ export function SearchOverlay({
           )}
         </div>
       </div>
-    </div>
+    </Overlay>
   );
 }
 

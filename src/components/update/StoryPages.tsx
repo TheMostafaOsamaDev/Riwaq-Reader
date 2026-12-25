@@ -9,6 +9,7 @@ import { type Theme, TOUCH_TARGET_MIN, Z } from "../../styles/tokens";
 import { Button } from "../Button";
 import { Icon } from "../Icon";
 import { KindTag } from "./NotesView";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 
 export function StoryPages({
   notes,
@@ -32,13 +33,7 @@ export function StoryPages({
     if (armed) fn();
   };
   // Escape leaves the tour, like it leaves any dialog.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onDone();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onDone]);
+  useEscapeKey(true, onDone);
   // Focus into the dialog on mount, onto the primary button: a keyboard or
   // screen-reader user starts inside the tour, not behind it. A key press
   // there is still held off by the arming delay above.

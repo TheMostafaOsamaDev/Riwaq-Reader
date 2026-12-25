@@ -56,13 +56,16 @@ describe("EASE_POINTS", () => {
   // this is what stops one being tuned without the other. Without it the
   // reader's inset animation would drift out of step with the chrome's on the
   // next motion tweak, in a way nothing else would catch.
-  it.each(["enter", "exit"] as const)("matches the CSS curve for %s", (key) => {
-    const nums = EASE[key]
-      .replace(/^cubic-bezier\(|\)$/g, "")
-      .split(",")
-      .map((n) => Number(n.trim()));
-    expect(nums).toEqual([...EASE_POINTS[key]]);
-  });
+  it.each(["enter", "exit", "leave"] as const)(
+    "matches the CSS curve for %s",
+    (key) => {
+      const nums = EASE[key]
+        .replace(/^cubic-bezier\(|\)$/g, "")
+        .split(",")
+        .map((n) => Number(n.trim()));
+      expect(nums).toEqual([...EASE_POINTS[key]]);
+    },
+  );
 });
 
 describe("cubicBezier", () => {

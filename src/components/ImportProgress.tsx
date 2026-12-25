@@ -18,15 +18,10 @@ import {
   useImportProgress,
   type Step,
 } from "../store/importProgress";
-import {
-  ACCENT,
-  FONT_SERIF_DISPLAY,
-  FONT_STACKS,
-  type Theme,
-  Z,
-} from "../styles/tokens";
+import { ACCENT, FONT_SERIF_DISPLAY, type Theme, Z } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
 import { errorLabel, phaseLabel } from "../i18n/statusLabels";
+import { Dialog } from "./Dialog";
 
 interface Props {
   theme: Theme;
@@ -71,17 +66,6 @@ function Modal({ theme }: { theme: Theme }) {
   const onMinimize = () => setMinimized(true);
   const onDismiss = () => dismiss();
 
-  // Esc → minimize while running, dismiss after finish/error.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (state.finishedAt !== null) onDismiss();
-      else onMinimize();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [state.finishedAt]);
-
   const finished = state.finishedAt !== null;
   const errored = state.error !== null;
   const titleText = errored
@@ -91,149 +75,122 @@ function Modal({ theme }: { theme: Theme }) {
       : tr("import.progress.titleImporting");
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="import-progress-title"
-      onClick={() => (finished ? onDismiss() : onMinimize())}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: Z.progress,
-        background: "rgba(0,0,0,0.5)",
-        backdropFilter: "blur(2px)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 24,
-        fontFamily: FONT_STACKS.sans,
-        animation: "import-fade-in 200ms ease-out",
-      }}
+    <Dialog
+      theme={theme}
+      zIndex={Z.progress}
+      // While it runs, out of the way; afterwards, gone.
+      onClose={finished ? onDismiss : onMinimize}
+      width={440}
+      labelledBy="import-progress-title"
     >
+      {/* Header */}
       <div
-        onClick={(e) => e.stopPropagation()}
         style={{
-          width: "min(440px, 100%)",
-          background: theme.bg,
-          color: theme.ink,
-          borderRadius: 16,
-          border: `0.5px solid ${theme.rule}`,
-          boxShadow: "0 28px 80px rgba(0,0,0,0.45)",
-          overflow: "hidden",
-          animation: "import-modal-in 320ms cubic-bezier(0.22, 1, 0.36, 1)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "18px 20px 4px",
         }}
       >
-        {/* Header */}
         <div
+          id="import-progress-title"
           style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "18px 20px 4px",
+            fontFamily: FONT_SERIF_DISPLAY,
+            fontSize: 19,
+            color: theme.ink,
+            letterSpacing: "-0.01em",
           }}
         >
-          <div
-            id="import-progress-title"
-            style={{
-              fontFamily: FONT_SERIF_DISPLAY,
-              fontSize: 19,
-              color: theme.ink,
-              letterSpacing: "-0.01em",
-            }}
-          >
-            {titleText}
-          </div>
-          <button
-            onClick={finished ? onDismiss : onMinimize}
-            aria-label={
-              finished
-                ? tr("common.close")
-                : tr("import.progress.continueInBackground")
-            }
-            title={
-              finished
-                ? tr("common.close")
-                : tr("import.progress.continueInBackground")
-            }
-            style={{
-              border: "none",
-              background: "transparent",
-              color: theme.muted,
-              cursor: "pointer",
-              padding: 6,
-              borderRadius: 6,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <CloseGlyph size={16} />
-          </button>
+          {titleText}
         </div>
-
-        {/* Progress bar */}
-        <div style={{ padding: "8px 20px 0" }}>
-          <ProgressBar theme={theme} value={state.overall} errored={errored} />
-        </div>
-
-        {/* Steps */}
-        <div
+        <button
+          onClick={finished ? onDismiss : onMinimize}
+          aria-label={
+            finished
+              ? tr("common.close")
+              : tr("import.progress.continueInBackground")
+          }
+          title={
+            finished
+              ? tr("common.close")
+              : tr("import.progress.continueInBackground")
+          }
           style={{
-            padding: "16px 20px 8px",
-            display: "flex",
-            flexDirection: "column",
-            gap: 2,
-          }}
-        >
-          {state.steps.map((s) => (
-            <StepRow key={s.id} theme={theme} step={s} />
-          ))}
-        </div>
-
-        {/* Footer */}
-        <div
-          style={{
-            padding: "12px 20px 18px",
-            borderTop: `0.5px solid ${theme.rule}`,
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 12,
-            fontSize: 12,
+            border: "none",
+            background: "transparent",
             color: theme.muted,
+            cursor: "pointer",
+            padding: 6,
+            borderRadius: 6,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
           }}
         >
-          {errored ? (
-            <>
-              <div style={{ flex: 1, color: "#c04a3a", lineHeight: 1.4 }}>
-                {errorLabel(state.error ?? "", tr)}
-              </div>
-              <button onClick={onDismiss} style={pillButton(theme)}>
-                {tr("import.progress.dismiss")}
-              </button>
-            </>
-          ) : finished ? (
-            <>
-              <div style={{ flex: 1 }}>
-                {tr("import.progress.addedToLibrary")}
-              </div>
-              <button onClick={onDismiss} style={pillButton(theme)}>
-                {tr("common.close")}
-              </button>
-            </>
-          ) : (
-            <>
-              <div style={{ flex: 1 }}>
-                {tr("import.progress.staysRunning")}
-              </div>
-              <button onClick={onMinimize} style={pillButton(theme)}>
-                {tr("import.progress.continueInBackground")}
-              </button>
-            </>
-          )}
-        </div>
+          <CloseGlyph size={16} />
+        </button>
       </div>
-    </div>
+
+      {/* Progress bar */}
+      <div style={{ padding: "8px 20px 0" }}>
+        <ProgressBar theme={theme} value={state.overall} errored={errored} />
+      </div>
+
+      {/* Steps */}
+      <div
+        style={{
+          padding: "16px 20px 8px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 2,
+        }}
+      >
+        {state.steps.map((s) => (
+          <StepRow key={s.id} theme={theme} step={s} />
+        ))}
+      </div>
+
+      {/* Footer */}
+      <div
+        style={{
+          padding: "12px 20px 18px",
+          borderTop: `0.5px solid ${theme.rule}`,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 12,
+          fontSize: 12,
+          color: theme.muted,
+        }}
+      >
+        {errored ? (
+          <>
+            <div style={{ flex: 1, color: "#c04a3a", lineHeight: 1.4 }}>
+              {errorLabel(state.error ?? "", tr)}
+            </div>
+            <button onClick={onDismiss} style={pillButton(theme)}>
+              {tr("import.progress.dismiss")}
+            </button>
+          </>
+        ) : finished ? (
+          <>
+            <div style={{ flex: 1 }}>
+              {tr("import.progress.addedToLibrary")}
+            </div>
+            <button onClick={onDismiss} style={pillButton(theme)}>
+              {tr("common.close")}
+            </button>
+          </>
+        ) : (
+          <>
+            <div style={{ flex: 1 }}>{tr("import.progress.staysRunning")}</div>
+            <button onClick={onMinimize} style={pillButton(theme)}>
+              {tr("import.progress.continueInBackground")}
+            </button>
+          </>
+        )}
+      </div>
+    </Dialog>
   );
 }
 
@@ -445,14 +402,6 @@ function KeyframesOnce() {
 }
 
 const KEYFRAMES = `
-@keyframes import-fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-@keyframes import-modal-in {
-  from { opacity: 0; transform: translateY(12px) scale(0.97); }
-  to   { opacity: 1; transform: translateY(0)    scale(1);    }
-}
 @keyframes import-pulse {
   0%, 100% { transform: scale(1);   filter: brightness(1); }
   50%      { transform: scale(1.10); filter: brightness(1.12); }

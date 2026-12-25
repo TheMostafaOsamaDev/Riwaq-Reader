@@ -18,6 +18,7 @@ import { Button } from "../Button";
 import { Icon, type IconProps } from "../Icon";
 import { Spinner } from "../Spinner";
 import { Toast, type ToastMessage } from "../Toast";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 
 /** Read by screen readers, never drawn. */
 /** The phone pill's geometry. The button is a TOUCH_TARGET_MIN (44px) tall
@@ -178,12 +179,8 @@ export function useDialogKeys(
       ? el
       : el?.querySelector<HTMLButtonElement>("button")
     )?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose, focusRef]);
+  }, [open, focusRef]);
+  useEscapeKey(open, onClose);
 }
 
 /** The "Later" and "Skip" confirmations, the same on both platforms; only

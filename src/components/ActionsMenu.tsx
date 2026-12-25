@@ -11,7 +11,6 @@
 // reading status, edit/delete) and none of it applies to either caller.
 
 import {
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -23,6 +22,9 @@ import { MobileSheet } from "./MobileSheet";
 import { Icon, type IconProps } from "./Icon";
 import { useI18n } from "../i18n/useI18n";
 import { FONT_STACKS, type Theme, TOUCH_TARGET_MIN, Z } from "../styles/tokens";
+import { MenuSurface } from "./MenuSurface";
+import { useEscapeKey } from "../hooks/useEscapeKey";
+import { useOutsidePress } from "../hooks/useOutsidePress";
 
 /** How close to the viewport edge the popover may sit. */
 const VIEWPORT_MARGIN = 8;
@@ -142,8 +144,9 @@ export function ActionsMenu<Id extends string>({
     );
   }
 
+  if (!open || !anchor) return null;
   return (
-    <DesktopPopover {...{ theme, open, anchor, triggerRef, onClose }}>
+    <DesktopPopover {...{ theme, anchor, triggerRef, onClose }}>
       {rows}
     </DesktopPopover>
   );
@@ -230,15 +233,13 @@ function Rows<Id extends string>({
 
 function DesktopPopover({
   theme,
-  open,
   anchor,
   triggerRef,
   onClose,
   children,
 }: {
   theme: Theme;
-  open: boolean;
-  anchor: MenuAnchor | null;
+  anchor: MenuAnchor;
   triggerRef?: RefObject<HTMLElement | null>;
   onClose: () => void;
   children: ReactNode;
@@ -255,43 +256,12 @@ function DesktopPopover({
   // this now. Null until the first layout pass.
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   useLayoutEffect(() => {
-    if (!open || !anchor) {
-      setSize(null);
-      return;
-    }
     const r = ref.current?.getBoundingClientRect();
     if (r) setSize({ w: r.width, h: r.height });
-  }, [open, anchor]);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    const onDown = (e: PointerEvent) => {
-      const target = e.target as Node;
-      if (ref.current && ref.current.contains(target)) return;
-      // The trigger opens on click but this listener fires on
-      // mousedown, so without this the sequence on the open menu's own
-      // ⋯ was close-then-reopen and it never toggled shut. Skipping the
-      // trigger lets its click handler own the toggle — and a press on
-      // a DIFFERENT trigger still falls through and closes, so that one
-      // switches in a single click.
-      if (triggerRef?.current && triggerRef.current.contains(target)) return;
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    // `pointerdown`, not `mousedown`: this popover is now shown on phones
-    // too, where a tap only reaches `mousedown` as a synthesised event
-    // after the touch sequence ends — and not at all if the page treats
-    // the touch as a gesture. `pointerdown` covers mouse and finger alike.
-    window.addEventListener("pointerdown", onDown);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onDown);
-    };
-  }, [open, onClose, triggerRef]);
+  }, [anchor]);
+  useEscapeKey(true, onClose);
+  useOutsidePress(true, ref, onClose, triggerRef);
 
-  if (!open || !anchor) return null;
   // Into the body, not where it was triggered. The novel page's ⋮ sits
   // inside Hero, which sets `isolation: isolate` — a new stacking context,
   // so Z.menuMenu stops meaning "above the page" and means only "above the
@@ -304,9 +274,9 @@ function DesktopPopover({
   // the anchor is viewport coordinates and the box is `position: fixed` —
   // so leaving the subtree costs nothing and is what every caller wants.
   return createPortal(
-    <div
+    <MenuSurface
       ref={ref}
-      role="menu"
+      theme={theme}
       style={{
         position: "fixed",
         // Hang under the trigger, and if that would run past the bottom,
@@ -346,18 +316,12 @@ function DesktopPopover({
         // viewport: the clamps above read the result instead of assuming
         // it, so a long Arabic label widens the box rather than hanging it
         // off the screen.
-        boxSizing: "border-box",
         minWidth: 250,
         maxWidth: Math.max(250, window.innerWidth - VIEWPORT_MARGIN * 2),
-        padding: 5,
-        background: theme.bg,
-        border: `0.5px solid ${theme.rule}`,
-        borderRadius: 12,
-        boxShadow: "0 24px 64px rgba(0,0,0,0.35)",
       }}
     >
       {children}
-    </div>,
+    </MenuSurface>,
     document.body,
   );
 }

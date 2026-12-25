@@ -44,7 +44,7 @@ function props(over: Partial<LayoutProps>): LayoutProps {
     searchOpen: false,
     onOpenSearch: () => {},
     onCloseSearch: () => {},
-    downloadsTab: false,
+    downloadsOpen: false,
     settingsTab: null,
     onGoLibrary: () => {},
     books: [],
@@ -149,6 +149,18 @@ describe("sidebar active highlight", () => {
     // The detail view renders the library grid for a deleted shelf, so the
     // Library is the destination again.
     expect(activeTreeRows({ activeShelfId: "gone" })).toEqual(["Wishlist"]);
+  });
+});
+
+describe("Downloads", () => {
+  it("is a page of its own: its row lights up and the Library's goes out", () => {
+    render({ downloadsOpen: true });
+    const row = host.querySelector<HTMLElement>('aside [title="Downloads"]')!;
+    expect(row.style.background).toBe(INK);
+    expect(parentRow("Library").style.background).toBe("transparent");
+    expect(treeRows("active")).toEqual([]);
+    expect(host.querySelector("h1")?.textContent).toBe("Downloads");
+    expect(host.querySelector("aside")).not.toBeNull();
   });
 });
 

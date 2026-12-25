@@ -126,6 +126,8 @@ export function knownErrorLabel(raw: string, tr: Tr): string | null {
       return tr("error.anotherImportInProgress");
     case "This novel has no chapters to convert.":
       return tr("error.novelNoChaptersToConvert");
+    case "Library entry isn't a source-backed novel (no source.json on disk).":
+      return tr("error.novelNotInLibrary");
     case "Couldn't read the novel's snapshot — try reopening it from the library first.":
       return tr("downloads.saveOffline.readError");
   }

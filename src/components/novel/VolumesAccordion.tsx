@@ -4,6 +4,7 @@ import { MeasuredVirtualList } from "../VirtualList";
 import { transition } from "../../styles/motion";
 
 import { type Theme, Z } from "../../styles/tokens";
+import { formatNum } from "../../i18n";
 import { useI18n } from "../../i18n/useI18n";
 import { Icon } from "../Icon";
 import { AnimatedDialog } from "../AnimatedDialog";
@@ -81,7 +82,7 @@ export function VolumesAccordion({
   onChapterFlagsChange,
   onNovelPatch,
 }: VolumesAccordionProps) {
-  const { tr } = useI18n();
+  const { tr, locale } = useI18n();
   // Built once, not per row: ChapterRow is memoized, and a fresh string per
   // render would re-render every mounted row on every queue tick.
   const chapterOfflineReason = offlineSourceName
@@ -599,16 +600,17 @@ export function VolumesAccordion({
           );
           expandedRef.current.add(volumeId);
         }
-        const { enqueue } = await import("../../store/downloadQueue");
-        for (const c of chapters) {
-          if (chapterFlags.get(c.id)?.downloadedAt) continue;
-          enqueue({
-            libraryEntryId,
-            chapterId: c.id,
-            novelTitle: novel.title,
-            chapterTitle: c.title,
-          });
-        }
+        const { enqueueChapters } = await import("../../store/downloadQueue");
+        const wanted = new Set(
+          chapters
+            .filter((c) => !chapterFlags.get(c.id)?.downloadedAt)
+            .map((c) => c.id),
+        );
+        enqueueChapters(
+          { title: novel.title, volumes: [{ chapters }] },
+          wanted,
+          libraryEntryId,
+        );
       } catch {
         // The per-chapter rows surface queue/error state; a failed lazy
         // fetch leaves the volume untouched for a retry.
@@ -1345,29 +1347,25 @@ export function VolumesAccordion({
             // Queuing downloads is additive and cancellable from the queue
             // page, so this is a primary action, not a destructive one.
             confirmVariant="primary"
-            confirmLabel={tr("downloads.range.queueButton", {
-              n: volumeConfirm.pending,
-            })}
+            confirmLabel={tr(
+              volumeConfirm.pending === 1
+                ? "downloads.range.buttonOne"
+                : "downloads.range.buttonOther",
+              { n: formatNum(volumeConfirm.pending, locale) },
+            )}
             cancelLabel={tr("common.cancel")}
             message={
               <>
                 <div style={{ fontWeight: 600, marginBottom: 6 }}>
                   {volumeConfirm.title}
                 </div>
-                {tr(
-                  volumeConfirm.pending === 1
-                    ? "downloads.range.queueCountOne"
-                    : "downloads.range.queueCountOther",
-                  {
-                    n: volumeConfirm.pending,
-                    extra:
-                      volumeConfirm.skipped > 0
-                        ? tr("downloads.range.alreadyOnDisk", {
-                            n: volumeConfirm.skipped,
-                          })
-                        : "",
-                  },
-                )}
+                {tr("downloads.range.toDownload", {
+                  n: formatNum(volumeConfirm.pending, locale),
+                })}
+                {volumeConfirm.skipped > 0 &&
+                  ` · ${tr("downloads.range.downloaded", {
+                    n: formatNum(volumeConfirm.skipped, locale),
+                  })}`}
               </>
             }
             onConfirm={() => {

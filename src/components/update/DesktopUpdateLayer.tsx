@@ -21,7 +21,6 @@ import {
 } from "../../store/desktopUpdate";
 import {
   FONT_SERIF_DISPLAY,
-  FONT_STACKS,
   type Theme,
   TOUCH_TARGET_MIN,
 } from "../../styles/tokens";
@@ -36,6 +35,7 @@ import {
   UpdateToast,
   useDialogKeys,
 } from "./parts";
+import { dialogCard } from "../../styles/surfaces";
 
 const BTN = { minHeight: TOUCH_TARGET_MIN };
 const showNotes = () => openDialog("notes");
@@ -72,16 +72,7 @@ function Frame({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        style={{
-          width: "min(440px, calc(100vw - 32px))",
-          background: theme.bg,
-          color: theme.ink,
-          borderRadius: 14,
-          boxShadow: "0 24px 64px rgba(0,0,0,0.35)",
-          border: `0.5px solid ${theme.rule}`,
-          fontFamily: FONT_STACKS.sans,
-          padding: "20px 22px 16px",
-        }}
+        style={{ ...dialogCard(theme, 440), padding: "20px 22px 16px" }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <IconBadge

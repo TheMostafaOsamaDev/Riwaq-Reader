@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
 import { Button, type ButtonVariant } from "./Button";
-import { FONT_SERIF_DISPLAY, FONT_STACKS, type Theme } from "../styles/tokens";
+import { FONT_SERIF_DISPLAY, type Theme } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
+import { dialogCard } from "../styles/surfaces";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 
 interface Props {
   theme: Theme;
@@ -36,12 +38,8 @@ export function ConfirmDialog({
   const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     cancelRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
+  }, []);
+  useEscapeKey(true, onCancel);
 
   return (
     // The scrim, centering, and enter/exit animation live in AnimatedDialog
@@ -50,16 +48,7 @@ export function ConfirmDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
-      style={{
-        width: "min(420px, calc(100vw - 32px))",
-        background: theme.bg,
-        color: theme.ink,
-        borderRadius: 14,
-        boxShadow: "0 24px 64px rgba(0,0,0,0.35)",
-        border: `0.5px solid ${theme.rule}`,
-        overflow: "hidden",
-        fontFamily: FONT_STACKS.sans,
-      }}
+      style={dialogCard(theme, 420)}
     >
       <div style={{ padding: "20px 22px 16px" }}>
         <div

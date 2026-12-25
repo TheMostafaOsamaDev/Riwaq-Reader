@@ -28,12 +28,10 @@ import { EditBookModal } from "../EditBookModal";
 import { ContextMenu } from "../ContextMenu";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { DownloadRangeDialog } from "../DownloadRangeDialog";
-import { DownloadQueueView } from "../DownloadQueueView";
 import { NewShelfDialog } from "../NewShelfDialog";
 import { AddToShelfMenu } from "../AddToShelfMenu";
 import { AddToShelfDialog } from "../AddToShelfDialog";
 import { AnimatedDialog } from "../AnimatedDialog";
-import { AnimatedFullScreen } from "../AnimatedFullScreen";
 import {
   onEditBook,
   onOpenDownloadQueue,
@@ -317,16 +315,7 @@ export function Library({
   // per-shelf active highlight (Task 9).
   const activeShelfId = view.kind === "shelfDetail" ? view.shelfId : undefined;
   const storePage = view.kind === "store" ? view.page : undefined;
-  // Download queue is an overlay layer in nav history (Back closes it).
-  const queueOpen = navState.snapshot.overlay?.kind === "downloads";
-  // The phone has a Downloads TAB (a library view, under the bottom bar);
-  // the desktop shows downloads over the library. Either way in, each layout
-  // shows them its own way, so a window resized across the breakpoint with
-  // downloads open keeps showing them.
-  const downloadsTab =
-    layout === "mobile" && (queueOpen || view.kind === "downloads");
-  const downloadsOverlay =
-    layout !== "mobile" && (queueOpen || view.kind === "downloads");
+  const downloadsOpen = view.kind === "downloads";
   const searchOpen = navState.snapshot.overlay?.kind === "search";
 
   const [sourceDetailRangeDialog, setSourceDetailRangeDialog] = useState<{
@@ -983,10 +972,9 @@ export function Library({
   }, [streamActive, refresh]);
 
   // Wired by useLaunchIntent in App.tsx — when a notification tap arrives with
-  // `riwaq.open=queue`, the pub/sub fires and we push the queue overlay onto
-  // nav history (so the hardware/desktop Back closes it).
+  // `riwaq.open=queue`, the pub/sub fires and we open the Downloads page.
   useEffect(
-    () => onOpenDownloadQueue(() => openOverlay({ kind: "downloads" })),
+    () => onOpenDownloadQueue(() => goLibrary({ kind: "downloads" })),
     [],
   );
 
@@ -1141,11 +1129,8 @@ export function Library({
     onOpenSourceDetailRangeDialog: () => {
       if (sourceDetailView) setSourceDetailRangeDialog(sourceDetailView);
     },
-    onOpenQueue: () =>
-      layout === "mobile"
-        ? goLibrary({ kind: "downloads" }, sideTripNavOpts())
-        : openOverlay({ kind: "downloads" }),
-    downloadsTab,
+    onOpenQueue: () => goLibrary({ kind: "downloads" }, sideTripNavOpts()),
+    downloadsOpen,
     settingsTab: settingsTab ?? null,
     // The phone's Library tab: the whole library, from wherever you are —
     // a filter, the Store, Downloads, Settings or a shelf.
@@ -1409,20 +1394,6 @@ export function Library({
           />
         )}
       </AnimatedDialog>
-      <AnimatedFullScreen
-        open={downloadsOverlay}
-        layout={layout}
-        onScrimClick={() => back()}
-        zIndex={Z.dialog}
-      >
-        {downloadsOverlay && (
-          <DownloadQueueView
-            theme={theme}
-            layout={layout}
-            onClose={() => back()}
-          />
-        )}
-      </AnimatedFullScreen>
       {/* Shared across layouts: the "new shelf" dialog. Shelf list state lives
           in the parent so both the desktop sidebar and the mobile Shelves page
           add to the same list. */}

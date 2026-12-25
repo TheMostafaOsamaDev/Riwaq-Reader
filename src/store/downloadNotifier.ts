@@ -44,6 +44,7 @@ import {
   subscribe,
   type DownloadJob,
   type DownloadJobStatus,
+  isUserJob,
 } from "./downloadQueue";
 import {
   DOWNLOAD_NOTIFICATION_ID,
@@ -120,12 +121,6 @@ interface Snapshot {
    *  chapter download (whole-novel scope, lands new library entries)
    *  so the user gets a clearer label when one is in flight. */
   activeConversions: number;
-  /** Queued or running `library-add` jobs. Counted separately so the
-   *  chapter-download count — which is derived by subtraction — doesn't
-   *  silently absorb them and announce "Downloading 1". */
-  activeAdds: number;
-  /** The running add's novel title, for the lone-add notification. */
-  runningAddTitle: string | null;
   /** True while a doc/Sources import is in flight (see
    *  `importProgress.ts`). Folded into `active`/`total` so a lone
    *  import keeps the notification (and foreground service) alive. */
@@ -155,10 +150,10 @@ let lastTitle = "";
 let summaryShown = false;
 /** Total job count we use as the "out of N" denominator. Resets when
  *  the queue is fully idle to avoid showing inflated totals after a
- *  clearTerminals(). */
+ *  clearJobs(). */
 let burstTotal = 0;
 /** Per-kind resolved-count tally captured at the start of a burst. Queue
- *  terminals from a previous burst linger until clearTerminals(), so we
+ *  terminals from a previous burst linger until clearJobs(), so we
  *  subtract this baseline to keep a new burst's counts/percent its own. */
 function emptyBurstBase() {
   return {
@@ -168,8 +163,6 @@ function emptyBurstBase() {
     chCancelled: 0,
     cvDone: 0,
     cvFailed: 0,
-    addDone: 0,
-    addFailed: 0,
   };
 }
 let burstBase = emptyBurstBase();
@@ -223,19 +216,16 @@ function summarize(jobs: DownloadJob[]): Snapshot {
   let error = 0;
   let cancelled = 0;
   let activeConversions = 0;
-  let activeAdds = 0;
-  let runningAddTitle: string | null = null;
   let lastTerminal: DownloadJob | null = null;
   let lastTerminalTs = 0;
+  let listed = 0;
   for (const j of jobs) {
+    if (!isUserJob(j)) continue;
+    listed++;
     if (j.status === "queued" || j.status === "running") {
       active++;
       if (j.status === "running") activePartial += j.progress;
       if (j.kind === "conversion") activeConversions++;
-      if (j.kind === "library-add") {
-        activeAdds++;
-        if (j.status === "running") runningAddTitle = j.novelTitle;
-      }
     } else if (j.status === "done") done++;
     else if (j.status === "error") error++;
     else if (j.status === "cancelled") cancelled++;
@@ -256,15 +246,13 @@ function summarize(jobs: DownloadJob[]): Snapshot {
   return {
     active: active + (importActive ? 1 : 0),
     activeConversions,
-    activeAdds,
-    runningAddTitle,
     importActive,
     importPct,
     activePartial: activePartial + (importActive ? imp.overall : 0),
     done,
     error,
     cancelled,
-    total: jobs.length + (importActive ? 1 : 0),
+    total: listed + (importActive ? 1 : 0),
     lastTerminal,
   };
 }
@@ -300,7 +288,7 @@ async function publish(snap: Snapshot) {
   }
 
   // Per-burst accounting. Terminal jobs from a previous burst linger in
-  // the queue (until clearTerminals), so on a fresh burst we rebase and
+  // the queue (until clearJobs), so on a fresh burst we rebase and
   // subtract the leftover count — otherwise this burst's "N of M" and
   // percent would inherit the previous burst's totals.
   const tally = resolvedTally();
@@ -404,19 +392,10 @@ function resolvedTally(): {
   chCancelled: number;
   cvDone: number;
   cvFailed: number;
-  addDone: number;
-  addFailed: number;
 } {
   const c = getResolvedCounters();
   return {
-    resolved:
-      c.chDone +
-      c.chFailed +
-      c.chCancelled +
-      c.cvDone +
-      c.cvFailed +
-      c.addDone +
-      c.addFailed,
+    resolved: c.chDone + c.chFailed + c.chCancelled + c.cvDone + c.cvFailed,
     ...c,
   };
 }
@@ -436,21 +415,13 @@ interface Composed {
  *
  *  Exported only so it can be tested. This is subtraction, so a new job
  *  kind that isn't subtracted here does not fail to compile — it quietly
- *  inflates the chapter count and announces a cover fetch as
- *  "Downloading 1". That is exactly what happened when library-add was
- *  added, and the reason this is not inline any more. */
+ *  inflates the chapter count. */
 export function chapterDownloadCount(snap: {
   active: number;
   activeConversions: number;
-  activeAdds: number;
   importActive: boolean;
 }): number {
-  return (
-    snap.active -
-    snap.activeConversions -
-    snap.activeAdds -
-    (snap.importActive ? 1 : 0)
-  );
+  return snap.active - snap.activeConversions - (snap.importActive ? 1 : 0);
 }
 
 function compose(
@@ -474,7 +445,6 @@ function compose(
     if (dl > 0) kinds.push(tr("status.notif.partDownloads", { n: dl }));
     if (snap.activeConversions > 0)
       kinds.push(tr("status.notif.partConverting"));
-    if (snap.activeAdds > 0) kinds.push(tr("status.notif.partAdding"));
     if (snap.importActive) kinds.push(tr("status.notif.partImporting"));
     if (kinds.length > 1) {
       return {
@@ -498,26 +468,6 @@ function compose(
         indeterminate: false,
         ongoing: true,
         tapsToQueue: false,
-      };
-    }
-
-    // Lone add: a cover fetch with nothing else overlapping.
-    if (
-      snap.activeAdds > 0 &&
-      dl === 0 &&
-      snap.activeConversions === 0 &&
-      !snap.importActive
-    ) {
-      return {
-        title: snap.runningAddTitle
-          ? tr("status.notif.addingTitle", { novel: snap.runningAddTitle })
-          : tr("status.notif.partAdding"),
-        body: tr("status.notif.addingBody"),
-        progress: Math.round(snap.activePartial * 100),
-        max: 100,
-        indeterminate: false,
-        ongoing: true,
-        tapsToQueue: true,
       };
     }
 
@@ -597,8 +547,6 @@ function compose(
   const chCancelled = Math.max(0, t.chCancelled - burstBase.chCancelled);
   const cvDone = Math.max(0, t.cvDone - burstBase.cvDone);
   const cvFailed = Math.max(0, t.cvFailed - burstBase.cvFailed);
-  const addDone = Math.max(0, t.addDone - burstBase.addDone);
-  const addFailed = Math.max(0, t.addFailed - burstBase.addFailed);
   const imp = getImportState();
   const impFresh =
     imp.finishedAt !== null && imp.finishedAt !== announcedImportFinishedAt;
@@ -613,8 +561,6 @@ function compose(
     chCancelled === 0 &&
     cvDone === 0 &&
     cvFailed === 0 &&
-    addDone === 0 &&
-    addFailed === 0 &&
     !impDone &&
     !impFail
   ) {
@@ -628,26 +574,20 @@ function compose(
   if (chDone > 0)
     bodyParts.push(tr("status.notif.chaptersDownloaded", { n: chDone }));
   if (cvDone > 0) bodyParts.push(tr("status.notif.offlineBookReady"));
-  if (addDone > 0) bodyParts.push(tr("status.notif.novelAdded"));
   if (impDone) bodyParts.push(tr("status.notif.bookImported"));
   if (chFailed > 0)
     bodyParts.push(tr("status.notif.failedCount", { n: chFailed }));
   if (chCancelled > 0)
     bodyParts.push(tr("status.notif.cancelledCount", { n: chCancelled }));
   if (cvFailed > 0) bodyParts.push(tr("status.notif.conversionFailed"));
-  if (addFailed > 0) bodyParts.push(tr("status.notif.addFailed"));
   if (impFail) bodyParts.push(tr("status.notif.importFailed"));
 
   const successKinds =
-    (chDone > 0 ? 1 : 0) +
-    (cvDone > 0 ? 1 : 0) +
-    (addDone > 0 ? 1 : 0) +
-    (impDone ? 1 : 0);
+    (chDone > 0 ? 1 : 0) + (cvDone > 0 ? 1 : 0) + (impDone ? 1 : 0);
   let title: string;
   if (successKinds > 1) title = tr("status.notif.allTasksDone");
   else if (chDone > 0) title = tr("status.notif.downloadComplete");
   else if (cvDone > 0) title = tr("status.notif.offlineBookReady");
-  else if (addDone > 0) title = tr("status.notif.novelAdded");
   else if (impDone) title = tr("status.notif.importComplete");
   else title = tr("status.notif.backgroundWorkFinished"); // failures only
 

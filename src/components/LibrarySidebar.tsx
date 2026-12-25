@@ -13,6 +13,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { Icon } from "./Icon";
@@ -28,6 +29,7 @@ import {
   Z,
   Z_LOCAL,
 } from "../styles/tokens";
+import { activeQueueCount } from "../store/backgroundTasks";
 import { getState, subscribe } from "../store/downloadQueue";
 import {
   getDownloadProgress,
@@ -53,6 +55,8 @@ interface Props {
   onImport: () => void;
   onImportFolder: () => void;
   onOpenQueue: () => void;
+  /** The Downloads page is the open destination. */
+  downloadsActive: boolean;
   onOpenProfile: () => void;
   onOpenSettings: () => void;
   /** The Profile page (or its Favorites page) is the open destination. */
@@ -85,14 +89,12 @@ const TRANSITION =
  *  park this readout near 4% forever — with two workers there are only
  *  ever two partial jobs, and each restarts at zero as the one before it
  *  lands, so the average never reflected the queue draining. */
+const activeCount = () => activeQueueCount(getState().jobs);
 function useDownloadSummary() {
-  const [jobs, setJobs] = useState(() => getState().jobs);
-  useEffect(() => subscribe((s) => setJobs(s.jobs)), []);
+  // A count, so the sidebar redraws when it changes and not on every tick.
+  const count = useSyncExternalStore(subscribe, activeCount);
   const [burst, setBurst] = useState(getDownloadProgress);
   useEffect(() => subscribeDownloadProgress(setBurst), []);
-  const count = jobs.filter(
-    (j) => j.status === "queued" || j.status === "running",
-  ).length;
   return { count, active: count > 0, pct: burst.pct };
 }
 
@@ -112,6 +114,7 @@ export function LibrarySidebar({
   onImport,
   onImportFolder,
   onOpenQueue,
+  downloadsActive,
   onOpenProfile,
   onOpenSettings,
   profileActive,
@@ -369,20 +372,22 @@ export function LibrarySidebar({
                   padding: "0 12px",
                   border: 0,
                   borderRadius: 10,
-                  background: "transparent",
-                  color: theme.ink,
+                  background: downloadsActive ? theme.ink : "transparent",
+                  color: downloadsActive ? theme.paper : theme.ink,
                   font: "inherit",
                   fontSize: 13.5,
-                  fontWeight: 500,
+                  fontWeight: downloadsActive ? 600 : 500,
                   cursor: "pointer",
                   transition: TRANSITION,
                 }}
-                onMouseEnter={(e) =>
-                  (e.currentTarget.style.background = theme.hover)
-                }
-                onMouseLeave={(e) =>
-                  (e.currentTarget.style.background = "transparent")
-                }
+                onMouseEnter={(e) => {
+                  if (!downloadsActive)
+                    e.currentTarget.style.background = theme.hover;
+                }}
+                onMouseLeave={(e) => {
+                  if (!downloadsActive)
+                    e.currentTarget.style.background = "transparent";
+                }}
               >
                 <span
                   style={{
@@ -401,7 +406,7 @@ export function LibrarySidebar({
                   style={{
                     position: "relative",
                     zIndex: Z_LOCAL.base,
-                    color: theme.muted,
+                    color: downloadsActive ? theme.paper : theme.muted,
                     display: "flex",
                   }}
                 >
@@ -422,7 +427,7 @@ export function LibrarySidebar({
                       marginInlineStart: "auto",
                       fontSize: 11.5,
                       fontWeight: 600,
-                      color: theme.ink,
+                      color: "inherit",
                       fontVariantNumeric: "tabular-nums",
                     }}
                   >
@@ -515,14 +520,7 @@ export function LibrarySidebar({
               ) : (
                 <Icon name="plus" size={16} />
               )}
-              {ind.busy
-                ? // An add's busy state is a background cover fetch, not an
-                  // import — reuse the Downloads copy instead of claiming
-                  // otherwise.
-                  ind.reason === "add"
-                  ? tr("downloads.statusFetchingCover")
-                  : tr("sidebar.importing")
-                : tr("sidebar.importBook")}
+              {ind.busy ? tr("sidebar.importing") : tr("sidebar.importBook")}
             </button>
             <button
               onClick={() => setMenuOpen((v) => !v)}

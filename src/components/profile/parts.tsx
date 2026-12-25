@@ -22,7 +22,6 @@ import type { DayStat } from "../../profile/activity";
 import type { ProfileCover } from "../../profile/profileStore";
 import type { BookIndexEntry } from "../../store/library";
 import { paletteForId } from "../../store/palette";
-import { MOTION, useReducedMotion } from "../../styles/motion";
 import {
   ACCENT,
   FONT_STACKS,
@@ -31,13 +30,13 @@ import {
   withAlpha,
   Z,
 } from "../../styles/tokens";
-import { AnimatedDialog } from "../AnimatedDialog";
 import { BookCover } from "../BookCover";
 import { Icon } from "../Icon";
 import { MobileSheet } from "../MobileSheet";
 import { type Format, useFormat } from "./format";
 import { axisTicks } from "./profileData";
 import "./profile.css";
+import { Overlay } from "../Dialog";
 
 export type Layout = "desktop" | "mobile";
 export type OpenMenu = (id: string, x: number, y: number) => void;
@@ -476,7 +475,7 @@ export function Tips({ root }: { root: RefObject<HTMLElement | null> }) {
 // ── dialog ────────────────────────────────────────────────────────────────
 
 /** A dialog on desktop, the shared bottom sheet on a phone. Mount it to open;
- *  `onClose` runs once it has animated away. `children` get `close`. */
+ *  `onClose` runs when it can be unmounted. `children` get `close`. */
 export function ProfileDialog({
   theme,
   themeKey,
@@ -493,23 +492,18 @@ export function ProfileDialog({
   children: (close: () => void) => ReactNode;
 }) {
   const { tr, dir } = useI18n();
-  const reduced = useReducedMotion();
   const [open, setOpen] = useState(true);
   const card = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => setOpen(false), []);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const phone = layout === "mobile";
+  // The sheet slides away before it is gone; the dialog fades by itself.
+  const close = useCallback(() => {
+    if (phone) setOpen(false);
+    else onCloseRef.current();
+  }, [phone]);
   // The sheet has its own Escape, and says itself when it has gone.
-  useEscapeKey(open && !phone, close);
-  useEffect(() => {
-    if (open || phone) return;
-    const t = window.setTimeout(
-      () => onCloseRef.current(),
-      reduced ? 0 : MOTION.fast,
-    );
-    return () => window.clearTimeout(t);
-  }, [open, phone, reduced]);
+  useEscapeKey(!phone, close);
   // Focus moves in, and back to what opened it.
   useEffect(() => {
     const before = document.activeElement;
@@ -569,9 +563,9 @@ export function ProfileDialog({
         </MobileSheet>
       </div>
     ) : (
-      <AnimatedDialog open={open} onScrimClick={close} zIndex={Z.modal}>
+      <Overlay onScrimClick={close} zIndex={Z.modal}>
         {body}
-      </AnimatedDialog>
+      </Overlay>
     ),
     document.body,
   );
