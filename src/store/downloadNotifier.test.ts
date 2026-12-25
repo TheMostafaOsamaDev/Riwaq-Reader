@@ -21,7 +21,7 @@ vi.mock("./downloadNotifier/transport", () => ({
 
 interface FakeJob {
   id: string;
-  kind: "chapter";
+  kind: "chapter" | "library-add";
   status: "queued" | "running" | "done";
   progress: number;
   libraryEntryId: string;
@@ -39,12 +39,11 @@ let counters = {
   chCancelled: 0,
   cvDone: 0,
   cvFailed: 0,
-  addDone: 0,
-  addFailed: 0,
 };
 let listener: ((s: { jobs: FakeJob[] }) => void) | null = null;
 
 vi.mock("./downloadQueue", () => ({
+  isUserJob: (j: { kind: string }) => j.kind !== "library-add",
   getState: () => ({ jobs }),
   getResolvedCounters: () => ({ ...counters }),
   subscribe: (fn: (s: { jobs: FakeJob[] }) => void) => {
@@ -109,8 +108,6 @@ beforeEach(() => {
     chCancelled: 0,
     cvDone: 0,
     cvFailed: 0,
-    addDone: 0,
-    addFailed: 0,
   };
   listener?.({ jobs });
 });
@@ -156,6 +153,12 @@ describe("downloads burst progress", () => {
     expect(seen).toEqual([2, 5, 35, 95]);
   });
 
+  it("leaves a new novel's cover out of it", () => {
+    jobs = [{ ...chapter(1, "running", 0.15), kind: "library-add" }];
+    listener?.({ jobs });
+    expect(getDownloadProgress().active).toBe(0);
+  });
+
   it("clears once the queue goes idle", () => {
     emit(0, [0.5], 4);
     expect(getDownloadProgress().pct).toBeGreaterThan(0);
@@ -166,8 +169,6 @@ describe("downloads burst progress", () => {
       chCancelled: 0,
       cvDone: 0,
       cvFailed: 0,
-      addDone: 0,
-      addFailed: 0,
     };
     listener?.({ jobs });
     expect(getDownloadProgress()).toEqual({

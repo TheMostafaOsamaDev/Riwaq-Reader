@@ -119,7 +119,7 @@ describe("the novel page's action cluster", () => {
       button(key)?.getAttribute("aria-label"),
       button(key)?.title,
     ];
-    expect(named("range")).toEqual(["Download range", "Download range"]);
+    expect(named("range")).toEqual(["Download chapters", "Download chapters"]);
     expect(named("shelves")).toEqual(["Shelves", "Shelves"]);
     expect(named("more")).toEqual(["More actions", "More actions"]);
   });
@@ -127,7 +127,7 @@ describe("the novel page's action cluster", () => {
   it("names them in Arabic too", () => {
     render(IN_LIBRARY, "ar");
     expect(button("read")?.textContent?.trim()).toBe("قراءة");
-    expect(button("range")?.getAttribute("aria-label")).toBe("تنزيل نطاق");
+    expect(button("range")?.getAttribute("aria-label")).toBe("تنزيل الفصول");
     expect(button("shelves")?.getAttribute("aria-label")).toBe("الأرفف");
     expect(button("more")?.getAttribute("aria-label")).toBe("إجراءات أخرى");
   });

@@ -12,8 +12,9 @@
 import { forwardRef, useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import type { Shelf } from "../store/shelves";
-import { FONT_STACKS, type Theme, Z } from "../styles/tokens";
+import { type Theme, Z } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
+import { MenuDialog } from "./Dialog";
 
 interface Props {
   theme: Theme;
@@ -39,115 +40,64 @@ export function ShelfChecklist({
 
   useEffect(() => {
     firstRowRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
 
   return (
-    <div
-      onClick={onClose}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: Z.menu,
-        background: "rgba(0,0,0,0.42)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 20,
-        fontFamily: FONT_STACKS.sans,
-        animation: "riwaqShelfChecklistFade 130ms ease",
-      }}
+    <MenuDialog
+      theme={theme}
+      zIndex={Z.menu}
+      onClose={onClose}
+      title={tr("novel.shelves")}
+      cardStyle={{ maxHeight: "min(420px, calc(100vh - 32px))" }}
     >
-      <style>{`
-        @keyframes riwaqShelfChecklistFade { from { opacity: 0 } to { opacity: 1 } }
-        @keyframes riwaqShelfChecklistPop {
-          from { opacity: 0; transform: translateY(6px) scale(0.98); }
-          to   { opacity: 1; transform: none; }
-        }
-      `}</style>
       <div
-        onClick={(e) => e.stopPropagation()}
-        role="menu"
-        aria-label={tr("novel.shelves")}
         style={{
-          width: "min(300px, calc(100vw - 32px))",
-          maxHeight: "min(420px, calc(100vh - 32px))",
-          display: "flex",
-          flexDirection: "column",
-          background: theme.bg,
-          color: theme.ink,
-          border: `0.5px solid ${theme.rule}`,
-          borderRadius: 14,
-          boxShadow: "0 24px 60px rgba(0,0,0,0.35)",
-          overflow: "hidden",
-          animation: "riwaqShelfChecklistPop 150ms ease",
+          padding: 6,
+          overflowY: "auto",
+          flex: 1,
+          minHeight: 0,
         }}
       >
-        <div
-          style={{
-            padding: "14px 16px 10px",
-            fontSize: 12.5,
-            fontWeight: 600,
-            color: theme.muted,
-            borderBottom: `0.5px solid ${theme.rule}`,
-            flexShrink: 0,
-          }}
-        >
-          {tr("novel.shelves")}
-        </div>
-        <div
-          style={{
-            padding: 6,
-            overflowY: "auto",
-            flex: 1,
-            minHeight: 0,
-          }}
-        >
-          {shelves.length === 0 ? (
-            <div
-              style={{
-                padding: "16px 12px",
-                fontSize: 12.5,
-                color: theme.muted,
-                textAlign: "center",
-                lineHeight: 1.5,
-              }}
-            >
-              {tr("shelves.empty")}
-            </div>
-          ) : (
-            shelves.map((s, i) => (
-              <ShelfRow
-                key={s.id}
-                ref={i === 0 ? firstRowRef : undefined}
-                theme={theme}
-                label={s.name}
-                checked={memberIds.includes(s.id)}
-                onClick={() => onToggle(s.id)}
-              />
-            ))
-          )}
-        </div>
-        <div
-          style={{
-            borderTop: `0.5px solid ${theme.rule}`,
-            padding: 6,
-            flexShrink: 0,
-          }}
-        >
-          <NewShelfRow
-            ref={shelves.length === 0 ? firstRowRef : undefined}
-            theme={theme}
-            label={tr("sidebar.newShelf")}
-            onClick={onNewShelf}
-          />
-        </div>
+        {shelves.length === 0 ? (
+          <div
+            style={{
+              padding: "16px 12px",
+              fontSize: 12.5,
+              color: theme.muted,
+              textAlign: "center",
+              lineHeight: 1.5,
+            }}
+          >
+            {tr("shelves.empty")}
+          </div>
+        ) : (
+          shelves.map((s, i) => (
+            <ShelfRow
+              key={s.id}
+              ref={i === 0 ? firstRowRef : undefined}
+              theme={theme}
+              label={s.name}
+              checked={memberIds.includes(s.id)}
+              onClick={() => onToggle(s.id)}
+            />
+          ))
+        )}
       </div>
-    </div>
+      <div
+        style={{
+          borderTop: `0.5px solid ${theme.rule}`,
+          padding: 6,
+          flexShrink: 0,
+        }}
+      >
+        <NewShelfRow
+          ref={shelves.length === 0 ? firstRowRef : undefined}
+          theme={theme}
+          label={tr("sidebar.newShelf")}
+          onClick={onNewShelf}
+        />
+      </div>
+    </MenuDialog>
   );
 }
 

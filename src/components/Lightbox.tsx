@@ -1,16 +1,18 @@
 // Image lightbox — full-viewport overlay shown when the user taps/clicks
-// a chapter image. Smooth fade-in on open, fade-out on close. Click the
+// a chapter image. Opens and closes as a dialog does. Click the
 // backdrop, the close button, or press Esc to dismiss.
 //
 // Mounted at the App root so it overlays both the Library reader and the
 // streaming reader without either having to wire its own copy. Triggered
 // by a click handler in BookBody.
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./Icon";
 import { useI18n } from "../i18n/useI18n";
 import { Z } from "../styles/tokens";
+import { Overlay } from "./Dialog";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 
 interface Props {
   /** URL the lightbox displays. When null, the lightbox is unmounted. */
@@ -20,72 +22,37 @@ interface Props {
   onClose: () => void;
 }
 
-export function Lightbox({ src, alt, onClose }: Props) {
+export function Lightbox({ src, ...rest }: Props) {
+  return src ? <OpenLightbox src={src} {...rest} /> : null;
+}
+
+function OpenLightbox({ src, alt, onClose }: Props & { src: string }) {
   const { tr } = useI18n();
-  // Two-stage open/close: when `src` flips from null → string we mount
-  // and start invisible, then on the next frame set `entered: true` to
-  // trigger the fade-in. On close, we set `entered: false`, wait for
-  // the transition, then notify the parent to unmount via `onClose`.
-  const [entered, setEntered] = useState(false);
-
+  useEscapeKey(true, onClose);
+  // Lock scroll while open: without this, the mouse wheel on the backdrop
+  // would scroll the reader underneath.
   useEffect(() => {
-    if (src) {
-      // Two rAFs — one for layout settle, one for the transition to
-      // actually run. Without this, browsers sometimes batch the
-      // initial style and the entered style together and skip the
-      // transition.
-      const r1 = requestAnimationFrame(() => {
-        const r2 = requestAnimationFrame(() => setEntered(true));
-        // Cleanup captures r2 via closure below.
-        return () => cancelAnimationFrame(r2);
-      });
-      return () => cancelAnimationFrame(r1);
-    }
-    setEntered(false);
-  }, [src]);
-
-  useEffect(() => {
-    if (!src) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    // Lock scroll while open — without this, mouse-wheel on the backdrop
-    // would scroll the reader content underneath.
-    const prevOverflow = document.body.style.overflow;
+    const before = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = before;
     };
-  }, [src, onClose]);
-
-  if (!src) return null;
+  }, []);
 
   const node = (
-    <div
+    <Overlay
       role="dialog"
-      aria-modal="true"
-      onClick={onClose}
+      aria-modal
+      zIndex={Z.lightbox}
+      onScrimClick={onClose}
       style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: Z.lightbox,
         background: "rgba(0,0,0,0.86)",
-        opacity: entered ? 1 : 0,
-        transition: "opacity 220ms ease",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
         padding: 32,
         cursor: "zoom-out",
       }}
     >
       <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onClose();
-        }}
+        onClick={onClose}
         aria-label={tr("lightbox.closeImage")}
         style={{
           position: "absolute",
@@ -110,10 +77,7 @@ export function Lightbox({ src, alt, onClose }: Props) {
         src={src}
         alt={alt ?? ""}
         referrerPolicy="no-referrer"
-        onClick={(e) => e.stopPropagation()}
-        // Scale + fade together so the image grows in from 96% to 100%
-        // as the overlay fades up — a small touch that makes the open
-        // feel deliberate rather than instant.
+        data-pop-card
         style={{
           maxWidth: "100%",
           maxHeight: "100%",
@@ -121,10 +85,6 @@ export function Lightbox({ src, alt, onClose }: Props) {
           borderRadius: 6,
           boxShadow: "0 24px 64px rgba(0,0,0,0.55)",
           cursor: "default",
-          transform: entered ? "scale(1)" : "scale(0.96)",
-          opacity: entered ? 1 : 0,
-          transition:
-            "transform 240ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity 200ms ease",
         }}
       />
       {alt && alt.length > 0 && (
@@ -142,12 +102,11 @@ export function Lightbox({ src, alt, onClose }: Props) {
             padding: "6px 14px",
             borderRadius: 999,
           }}
-          onClick={(e) => e.stopPropagation()}
         >
           {alt}
         </div>
       )}
-    </div>
+    </Overlay>
   );
   return createPortal(node, document.body);
 }

@@ -382,7 +382,7 @@ describe("saved novel, source extension gone — what is refused", () => {
 
   it("disables the range download in the hero", async () => {
     await mount();
-    expect(buttonWithText("Download range").disabled).toBe(true);
+    expect(buttonWithText("Download chapters").disabled).toBe(true);
   });
 
   it("disables Save as offline book", async () => {
@@ -476,7 +476,7 @@ describe("the same page with the extension working", () => {
 
   it("leaves the range download live", async () => {
     await mount();
-    expect(buttonWithText("Download range").disabled).toBe(false);
+    expect(buttonWithText("Download chapters").disabled).toBe(false);
   });
 
   it("actually enqueues that chapter download", async () => {

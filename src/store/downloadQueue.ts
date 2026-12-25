@@ -29,8 +29,9 @@
 // because a source that's gone offline would otherwise hammer the
 // network as soon as the app launched.
 //
-// The state list is bounded — finished jobs evict from the tail once
-// we cross a high-water mark so the queue page doesn't grow forever.
+// The state list is bounded — the oldest finished jobs are dropped past a
+// high-water mark so the queue page doesn't grow forever. Anything the user
+// may still want to retry stays until they retry or clear it.
 // The bookkeeping isn't a long-term audit log; it's an
 // in-session view (plus enough to recover from a crash).
 
@@ -134,6 +135,15 @@ export interface LibraryAddJob extends JobBase {
 
 export type DownloadJob = ChapterDownloadJob | ConversionJob | LibraryAddJob;
 
+/** The jobs the user is told about. A cover fetch is the app's own business:
+ *  the novel was added the moment they tapped, so no page, badge or
+ *  notification mentions it, and one that fails is tried again on the next
+ *  launch (see loadPersistedQueue). */
+export type UserJob = ChapterDownloadJob | ConversionJob;
+export function isUserJob(job: DownloadJob): job is UserJob {
+  return job.kind !== "library-add";
+}
+
 interface QueueState {
   jobs: DownloadJob[];
 }
@@ -149,15 +159,14 @@ type Listener = (state: QueueState) => void;
  *  setDownloadConcurrency (clamped 1-5); defaults to 2. */
 let concurrency = 2;
 
-/** Cap on how many "terminal" (done / error / cancelled) jobs we keep
- *  around for the queue UI. New terminals push older terminals off. */
-const TERMINAL_LIMIT = 50;
+/** Cap on how many finished (done / cancelled) jobs we keep around for the
+ *  queue UI. New ones push older ones off. */
+const FINISHED_LIMIT = 500;
 
 /** Lifetime tally of resolved jobs by kind + outcome, incremented on each
- *  terminal transition and NEVER evicted. The jobs array caps terminals at
- *  TERMINAL_LIMIT, so scanning it undercounts large bursts (a 187-chapter
- *  download would appear stuck at "50"). The notifier reads these counters
- *  instead to show true progress. Not persisted — a fresh process starts
+ *  terminal transition and NEVER evicted. The jobs array caps finished jobs
+ *  at FINISHED_LIMIT and the user can clear it, so scanning it undercounts
+ *  large bursts. The notifier reads these counters instead to show true progress. Not persisted — a fresh process starts
  *  at zero, which is fine since the notifier rebases per burst. */
 const resolvedCounters = {
   chDone: 0,
@@ -165,8 +174,6 @@ const resolvedCounters = {
   chCancelled: 0,
   cvDone: 0,
   cvFailed: 0,
-  addDone: 0,
-  addFailed: 0,
 };
 
 /** Snapshot of the lifetime resolved counters (see `resolvedCounters`).
@@ -178,8 +185,6 @@ export function getResolvedCounters(): {
   chCancelled: number;
   cvDone: number;
   cvFailed: number;
-  addDone: number;
-  addFailed: number;
 } {
   return { ...resolvedCounters };
 }
@@ -189,9 +194,9 @@ function isTerminalStatus(s: DownloadJobStatus): boolean {
 }
 
 /** Adjust the lifetime counters for one job's terminal outcome by `delta`
- *  (+1 on entering a terminal state, -1 on leaving it). Conversions and
- *  library-adds lump error/cancelled together; only chapters distinguish
- *  them, because only chapters get bulk-cancelled. */
+ *  (+1 on entering a terminal state, -1 on leaving it). Conversions
+ *  lump error/cancelled together; only chapters distinguish them, because
+ *  only chapters get bulk-cancelled. Cover fetches are not counted. */
 function bumpResolved(
   job: DownloadJob,
   status: DownloadJobStatus,
@@ -208,8 +213,6 @@ function bumpResolved(
       else resolvedCounters.cvFailed += delta; // error or cancelled
       return;
     case "library-add":
-      if (status === "done") resolvedCounters.addDone += delta;
-      else resolvedCounters.addFailed += delta; // error or cancelled
       return;
     default: {
       // A void-returning switch does NOT get exhaustiveness checking from
@@ -264,9 +267,45 @@ let pendingPersistTimer: ReturnType<typeof setTimeout> | null = null;
 let persistSequence = 0;
 let persistLoaded = false;
 
-function emit() {
+/** While above zero, a change only marks the queue dirty; the outermost
+ *  batch() tells everyone once, at its end. */
+let batchDepth = 0;
+let pendingEmit = false;
+let pendingPersist = false;
+let pendingEvict = false;
+
+/** Tell every listener. `save: false` is for a chapter's progress ticks,
+ *  which a restart throws away anyway: writing the whole queue for each one
+ *  was most of a long burst's disk traffic. */
+function emit(save = true) {
+  pendingEmit = true;
+  if (save) pendingPersist = true;
+  if (batchDepth === 0) flush();
+}
+
+function flush() {
+  if (pendingEvict) {
+    pendingEvict = false;
+    evictFinished();
+  }
+  if (!pendingEmit) return;
+  pendingEmit = false;
+  const save = pendingPersist;
+  pendingPersist = false;
   for (const l of listeners) l(state);
-  schedulePersist();
+  if (save) schedulePersist();
+}
+
+/** Run several queue changes as one. Queueing or cancelling a few hundred
+ *  chapters otherwise redraws every listener once per chapter. */
+export function batch<T>(fn: () => T): T {
+  batchDepth++;
+  try {
+    return fn();
+  } finally {
+    batchDepth--;
+    if (batchDepth === 0) flush();
+  }
 }
 
 function schedulePersist() {
@@ -312,7 +351,8 @@ async function persist(): Promise<void> {
  *  state. Should be called once on app start before any subscribers
  *  attach. Jobs that were `queued` or `running` at last shutdown are
  *  reclassified as `interrupted` so the user explicitly opts back in
- *  via Retry. Idempotent. */
+ *  via Retry. Cover fetches are the exception: nobody sees them, so an
+ *  unfinished or failed one simply goes again. Idempotent. */
 export async function loadPersistedQueue(): Promise<void> {
   // Same ordering trap as shelves: reading before the move gives an empty
   // queue, and the next persist() would write that over the real file.
@@ -325,10 +365,15 @@ export async function loadPersistedQueue(): Promise<void> {
     const parsed = JSON.parse(raw) as { version: number; jobs: DownloadJob[] };
     if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.jobs)) return;
     for (const j of parsed.jobs) {
+      if (j.kind === "library-add") {
+        if (j.status === "done" || j.status === "cancelled") continue;
+        j.status = "queued";
+        delete (j as { error?: string }).error;
+      }
       // Reclassify in-flight statuses as interrupted. Terminal
       // statuses (done / error / cancelled) carry forward as-is so
       // the user keeps their burst history.
-      if (j.status === "queued" || j.status === "running") {
+      else if (j.status === "queued" || j.status === "running") {
         j.status = "interrupted";
         // Wipe any stale error from a prior interrupted load.
         delete (j as { error?: string }).error;
@@ -343,6 +388,8 @@ export async function loadPersistedQueue(): Promise<void> {
       }
     }
     emit();
+    // Only the covers are queued at this point.
+    pump();
   } catch (e) {
     // eslint-disable-next-line no-console
     console.warn("[downloadQueue] load failed:", e);
@@ -355,21 +402,22 @@ function genId(): string {
   return `dl-${nextId++}-${Date.now().toString(36)}`;
 }
 
+export function isActive(job: DownloadJob): boolean {
+  return job.status === "queued" || job.status === "running";
+}
+
 function findJob(id: string): DownloadJob | undefined {
   return state.jobs.find((j) => j.id === id);
 }
 
-function evictTerminals() {
-  // Keep all non-terminal jobs + the most recent TERMINAL_LIMIT
-  // terminals.
-  const live: DownloadJob[] = [];
-  const terms: DownloadJob[] = [];
-  for (const j of state.jobs) {
-    if (j.status === "queued" || j.status === "running") live.push(j);
-    else terms.push(j);
-  }
-  terms.sort((a, b) => b.updatedAt - a.updatedAt);
-  state.jobs = [...live, ...terms.slice(0, TERMINAL_LIMIT)];
+function evictFinished() {
+  const finished = state.jobs.filter(
+    (j) => j.status === "done" || j.status === "cancelled",
+  );
+  if (finished.length <= FINISHED_LIMIT) return;
+  finished.sort((a, b) => b.updatedAt - a.updatedAt);
+  const drop = new Set(finished.slice(FINISHED_LIMIT));
+  state.jobs = state.jobs.filter((j) => !drop.has(j));
 }
 
 function setStatus(
@@ -391,7 +439,7 @@ function setStatus(
     if (isTerminalStatus(prev)) bumpResolved(job, prev, -1);
     if (isTerminalStatus(status)) bumpResolved(job, status, 1);
   }
-  if (isTerminalStatus(status)) evictTerminals();
+  if (isTerminalStatus(status)) pendingEvict = true;
   emit();
 }
 
@@ -407,17 +455,20 @@ export interface EnqueueDescriptor {
 /** Add one chapter to the queue. Returns the job id (useful for
  *  targeted cancel). If the same (entryId, chapterId) is already
  *  queued or running, returns the existing job id without creating
- *  a duplicate. Already-completed jobs DO get a fresh entry — the
- *  caller might want to re-download. */
+ *  a duplicate. An earlier finished, failed or interrupted job for the
+ *  chapter is replaced: the new one is the only one still worth listing. */
 export function enqueue(desc: EnqueueDescriptor): string {
-  const dup = state.jobs.find(
+  const prior = state.jobs.filter(
     (j) =>
       j.kind === "chapter" &&
       j.libraryEntryId === desc.libraryEntryId &&
-      j.chapterId === desc.chapterId &&
-      (j.status === "queued" || j.status === "running"),
+      j.chapterId === desc.chapterId,
   );
+  const dup = prior.find(isActive);
   if (dup) return dup.id;
+  if (prior.length > 0) {
+    state.jobs = state.jobs.filter((j) => !prior.includes(j));
+  }
   const job: ChapterDownloadJob = {
     id: genId(),
     kind: "chapter",
@@ -513,25 +564,6 @@ export function enqueueLibraryAdd(desc: EnqueueLibraryAddDescriptor): string {
   return job.id;
 }
 
-/** Queued-or-running library-add jobs, in queue order. Shared by the FAB
- *  ring (via `activeLibraryAddCount` below) and the Downloads page's own
- *  "Adding to library" section, so the two can't drift apart on what "an
- *  add is happening" means. */
-export function activeLibraryAddJobs(jobs: DownloadJob[]): LibraryAddJob[] {
-  return jobs.filter(
-    (j): j is LibraryAddJob =>
-      j.kind === "library-add" &&
-      (j.status === "queued" || j.status === "running"),
-  );
-}
-
-/** Queued-or-running library adds. Mirrors `activeQueueCount` in
- *  backgroundTasks.ts: one rule, exported, so the FAB ring and any future
- *  consumer can't drift apart on what "an add is happening" means. */
-export function activeLibraryAddCount(jobs: DownloadJob[]): number {
-  return activeLibraryAddJobs(jobs).length;
-}
-
 /** Cancel a job. If queued, removes it; if running, marks it
  *  cancelled and the worker drops the result once the in-flight
  *  fetch resolves. Idempotent. */
@@ -545,10 +577,19 @@ export function cancel(jobId: string) {
   if (job.status === "running") {
     cancelled.add(jobId);
     // Don't flip the status yet — the worker will when its fetch
-    // resolves. Surfacing "cancelling…" until then would be honest
-    // but requires another transient state; for now leave it
-    // "running" and let the user see the spinner stop.
+    // resolves. Until then isCancelling() says so.
+    emit(false);
   }
+}
+
+/** A running job the user has cancelled, whose fetch has yet to return. */
+export function isCancelling(jobId: string): boolean {
+  return cancelled.has(jobId);
+}
+
+/** Cancel several jobs at once. */
+export function cancelMany(jobIds: readonly string[]): void {
+  batch(() => jobIds.forEach(cancel));
 }
 
 /** Cancel any queued/running chapter job targeting these chapters of
@@ -588,22 +629,23 @@ export function cancelJobsForChapters(
   return { cancelled: cancelledIds, wasRunning };
 }
 
-export function clearTerminals() {
-  state.jobs = state.jobs.filter(
-    (j) => j.status === "queued" || j.status === "running",
-  );
+/** Take jobs off the list: the given ones, or every one. Nothing on disk is
+ *  touched, and a queued or running job always stays. */
+export function clearJobs(jobIds?: readonly string[]): void {
+  const ids = jobIds && new Set(jobIds);
+  state.jobs = state.jobs.filter((j) => isActive(j) || (ids && !ids.has(j.id)));
   emit();
 }
 
-/** Re-queue an interrupted job. The worker decides what to skip via
+/** Re-queue an interrupted, failed or cancelled job. The worker decides what to skip via
  *  the kind-specific resume hooks (e.g. ConversionJob's
  *  producedEntryIds tells the conversion worker which volumes are
- *  already on disk). Idempotent — calling on a non-interrupted job
- *  is a no-op. */
+ *  already on disk). Idempotent — calling on an active or finished
+ *  job is a no-op. */
 export function retry(jobId: string): void {
   const job = findJob(jobId);
   if (!job) return;
-  if (job.status !== "interrupted" && job.status !== "error") return;
+  if (isActive(job) || job.status === "done") return;
   // Reset error message; the worker will set a fresh one if it
   // fails again.
   delete (job as { error?: string }).error;
@@ -615,25 +657,9 @@ export function retry(jobId: string): void {
   pump();
 }
 
-/** Re-queue jobs the user needs to re-run. With no argument, both the
- *  interrupted (app was killed) and errored (ran and failed) jobs; pass
- *  `only` to re-arm just one group, so the Downloads page's two "Retry all"
- *  buttons each act on their own section. */
-export function retryAll(only?: "interrupted" | "error"): void {
-  // Snapshot first: setStatus mutates job.status, and re-arming an errored
-  // job must go through setStatus so the lifetime resolvedCounters get
-  // decremented (a bulk-retried failure that later succeeds must not be
-  // counted as both failed and done).
-  const toRearm = state.jobs.filter((j) =>
-    only
-      ? j.status === only
-      : j.status === "interrupted" || j.status === "error",
-  );
-  for (const j of toRearm) {
-    delete (j as { error?: string }).error;
-    setStatus(j, "queued");
-  }
-  pump();
+/** Retry several jobs at once. */
+export function retryMany(jobIds: readonly string[]): void {
+  batch(() => jobIds.forEach(retry));
 }
 
 /** Test-only: force pacing + retry to deterministic values and clear any
@@ -889,7 +915,8 @@ async function runJob(job: DownloadJob): Promise<void> {
       // A lapsed browser session isn't a normal failure: nothing retries
       // its way out of it, the user has to complete the check. Tell them,
       // since downloads usually run with the app in the background.
-      if (isSessionExpiredError(message)) {
+      // (Not for a cover: they never asked for one.)
+      if (isUserJob(job) && isSessionExpiredError(message)) {
         void notifySessionExpired(message);
       }
       // A rate-limit answer backs off ALL dispatch, not just this job —
@@ -961,7 +988,7 @@ async function runChapterJob(job: ChapterDownloadJob): Promise<void> {
     if (typeof p === "number") {
       job.progress = p;
       job.updatedAt = Date.now();
-      emit();
+      emit(false);
     }
   });
 }
@@ -1157,38 +1184,57 @@ function extensionFromImageUrl(url: string): string {
 
 // ── batch enqueue helpers ──────────────────────────────────────────────────
 
-/**
- * Enqueue every chapter in (inclusive) [start, end] from the novel
- * the snapshot describes. Used by "Download range" — replaces the
- * legacy build-a-separate-EPUB flow with the new queue-driven
- * approach. Returns the list of job ids that were created (existing
- * queued/running jobs for the same chapter are reused; their ids are
- * still included).
- */
-export function enqueueRange(
-  snapshot: SourceSnapshot,
-  start: number,
-  end: number,
+/** The parts of a novel's listing that queueing its chapters needs. */
+interface ChapterListing {
+  title: string;
+  volumes: {
+    chapters: { id: number; title: string; downloadedAt?: number }[];
+  }[];
+}
+
+/** Queue the chapters of `novel` whose ids are in `wanted`, in reading
+ *  order. Those on the device already, or in the queue already, are left as
+ *  they are. The queue is searched once, not once per chapter as `enqueue`
+ *  does: a whole novel can be thousands of chapters. Returns how many were
+ *  added. */
+export function enqueueChapters(
+  novel: ChapterListing,
+  wanted: ReadonlySet<number>,
   libraryEntryId: string,
-): string[] {
-  const lo = Math.min(start, end);
-  const hi = Math.max(start, end);
-  const ids: string[] = [];
-  for (const v of snapshot.volumes) {
+): number {
+  const active = activeChapterSet(libraryEntryId);
+  const now = Date.now();
+  const added: ChapterDownloadJob[] = [];
+  for (const v of novel.volumes) {
     for (const c of v.chapters) {
-      if (c.id < lo || c.id > hi) continue;
-      if (c.downloadedAt) continue; // already on disk
-      ids.push(
-        enqueue({
-          libraryEntryId,
-          chapterId: c.id,
-          novelTitle: snapshot.title,
-          chapterTitle: c.title,
-        }),
-      );
+      if (!wanted.has(c.id) || c.downloadedAt || active.has(c.id)) continue;
+      added.push({
+        id: genId(),
+        kind: "chapter",
+        libraryEntryId,
+        chapterId: c.id,
+        novelTitle: novel.title,
+        chapterTitle: c.title,
+        status: "queued",
+        progress: 0,
+        enqueuedAt: now,
+        updatedAt: now,
+      });
     }
   }
-  return ids;
+  if (added.length === 0) return 0;
+  const ids = new Set(added.map((j) => j.chapterId));
+  // An earlier finished, failed or interrupted job for a chapter gives way.
+  state.jobs = state.jobs.filter(
+    (j) =>
+      j.kind !== "chapter" ||
+      j.libraryEntryId !== libraryEntryId ||
+      !ids.has(j.chapterId),
+  );
+  state.jobs.push(...added);
+  emit();
+  pump();
+  return added.length;
 }
 
 // Auto-resume when the link changes back to Wi-Fi (or any non-metered

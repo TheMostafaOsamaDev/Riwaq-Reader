@@ -44,17 +44,17 @@ vi.mock("./library", () => ({
 
 import {
   __resetQueueForTests,
-  activeLibraryAddCount,
-  activeLibraryAddJobs,
-  clearTerminals,
-  enqueue,
+  clearJobs,
   enqueueLibraryAdd,
   getResolvedCounters,
   getState,
+  isUserJob,
   retry,
   setDownloadConcurrency,
   type EnqueueLibraryAddDescriptor,
 } from "./downloadQueue";
+
+import { activeQueueCount } from "./backgroundTasks";
 
 /** The queue pumps asynchronously; let its microtasks and the dynamic
  *  import inside the worker settle. */
@@ -82,7 +82,7 @@ beforeEach(async () => {
   // assumptions to hold.
   __resetQueueForTests();
   for (const j of getState().jobs) j.status = "cancelled";
-  clearTerminals();
+  clearJobs();
   coverCalls = [];
   coverShouldFail = false;
 });
@@ -134,14 +134,12 @@ describe("library-add jobs", () => {
     }
   });
 
-  it("records a failure under its own counter, not the conversion one", async () => {
+  it("leaves the counters the user's summaries are made of alone", async () => {
     const before = getResolvedCounters();
     coverShouldFail = true;
     enqueueLibraryAdd(descriptor());
     await settle();
-    const after = getResolvedCounters();
-    expect(after.addFailed).toBe(before.addFailed + 1);
-    expect(after.cvFailed).toBe(before.cvFailed);
+    expect(getResolvedCounters()).toEqual(before);
   });
 
   it("carries everything it needs to resume after a kill", async () => {
@@ -171,52 +169,12 @@ describe("library-add jobs", () => {
     expect(coverCalls).toHaveLength(2);
   });
 
-  it("retrying a failure does not leave it counted as both failed and done", async () => {
-    const before = getResolvedCounters();
-    coverShouldFail = true;
-    const id = enqueueLibraryAdd(descriptor());
-    await settle();
-    coverShouldFail = false;
-    retry(id);
-    await settle();
-    const after = getResolvedCounters();
-    expect(after.addFailed).toBe(before.addFailed);
-    expect(after.addDone).toBe(before.addDone + 1);
-  });
-
-  it("counts only queued-or-running adds for the FAB ring", async () => {
-    expect(activeLibraryAddCount(getState().jobs)).toBe(0);
+  it("is not something the user is told about", () => {
     enqueueLibraryAdd(descriptor());
-    expect(activeLibraryAddCount(getState().jobs)).toBe(1);
-    await settle();
-    // Done is not active — the ring must go dark when the cover lands.
-    expect(activeLibraryAddCount(getState().jobs)).toBe(0);
-  });
-
-  it("does not count chapter jobs as adds", () => {
-    // The ring is deliberately not a chapter-download indicator.
-    enqueue({
-      libraryEntryId: "entry-1",
-      chapterId: 7,
-      novelTitle: "القس المجنون",
-      chapterTitle: "Ch 7",
-    });
-    expect(activeLibraryAddCount(getState().jobs)).toBe(0);
-  });
-
-  it("surfaces the queued-or-running add job itself, not just its count", async () => {
-    // The Downloads page's "Adding to library" section renders these rows
-    // directly — before this, a library-add job appeared in no active
-    // list on that page at all, so this filter existing and returning the
-    // job (not just a number) is exactly what closes that gap.
-    expect(activeLibraryAddJobs(getState().jobs)).toEqual([]);
-    const id = enqueueLibraryAdd(descriptor());
-    const active = activeLibraryAddJobs(getState().jobs);
-    expect(active).toHaveLength(1);
-    expect(active[0].id).toBe(id);
-    expect(active[0].kind).toBe("library-add");
-    await settle();
-    // Done falls out of the active list — it belongs in Recent instead.
-    expect(activeLibraryAddJobs(getState().jobs)).toEqual([]);
+    const [cover] = getState().jobs;
+    expect(isUserJob(cover)).toBe(false);
+    // Not background work either: it would put up the Android service's
+    // notification.
+    expect(activeQueueCount(getState().jobs)).toBe(0);
   });
 });

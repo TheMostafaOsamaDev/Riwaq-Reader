@@ -6,8 +6,9 @@
 
 import { forwardRef, useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconProps } from "./Icon";
-import { FONT_STACKS, type Theme, Z } from "../styles/tokens";
+import { type Theme, Z } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
+import { MenuDialog } from "./Dialog";
 
 interface Props {
   theme: Theme;
@@ -27,99 +28,51 @@ export function AddToShelfMenu({
 
   useEffect(() => {
     firstRowRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
 
   return (
-    <div
-      onClick={onClose}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: Z.menu,
-        background: "rgba(0,0,0,0.42)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 20,
-        fontFamily: FONT_STACKS.sans,
-        animation: "riwaqAddShelfFade 130ms ease",
-      }}
+    <MenuDialog
+      theme={theme}
+      zIndex={Z.menu}
+      onClose={onClose}
+      title={tr("shelves.addBook")}
     >
-      <style>{`
-        @keyframes riwaqAddShelfFade { from { opacity: 0 } to { opacity: 1 } }
-        @keyframes riwaqAddShelfPop {
-          from { opacity: 0; transform: translateY(6px) scale(0.98); }
-          to   { opacity: 1; transform: none; }
-        }
-      `}</style>
+      <div style={{ padding: 6 }}>
+        <MenuRow
+          ref={firstRowRef}
+          theme={theme}
+          icon="grid"
+          label={tr("shelves.addFromLibrary")}
+          onClick={() => {
+            onFromLibrary();
+            onClose();
+          }}
+        />
+        <MenuRow
+          theme={theme}
+          icon="download"
+          label={tr("shelves.addFromDevice")}
+          onClick={() => {
+            onFromDevice();
+            onClose();
+          }}
+        />
+      </div>
       <div
-        onClick={(e) => e.stopPropagation()}
-        role="menu"
-        aria-label={tr("shelves.addBook")}
         style={{
-          width: "min(300px, calc(100vw - 32px))",
-          background: theme.bg,
-          color: theme.ink,
-          border: `0.5px solid ${theme.rule}`,
-          borderRadius: 14,
-          boxShadow: "0 24px 60px rgba(0,0,0,0.35)",
-          overflow: "hidden",
-          animation: "riwaqAddShelfPop 150ms ease",
+          borderTop: `0.5px solid ${theme.rule}`,
+          padding: 6,
         }}
       >
-        <div
-          style={{
-            padding: "14px 16px 10px",
-            fontSize: 12.5,
-            fontWeight: 600,
-            color: theme.muted,
-            borderBottom: `0.5px solid ${theme.rule}`,
-          }}
-        >
-          {tr("shelves.addBook")}
-        </div>
-        <div style={{ padding: 6 }}>
-          <MenuRow
-            ref={firstRowRef}
-            theme={theme}
-            icon="grid"
-            label={tr("shelves.addFromLibrary")}
-            onClick={() => {
-              onFromLibrary();
-              onClose();
-            }}
-          />
-          <MenuRow
-            theme={theme}
-            icon="download"
-            label={tr("shelves.addFromDevice")}
-            onClick={() => {
-              onFromDevice();
-              onClose();
-            }}
-          />
-        </div>
-        <div
-          style={{
-            borderTop: `0.5px solid ${theme.rule}`,
-            padding: 6,
-          }}
-        >
-          <MenuRow
-            theme={theme}
-            label={tr("common.cancel")}
-            onClick={onClose}
-            muted
-            centered
-          />
-        </div>
+        <MenuRow
+          theme={theme}
+          label={tr("common.cancel")}
+          onClick={onClose}
+          muted
+          centered
+        />
       </div>
-    </div>
+    </MenuDialog>
   );
 }
 

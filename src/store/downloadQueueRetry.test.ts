@@ -70,7 +70,7 @@ vi.mock("./sourceLibrary", () => ({
 import {
   __resetQueueForTests,
   cancel,
-  clearTerminals,
+  clearJobs,
   enqueue,
   getState,
   isRateLimitError,
@@ -112,7 +112,7 @@ beforeEach(() => {
   // the suite.
   __resetQueueForTests({ requestSpacingMs: 0, retryBaseMs: 0 });
   for (const j of getState().jobs) j.status = "cancelled";
-  clearTerminals();
+  clearJobs();
   failuresLeft = 0;
   failureMessage = "HTTP 503 Service Unavailable for https://x/5";
   contentCalls = 0;

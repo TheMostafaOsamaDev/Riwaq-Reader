@@ -5,7 +5,6 @@ import { fetchNotes, type Invoke, lazyInvoke } from "../../store/fetchNotes";
 import type { ReleaseNotes } from "../../store/releaseNotes";
 import {
   FONT_SERIF_DISPLAY,
-  FONT_STACKS,
   type Theme,
   TOUCH_TARGET_MIN,
 } from "../../styles/tokens";
@@ -13,6 +12,7 @@ import { AnimatedDialog } from "../AnimatedDialog";
 import { Button } from "../Button";
 import { NotesView } from "./NotesView";
 import { NotesLoading, useDialogKeys } from "./parts";
+import { dialogCard } from "../../styles/surfaces";
 
 type Notes = { notes: ReleaseNotes | null; highlightImage?: string };
 
@@ -98,19 +98,7 @@ export function DesktopNotesDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="desktop-notes-title"
-        style={{
-          width: "min(520px, calc(100vw - 32px))",
-          maxHeight: "calc(100vh - 32px)",
-          display: "flex",
-          flexDirection: "column",
-          background: theme.bg,
-          color: theme.ink,
-          borderRadius: 14,
-          boxShadow: "0 24px 64px rgba(0,0,0,0.35)",
-          border: `0.5px solid ${theme.rule}`,
-          overflow: "hidden",
-          fontFamily: FONT_STACKS.sans,
-        }}
+        style={dialogCard(theme, 520)}
       >
         <div style={{ padding: "20px 22px 12px", flex: "none" }}>
           <div

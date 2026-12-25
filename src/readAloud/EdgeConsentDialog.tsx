@@ -11,31 +11,17 @@ import { Button } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { useI18n } from "../i18n/useI18n";
 import { useBackLayer } from "../store/useBackLayer";
-import {
-  FONT_SERIF_DISPLAY,
-  FONT_STACKS,
-  type Theme,
-  Z,
-} from "../styles/tokens";
+import { FONT_SERIF_DISPLAY, type Theme, Z } from "../styles/tokens";
 import { answerEdgeConsent, edgeConsent } from "./edgeConsent";
+import { dialogCard } from "../styles/surfaces";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 
 export function EdgeConsentDialog({ theme }: { theme: Theme }) {
   const asking = edgeConsent.useSelect((c) => c.asking);
   const decline = () => answerEdgeConsent(false);
   // System Back closes it like any sheet, as "not now".
   useBackLayer(asking, decline);
-  // Esc is "not now" too, and stops there: on the document, so the voices
-  // panel or sheet underneath (listening on window) doesn't close as well.
-  useEffect(() => {
-    if (!asking) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      answerEdgeConsent(false);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [asking]);
+  useEscapeKey(asking, decline);
   if (typeof document === "undefined") return null;
   return createPortal(
     <AnimatedDialog open={asking} onScrimClick={decline} zIndex={Z.modal}>
@@ -68,16 +54,7 @@ function Card({ theme }: { theme: Theme }) {
       aria-labelledby="edge-consent-title"
       aria-describedby="edge-consent-body"
       dir={dir}
-      style={{
-        width: "min(400px, calc(100vw - 32px))",
-        background: theme.bg,
-        color: theme.ink,
-        borderRadius: 16,
-        boxShadow: "0 24px 64px rgba(0,0,0,0.35)",
-        border: `0.5px solid ${theme.rule}`,
-        fontFamily: FONT_STACKS.sans,
-        padding: "22px 22px 16px",
-      }}
+      style={{ ...dialogCard(theme, 400), padding: "22px 22px 16px" }}
     >
       <div
         aria-hidden

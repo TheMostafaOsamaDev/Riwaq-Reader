@@ -13,7 +13,7 @@ import { Icon } from "../Icon";
 import { Button } from "../Button";
 import { ShelvesPage, AddTile } from "../ShelvesPage";
 import { PageSwap } from "../PageSwap";
-import { DownloadQueueView } from "../DownloadQueueView";
+import { DownloadsPage } from "../downloads/DownloadsPage";
 import { back, goStorePage, useNav } from "../../store/navigation";
 import { booksOnShelf } from "../../store/shelfLogic";
 import {
@@ -95,7 +95,7 @@ export function MobileLibrary({
   searchOpen,
   onOpenSearch,
   onCloseSearch,
-  downloadsTab,
+  downloadsOpen,
   settingsTab,
   onGoLibrary,
 }: LayoutProps) {
@@ -154,7 +154,7 @@ export function MobileLibrary({
       ]
     : profilePage
       ? [`profile:${profilePage}`, "profile"]
-      : downloadsTab
+      : downloadsOpen
         ? ["downloads", "downloads"]
         : activeShelf
           ? [`shelf:${activeShelf.id}`, "library"]
@@ -260,12 +260,15 @@ export function MobileLibrary({
               />
             )}
           </Suspense>
-        ) : downloadsTab ? (
-          <DownloadQueueView
+        ) : downloadsOpen ? (
+          <DownloadsPage
             theme={theme}
             layout="mobile"
+            books={books}
+            covers={covers}
+            onOpen={onOpen}
             showBack={homeBarSidePagesNeedBack(homeBar)}
-            onClose={() => back()}
+            onBack={() => back()}
           />
         ) : shelvesActive ? (
           <div

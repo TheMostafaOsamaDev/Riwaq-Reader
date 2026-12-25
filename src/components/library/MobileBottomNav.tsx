@@ -7,7 +7,10 @@ import {
 } from "react";
 import { Icon } from "../Icon";
 import {
+  type DownloadJob,
   getState as getQueueState,
+  isActive,
+  isUserJob,
   subscribe as subscribeToQueue,
 } from "../../store/downloadQueue";
 import { Spinner } from "../Spinner";
@@ -103,11 +106,7 @@ export function NavFabButton({
   const label = details
     ? tr("import.progress.openDetails")
     : ind.busy
-      ? // An add's busy state is a background cover fetch, not an import —
-        // reuse the Downloads copy for that instead of claiming otherwise.
-        ind.reason === "add"
-        ? tr("downloads.statusFetchingCover")
-        : tr("sidebar.importing")
+      ? tr("sidebar.importing")
       : tr("library.importEpub");
   return (
     <button
@@ -156,16 +155,10 @@ export function NavFabButton({
  *  jobs that were interrupted by the app dying mid-flight — the
  *  Downloads page is where they Retry, so the badge should advertise
  *  it. Done / cancelled / errored without retry intent don't count. */
-export function activeJobCount(s: { jobs: { status: string }[] }): number {
+export function activeJobCount(s: { jobs: DownloadJob[] }): number {
   let n = 0;
   for (const j of s.jobs) {
-    if (
-      j.status === "queued" ||
-      j.status === "running" ||
-      j.status === "interrupted"
-    ) {
-      n++;
-    }
+    if (isUserJob(j) && (isActive(j) || j.status === "interrupted")) n++;
   }
   return n;
 }

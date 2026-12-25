@@ -10,6 +10,7 @@ import { Icon } from "../Icon";
 import { Button } from "../Button";
 import { LibrarySidebar } from "../LibrarySidebar";
 import { SearchOverlay } from "../SearchOverlay";
+import { DownloadsPage } from "../downloads/DownloadsPage";
 import { ShelvesPage, AddTile } from "../ShelvesPage";
 import { PageSwap } from "../PageSwap";
 import { goStorePage, useNav } from "../../store/navigation";
@@ -42,6 +43,7 @@ export function DesktopLibrary({
   onCloseSourceDetailView,
   onOpenSourceDetailRangeDialog,
   onOpenQueue,
+  downloadsOpen,
   onOpenProfile,
   onOpenSettings,
   profilePage,
@@ -105,6 +107,7 @@ export function DesktopLibrary({
     !shelvesActive &&
     !activeShelf &&
     !sourceDetailView &&
+    !downloadsOpen &&
     !profilePage &&
     !settingsTab;
   const shelfBooks = activeShelf ? booksOnShelf(books, activeShelf.id) : [];
@@ -145,6 +148,7 @@ export function DesktopLibrary({
         onImport={onImport}
         onImportFolder={onImportFolder}
         onOpenQueue={onOpenQueue}
+        downloadsActive={downloadsOpen}
         onOpenProfile={onOpenProfile}
         onOpenSettings={onOpenSettings}
         profileActive={profilePage !== null}
@@ -178,22 +182,26 @@ export function DesktopLibrary({
               ? "settings"
               : profilePage
                 ? `profile:${profilePage}`
-                : activeShelf
-                  ? `shelf:${activeShelf.id}`
-                  : shelvesActive
-                    ? "shelves"
-                    : sourceDetailView
-                      ? `novel:${sourceDetailView.libraryEntryId ?? sourceDetailView.novelUrl}`
-                      : `tab:${tab}`
+                : downloadsOpen
+                  ? "downloads"
+                  : activeShelf
+                    ? `shelf:${activeShelf.id}`
+                    : shelvesActive
+                      ? "shelves"
+                      : sourceDetailView
+                        ? `novel:${sourceDetailView.libraryEntryId ?? sourceDetailView.novelUrl}`
+                        : `tab:${tab}`
           }
           group={
             settingsTab || profilePage
               ? "profile"
-              : activeShelf || shelvesActive
-                ? "shelves"
-                : tab === "store" && !sourceDetailView
-                  ? "store"
-                  : "library"
+              : downloadsOpen
+                ? "downloads"
+                : activeShelf || shelvesActive
+                  ? "shelves"
+                  : tab === "store" && !sourceDetailView
+                    ? "store"
+                    : "library"
           }
           move={nav.move}
           seq={nav.seq}
@@ -228,6 +236,14 @@ export function DesktopLibrary({
                 />
               )}
             </Suspense>
+          ) : downloadsOpen ? (
+            <DownloadsPage
+              theme={theme}
+              layout="desktop"
+              books={books}
+              covers={covers}
+              onOpen={onOpen}
+            />
           ) : shelvesActive ? (
             <ShelvesPage
               theme={theme}

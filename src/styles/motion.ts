@@ -21,11 +21,16 @@ export const EASE = {
   enter: "cubic-bezier(0.32, 0.72, 0, 1)",
   /** Snappy ease-in for exits. Pair with `MOTION.fast`. */
   exit: "cubic-bezier(0.4, 0, 1, 1)",
+  /** Arriving: quick off the mark, a long soft landing. */
+  settle: "cubic-bezier(0.22, 0.8, 0.2, 1)",
+  /** Leaving: `exit` stops at full speed, which reads as cut off; this one
+   *  slows down again before the end. */
+  leave: "cubic-bezier(0.3, 0, 0.3, 1)",
   /** Standard ease-out for one-shot reveals (chapter load, toast). */
   out: "ease-out",
 } as const;
 
-/** The same two curves as control points, for the rare animation that has to
+/** Some of the same curves as control points, for the rare animation that has to
  *  be evaluated in JS rather than handed to CSS — see `cubicBezier`, and
  *  reader/chrome/useInsetGlide for the one caller that needs it.
  *
@@ -35,6 +40,7 @@ export const EASE = {
 export const EASE_POINTS = {
   enter: [0.32, 0.72, 0, 1],
   exit: [0.4, 0, 1, 1],
+  leave: [0.3, 0, 0.3, 1],
 } as const;
 
 /**

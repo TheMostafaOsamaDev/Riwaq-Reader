@@ -58,7 +58,7 @@ const listeners = new Set<(p: DownloadProgress) => void>();
  * Raw burst percentage: resolved jobs whole, in-flight jobs by fraction,
  * over the burst total. Clamped to 0..100 — `resolved` comes from
  * eviction-proof lifetime counters minus a per-burst baseline, so a
- * clearTerminals() racing a rebase can briefly overshoot the total.
+ * clearJobs() racing a rebase can briefly overshoot the total.
  */
 export function burstPct(
   resolved: number,

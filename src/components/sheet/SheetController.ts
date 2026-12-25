@@ -19,7 +19,7 @@ import { canScrollY } from "../../lib/scrollable";
 import { stayedPut } from "../../reader/gestureAxis";
 import { type Fling, flingScroller } from "../../reader/scroll/flingScroller";
 import { type PanSample, releaseVelocity } from "../../reader/scroll/touchPan";
-import { EASE_POINTS, isReducedMotion, MOTION } from "../../styles/motion";
+import { EASE_POINTS, isReducedMotion } from "../../styles/motion";
 import { type Playback, playTracks } from "./animate";
 import {
   classifyTarget,
@@ -51,6 +51,11 @@ import {
   springSamples,
   topSnap,
 } from "./physics";
+
+/** A sheet crosses half the screen, so it gets longer than the few steps a
+ *  dialog takes (styles/pop.ts). */
+const OPEN_MS = 260;
+const CLOSE_MS = 190;
 
 export type { TouchPoint } from "./input";
 
@@ -577,8 +582,8 @@ export class SheetController implements SheetInput {
   /** The app's open (enter) or close (exit) ease between two positions. */
   private ease(kind: "enter" | "exit", from: number, to: number): Samples {
     return kind === "enter"
-      ? easeSamples(from, to, MOTION.med, EASE_POINTS.enter)
-      : easeSamples(from, to, MOTION.fast, EASE_POINTS.exit);
+      ? easeSamples(from, to, OPEN_MS, EASE_POINTS.enter)
+      : easeSamples(from, to, CLOSE_MS, EASE_POINTS.leave);
   }
 
   private stopPlayback(): void {

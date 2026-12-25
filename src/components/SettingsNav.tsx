@@ -5,8 +5,9 @@
 import { useI18n } from "../i18n/useI18n";
 import { back, goSettingsCategory, useNav } from "../store/navigation";
 import { settingsSearch } from "../store/settingsSearch";
-import { FONT_STACKS, type Theme } from "../styles/tokens";
+import type { Theme } from "../styles/tokens";
 import { Icon } from "./Icon";
+import { SearchField } from "./SearchField";
 import { CATEGORY_META, CATEGORY_ORDER } from "./SettingsSection";
 import { SIDEBAR_ROW_INSET } from "./sidebarFrame";
 
@@ -16,42 +17,12 @@ export function SettingsSearchBox({ theme }: { theme: Theme }) {
   const { tr } = useI18n();
   const query = settingsSearch.useSelect((s) => s.query);
   return (
-    <div
-      style={{ position: "relative", display: "flex", alignItems: "center" }}
-    >
-      <span
-        style={{
-          position: "absolute",
-          insetInlineStart: 11,
-          display: "flex",
-          color: theme.muted,
-          pointerEvents: "none",
-        }}
-      >
-        <Icon name="search" size={16} />
-      </span>
-      <input
-        value={query}
-        onChange={(e) => settingsSearch.set({ query: e.target.value })}
-        placeholder={tr("settings.search")}
-        aria-label={tr("settings.search")}
-        style={{
-          width: "100%",
-          boxSizing: "border-box",
-          paddingInlineStart: 34,
-          paddingInlineEnd: 12,
-          // The library search's size, whose place this takes.
-          height: 37,
-          borderRadius: 11,
-          border: `1px solid ${theme.rule}`,
-          background: theme.bg,
-          color: theme.ink,
-          fontFamily: FONT_STACKS.sans,
-          fontSize: 13,
-          outline: "none",
-        }}
-      />
-    </div>
+    <SearchField
+      theme={theme}
+      value={query}
+      onChange={(q) => settingsSearch.set({ query: q })}
+      label={tr("settings.search")}
+    />
   );
 }
 

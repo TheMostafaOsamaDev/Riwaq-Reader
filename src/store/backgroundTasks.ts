@@ -9,6 +9,8 @@ import { platform } from "@tauri-apps/plugin-os";
 import {
   subscribe as subscribeQueue,
   getState as getQueueState,
+  isActive,
+  isUserJob,
   type DownloadJob,
 } from "./downloadQueue";
 import {
@@ -18,11 +20,12 @@ import {
 } from "./importProgress";
 
 /** Count queue jobs that represent live work (queued or running).
- *  Terminal + interrupted jobs are not "active". */
+ *  Terminal + interrupted jobs are not "active". Nor is a cover fetch: it
+ *  is over in a moment, and must not put up the service's notification. */
 export function activeQueueCount(jobs: DownloadJob[]): number {
   let n = 0;
   for (const j of jobs) {
-    if (j.status === "queued" || j.status === "running") n++;
+    if (isUserJob(j) && isActive(j)) n++;
   }
   return n;
 }

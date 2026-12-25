@@ -24,6 +24,7 @@ import type {
   CoverChoice,
   FixedImportDraft,
 } from "../store/fixedImportStage";
+import { Dialog } from "./Dialog";
 
 interface Props {
   theme: Theme;
@@ -101,14 +102,6 @@ export function ImportDetailsDialog({
     else onSkip();
   }, [busy, single, onCancel, onSkip]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") dismiss();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [dismiss]);
-
   const chooseCustom = async () => {
     const picked = await pickCustomImage();
     if (!picked) return;
@@ -122,269 +115,243 @@ export function ImportDetailsDialog({
   const confirm = () => onConfirm(title, choice);
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={tr("dialog.importBook.title")}
-      onClick={dismiss}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: Z.modal,
-        background: "rgba(0,0,0,0.5)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 20,
-        fontFamily: FONT_STACKS.sans,
-      }}
+    <Dialog
+      theme={theme}
+      zIndex={Z.modal}
+      onClose={dismiss}
+      width={640}
+      label={tr("dialog.importBook.title")}
     >
+      {/* Header */}
       <div
-        onClick={(e) => e.stopPropagation()}
         style={{
-          width: "min(640px, 100%)",
-          maxHeight: "88vh",
-          background: theme.bg,
-          color: theme.ink,
-          borderRadius: 14,
-          boxShadow: "0 24px 64px rgba(0,0,0,0.35)",
-          border: `0.5px solid ${theme.rule}`,
+          padding: "16px 20px",
+          borderBottom: `0.5px solid ${theme.rule}`,
           display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
+          alignItems: "center",
+          gap: 12,
         }}
       >
-        {/* Header */}
-        <div
-          style={{
-            padding: "16px 20px",
-            borderBottom: `0.5px solid ${theme.rule}`,
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-          }}
-        >
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div
-              style={{
-                fontFamily: FONT_SERIF_DISPLAY,
-                fontSize: 18,
-                color: theme.ink,
-              }}
-            >
-              {tr("dialog.importBook.title")}
-            </div>
-            {/* Android's picker gives a content:// URI, not a filename —
-                printing the raw provider id says nothing, so drop the line. */}
-            {!isOpaqueUri(draft.filename) && (
-              <div
-                style={{
-                  fontSize: 11,
-                  color: theme.muted,
-                  marginTop: 2,
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {draft.filename}
-              </div>
-            )}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div
+            style={{
+              fontFamily: FONT_SERIF_DISPLAY,
+              fontSize: 18,
+              color: theme.ink,
+            }}
+          >
+            {tr("dialog.importBook.title")}
           </div>
-          {total > 1 && (
+          {/* Android's picker gives a content:// URI, not a filename —
+                printing the raw provider id says nothing, so drop the line. */}
+          {!isOpaqueUri(draft.filename) && (
             <div
               style={{
-                fontSize: 12,
-                fontWeight: 600,
+                fontSize: 11,
                 color: theme.muted,
-                fontVariantNumeric: "tabular-nums",
-                flexShrink: 0,
+                marginTop: 2,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
               }}
             >
-              {fmt(index + 1)} / {fmt(total)}
+              {draft.filename}
             </div>
           )}
-          <button
-            onClick={dismiss}
-            aria-label={tr("common.close")}
+        </div>
+        {total > 1 && (
+          <div
             style={{
-              width: 32,
-              height: 32,
-              border: "none",
-              background: "transparent",
-              color: theme.chromeInk,
-              borderRadius: 8,
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
+              fontSize: 12,
+              fontWeight: 600,
+              color: theme.muted,
+              fontVariantNumeric: "tabular-nums",
               flexShrink: 0,
             }}
           >
-            <Icon name="close" size={15} />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div style={{ flex: 1, overflowY: "auto", padding: 20 }}>
-          <FieldLabel theme={theme} isAr={isAr}>
-            {tr("dialog.importBook.fieldTitle")}
-          </FieldLabel>
-          <input
-            autoFocus
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            spellCheck={false}
-            style={{
-              width: "100%",
-              boxSizing: "border-box",
-              background: theme.chrome,
-              color: theme.ink,
-              border: `0.5px solid ${theme.rule}`,
-              borderRadius: 8,
-              padding: "10px 12px",
-              fontSize: 14,
-              fontFamily: FONT_STACKS.sans,
-              outline: "none",
-              marginBottom: 20,
-            }}
-          />
-
-          <FieldLabel theme={theme} isAr={isAr}>
-            {tr("dialog.importBook.cover")}
-          </FieldLabel>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(92px, 1fr))",
-              gap: 10,
-              marginTop: 4,
-            }}
-          >
-            {/* Suggestions from the file */}
-            {draft.candidates.map((cand) => (
-              <CoverTile
-                key={cand.id}
-                theme={theme}
-                candidate={cand}
-                selected={choice.kind === "candidate" && choice.id === cand.id}
-                onSelect={() => setChoice({ kind: "candidate", id: cand.id })}
-              />
-            ))}
-
-            {/* Generated (no image) */}
-            <TileShell
-              theme={theme}
-              selected={choice.kind === "none"}
-              onClick={() => setChoice({ kind: "none" })}
-              ariaLabel={tr("dialog.importBook.coverGenerated")}
-              noClip
-            >
-              <BookCover
-                title={title || draft.title}
-                author={draft.author}
-                palette={paletteForId(draft.id)}
-                size="sm"
-                fluid
-              />
-            </TileShell>
-
-            {/* Custom (device) picked image, once chosen */}
-            {custom && (
-              <TileShell
-                theme={theme}
-                selected={choice.kind === "custom"}
-                onClick={() =>
-                  setChoice({
-                    kind: "custom",
-                    bytes: custom.bytes,
-                    ext: custom.ext,
-                  })
-                }
-                ariaLabel={tr("dialog.importBook.coverFromFile")}
-              >
-                <img
-                  src={custom.url}
-                  alt=""
-                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                />
-              </TileShell>
-            )}
-
-            {/* Choose from device — placed last so the upload action ends the grid */}
-            <TileShell
-              theme={theme}
-              selected={false}
-              onClick={chooseCustom}
-              ariaLabel={tr("dialog.importBook.coverFromFile")}
-              dashed
-            >
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 6,
-                  height: "100%",
-                  color: theme.muted,
-                  padding: 6,
-                  textAlign: "center",
-                }}
-              >
-                <Icon name="image" size={20} />
-                <span style={{ fontSize: 10.5, lineHeight: 1.3 }}>
-                  {tr("dialog.importBook.coverFromFile")}
-                </span>
-              </div>
-            </TileShell>
+            {fmt(index + 1)} / {fmt(total)}
           </div>
-        </div>
-
-        {/* Footer */}
-        <div
+        )}
+        <button
+          onClick={dismiss}
+          aria-label={tr("common.close")}
           style={{
-            padding: "12px 20px",
-            borderTop: `0.5px solid ${theme.rule}`,
+            width: 32,
+            height: 32,
+            border: "none",
+            background: "transparent",
+            color: theme.chromeInk,
+            borderRadius: 8,
+            cursor: "pointer",
             display: "flex",
             alignItems: "center",
-            gap: 8,
-            flexWrap: "wrap",
+            justifyContent: "center",
+            flexShrink: 0,
           }}
         >
-          {!single && remaining > 1 && (
-            <Button
+          <Icon name="close" size={15} />
+        </button>
+      </div>
+
+      {/* Body */}
+      <div style={{ flex: 1, overflowY: "auto", padding: 20 }}>
+        <FieldLabel theme={theme} isAr={isAr}>
+          {tr("dialog.importBook.fieldTitle")}
+        </FieldLabel>
+        <input
+          autoFocus
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          spellCheck={false}
+          style={{
+            width: "100%",
+            boxSizing: "border-box",
+            background: theme.chrome,
+            color: theme.ink,
+            border: `0.5px solid ${theme.rule}`,
+            borderRadius: 8,
+            padding: "10px 12px",
+            fontSize: 14,
+            fontFamily: FONT_STACKS.sans,
+            outline: "none",
+            marginBottom: 20,
+          }}
+        />
+
+        <FieldLabel theme={theme} isAr={isAr}>
+          {tr("dialog.importBook.cover")}
+        </FieldLabel>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(92px, 1fr))",
+            gap: 10,
+            marginTop: 4,
+          }}
+        >
+          {/* Suggestions from the file */}
+          {draft.candidates.map((cand) => (
+            <CoverTile
+              key={cand.id}
               theme={theme}
-              variant="ghost"
+              candidate={cand}
+              selected={choice.kind === "candidate" && choice.id === cand.id}
+              onSelect={() => setChoice({ kind: "candidate", id: cand.id })}
+            />
+          ))}
+
+          {/* Generated (no image) */}
+          <TileShell
+            theme={theme}
+            selected={choice.kind === "none"}
+            onClick={() => setChoice({ kind: "none" })}
+            ariaLabel={tr("dialog.importBook.coverGenerated")}
+            noClip
+          >
+            <BookCover
+              title={title || draft.title}
+              author={draft.author}
+              palette={paletteForId(draft.id)}
               size="sm"
-              onClick={onSkipRest}
-              disabled={busy}
+              fluid
+            />
+          </TileShell>
+
+          {/* Custom (device) picked image, once chosen */}
+          {custom && (
+            <TileShell
+              theme={theme}
+              selected={choice.kind === "custom"}
+              onClick={() =>
+                setChoice({
+                  kind: "custom",
+                  bytes: custom.bytes,
+                  ext: custom.ext,
+                })
+              }
+              ariaLabel={tr("dialog.importBook.coverFromFile")}
             >
-              {tr("dialog.importBook.skipRest")}
-            </Button>
+              <img
+                src={custom.url}
+                alt=""
+                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+              />
+            </TileShell>
           )}
-          <div style={{ flex: 1 }} />
-          <Button
+
+          {/* Choose from device — placed last so the upload action ends the grid */}
+          <TileShell
             theme={theme}
-            variant="outline"
-            size="sm"
-            onClick={single ? onCancel : onSkip}
-            disabled={busy}
+            selected={false}
+            onClick={chooseCustom}
+            ariaLabel={tr("dialog.importBook.coverFromFile")}
+            dashed
           >
-            {single ? tr("common.cancel") : tr("dialog.importBook.skip")}
-          </Button>
-          <Button
-            theme={theme}
-            variant="primary"
-            size="sm"
-            onClick={confirm}
-            disabled={busy}
-          >
-            {busy ? tr("common.saving") : tr("dialog.importBook.add")}
-          </Button>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 6,
+                height: "100%",
+                color: theme.muted,
+                padding: 6,
+                textAlign: "center",
+              }}
+            >
+              <Icon name="image" size={20} />
+              <span style={{ fontSize: 10.5, lineHeight: 1.3 }}>
+                {tr("dialog.importBook.coverFromFile")}
+              </span>
+            </div>
+          </TileShell>
         </div>
       </div>
-    </div>
+
+      {/* Footer */}
+      <div
+        style={{
+          padding: "12px 20px",
+          borderTop: `0.5px solid ${theme.rule}`,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          flexWrap: "wrap",
+        }}
+      >
+        {!single && remaining > 1 && (
+          <Button
+            theme={theme}
+            variant="ghost"
+            size="sm"
+            onClick={onSkipRest}
+            disabled={busy}
+          >
+            {tr("dialog.importBook.skipRest")}
+          </Button>
+        )}
+        <div style={{ flex: 1 }} />
+        <Button
+          theme={theme}
+          variant="outline"
+          size="sm"
+          onClick={single ? onCancel : onSkip}
+          disabled={busy}
+        >
+          {single ? tr("common.cancel") : tr("dialog.importBook.skip")}
+        </Button>
+        <Button
+          theme={theme}
+          variant="primary"
+          size="sm"
+          onClick={confirm}
+          disabled={busy}
+        >
+          {busy ? tr("common.saving") : tr("dialog.importBook.add")}
+        </Button>
+      </div>
+    </Dialog>
   );
 }
 

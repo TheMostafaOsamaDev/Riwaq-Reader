@@ -96,6 +96,7 @@ export function Store({
     sourceId: string;
     novelUrl: string;
   } | null>(null);
+  const [libraryRevision, setLibraryRevision] = useState(0);
 
   // True once initExtensions() has settled for THIS mount. No deferral
   // needed here — unlike the app's startup window, there is no native
@@ -200,6 +201,7 @@ export function Store({
             onStreamRead(view.sourceId, view.novelUrl, chapterId)
           }
           onImportComplete={onImportComplete}
+          libraryRevision={libraryRevision}
           onOpenRangeDialog={() =>
             setRangeDialog({
               sourceId: view.sourceId,
@@ -244,7 +246,10 @@ export function Store({
         novelUrl={rangeDialog?.novelUrl}
         onCancel={() => setRangeDialog(null)}
         onStarted={() => setRangeDialog(null)}
-        onCompleted={() => onImportComplete()}
+        onCompleted={() => {
+          setLibraryRevision((r) => r + 1);
+          onImportComplete();
+        }}
       />
     </>
   );

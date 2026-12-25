@@ -4,7 +4,7 @@
 // add tile — no separate "no books yet" placeholder — so there's always a
 // one-click way to start filling it.
 
-import { useEffect, useRef, useState, memo } from "react";
+import { useRef, useState, memo, type RefObject } from "react";
 import {
   FONT_SERIF_DISPLAY,
   FONT_STACKS,
@@ -21,6 +21,9 @@ import type { Shelf } from "../store/shelves";
 import type { BookIndexEntry } from "../store/library";
 import { booksOnShelf } from "../store/shelfLogic";
 import { paletteForId } from "../store/palette";
+import { MenuSurface } from "./MenuSurface";
+import { useEscapeKey } from "../hooks/useEscapeKey";
+import { useOutsidePress } from "../hooks/useOutsidePress";
 
 interface Props {
   theme: Theme;
@@ -261,6 +264,7 @@ function ShelfSection({
 }: ShelfSectionProps) {
   const { tr } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const [menuHover, setMenuHover] = useState(false);
 
   return (
@@ -328,6 +332,7 @@ function ShelfSection({
           }}
         >
           <button
+            ref={menuButton}
             onClick={() => setMenuOpen((v) => !v)}
             aria-label={tr("shelves.shelfOptions", { shelf: shelf.name })}
             aria-haspopup="menu"
@@ -364,6 +369,7 @@ function ShelfSection({
                 onRequestDeleteShelf(shelf);
               }}
               onClose={() => setMenuOpen(false)}
+              trigger={menuButton}
             />
           )}
         </div>
@@ -554,45 +560,29 @@ function ShelfOverflowMenu({
   onRename,
   onDelete,
   onClose,
+  trigger,
 }: {
   theme: Theme;
   onRename: () => void;
   onDelete: () => void;
   onClose: () => void;
+  trigger: RefObject<HTMLElement | null>;
 }) {
   const { tr } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const onPointer = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
+  useOutsidePress(true, ref, onClose, trigger);
+  useEscapeKey(true, onClose);
 
   return (
-    <div
+    <MenuSurface
       ref={ref}
-      role="menu"
+      theme={theme}
       style={{
         position: "absolute",
         insetInlineEnd: 0,
         top: "calc(100% + 6px)",
         minWidth: 168,
-        background: theme.bg,
-        color: theme.ink,
-        border: `0.5px solid ${theme.rule}`,
-        borderRadius: 10,
-        boxShadow: "0 12px 32px rgba(0,0,0,0.22)",
-        padding: 4,
         zIndex: Z.panel,
       }}
     >
@@ -610,7 +600,7 @@ function ShelfOverflowMenu({
         onClick={onDelete}
         destructive
       />
-    </div>
+    </MenuSurface>
   );
 }
 

@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { Icon } from "./Icon";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -14,6 +15,8 @@ import { EASE, MOTION } from "../styles/motion";
 import { FONT_STACKS, type Theme, Z } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
 import type { Tr } from "../i18n";
+import { MenuSurface } from "./MenuSurface";
+import { useOutsidePress } from "../hooks/useOutsidePress";
 
 export interface ContextMenuProps {
   theme: Theme;
@@ -61,25 +64,8 @@ function getStatusOptions(tr: Tr): { value: BookStatus; label: string }[] {
   ];
 }
 
-// Motion timings pulled from the app-wide motion tokens so every
-// menu/sheet/panel shares the same enter/exit feel.
-const ENTER_MS = MOTION.med;
-const EXIT_MS = MOTION.fast;
-const ENTER_EASE = EASE.enter;
-const EXIT_EASE = EASE.exit;
 const SLIDE_MS = MOTION.med;
 const SLIDE_EASE = EASE.enter;
-
-const KEYFRAMES = `
-@keyframes riwaq-ctxmenu-pop-in {
-  from { opacity: 0; transform: scale(0.94); }
-  to   { opacity: 1; transform: scale(1); }
-}
-@keyframes riwaq-ctxmenu-pop-out {
-  from { opacity: 1; transform: scale(1); }
-  to   { opacity: 0; transform: scale(0.96); }
-}
-`;
 
 // Light haptic on tap — Android only, no-op on iOS / desktop.
 function tapHaptic() {
@@ -135,20 +121,11 @@ export function ContextMenu({
     (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0);
 
   const menuRef = useRef<HTMLDivElement>(null);
-  const submenuRef = useRef<HTMLDivElement>(null);
   const mainPanelRef = useRef<HTMLDivElement>(null);
   const statusPanelRef = useRef<HTMLDivElement>(null);
 
   const [pos, setPos] = useState({ x, y });
   const [statusOpen, setStatusOpen] = useState(false);
-  const [submenuSide, setSubmenuSide] = useState<"right" | "left">("right");
-  // Desktop flyout submenu lifecycle flags. Touch never mounts the flyout.
-  const [submenuMounted, setSubmenuMounted] = useState(false);
-  const [submenuLeaving, setSubmenuLeaving] = useState(false);
-  const [submenuMeasured, setSubmenuMeasured] = useState(false);
-  // Desktop: the popover stays mounted while leaving so its pop-out plays
-  // before onClose().
-  const [leaving, setLeaving] = useState(false);
   // Touch: whether the bottom sheet is open, and the action a row chose, run
   // once the sheet has slid away.
   const [sheetOpen, setSheetOpen] = useState(true);
@@ -181,38 +158,6 @@ export function ContextMenu({
     setPos({ x: nx, y: ny });
   }, [x, y, isTouch]);
 
-  // Desktop flyout submenu choreography.
-  useEffect(() => {
-    if (isTouch) return;
-    if (statusOpen) {
-      setSubmenuMounted(true);
-      setSubmenuLeaving(false);
-      return;
-    }
-    if (!submenuMounted) return;
-    setSubmenuLeaving(true);
-    const t = window.setTimeout(() => {
-      setSubmenuMounted(false);
-      setSubmenuLeaving(false);
-      setSubmenuMeasured(false);
-    }, EXIT_MS);
-    return () => window.clearTimeout(t);
-  }, [statusOpen, submenuMounted, isTouch]);
-
-  useLayoutEffect(() => {
-    if (isTouch) return;
-    if (!submenuMounted || submenuLeaving) return;
-    const parent = menuRef.current;
-    const submenu = submenuRef.current;
-    if (!parent || !submenu) return;
-    const parentRect = parent.getBoundingClientRect();
-    const submenuRect = submenu.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const overflowsRight = parentRect.right + submenuRect.width + 2 > vw - 8;
-    setSubmenuSide(overflowsRight ? "left" : "right");
-    setSubmenuMeasured(true);
-  }, [submenuMounted, submenuLeaving, isTouch]);
-
   // Touch slider: measure the active panel for the height transition.
   useLayoutEffect(() => {
     if (!isTouch) return;
@@ -231,7 +176,7 @@ export function ContextMenu({
   // Touch: the sheet's own exit animation decides when the menu is gone.
   // `requestClose` and `runWithExit` slide it away; `handleExited` then runs
   // the chosen action (if any) and unmounts the menu, in that order, as the
-  // desktop path does after its timer.
+  // desktop path does.
   const handleExited = useCallback(() => {
     const action = pendingActionRef.current;
     pendingActionRef.current = null;
@@ -246,8 +191,7 @@ export function ContextMenu({
       setSheetOpen(false);
       return;
     }
-    setLeaving(true);
-    window.setTimeout(() => onClose(), EXIT_MS);
+    onClose();
   }, [onClose, isTouch]);
 
   const runWithExit = useCallback(
@@ -260,11 +204,8 @@ export function ContextMenu({
         setSheetOpen(false);
         return;
       }
-      setLeaving(true);
-      window.setTimeout(() => {
-        action();
-        onClose();
-      }, EXIT_MS);
+      action();
+      onClose();
     },
     [onClose, isTouch],
   );
@@ -297,22 +238,14 @@ export function ContextMenu({
   // touchstart and mousedown so it closes the moment a cursor lands outside.
   // The touch sheet has a scrim for this; listening here as well would close
   // it on the grabber, which sits outside the menu's rows.
-  useEffect(() => {
-    if (isTouch) return;
-    const onDocPointer = (e: PointerEvent) => {
-      const el = menuRef.current;
-      if (el && !el.contains(e.target as Node)) requestClose();
-    };
-    document.addEventListener("pointerdown", onDocPointer);
-    return () => document.removeEventListener("pointerdown", onDocPointer);
-  }, [requestClose, isTouch]);
+  useOutsidePress(!isTouch, menuRef, requestClose);
 
   // Keyboard handler for the desktop popover: arrow navigation, Enter to
   // activate, letter shortcuts, and right/left for submenu traversal. The
   // touch sheet's Esc is MobileSheet's.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (leaving || isTouch) return;
+      if (isTouch) return;
       const inSubmenu = subFocus >= 0;
       const n = STATUS_OPTIONS.length;
       // Under RTL the submenu flyout opens toward the inline-start (visually
@@ -405,7 +338,6 @@ export function ContextMenu({
     return () => document.removeEventListener("keydown", onKey);
   }, [
     isTouch,
-    leaving,
     mainFocus,
     subFocus,
     statusOpen,
@@ -433,14 +365,6 @@ export function ContextMenu({
     }
   }, [mainFocus, statusOpen, isTouch]);
 
-  // Desktop animations.
-  const mainAnim = leaving
-    ? `riwaq-ctxmenu-pop-out ${EXIT_MS}ms ${EXIT_EASE} forwards`
-    : `riwaq-ctxmenu-pop-in ${ENTER_MS}ms ${ENTER_EASE}`;
-  const submenuAnim = submenuLeaving
-    ? `riwaq-ctxmenu-pop-out ${EXIT_MS}ms ${EXIT_EASE} forwards`
-    : `riwaq-ctxmenu-pop-in ${ENTER_MS}ms ${ENTER_EASE}`;
-
   // Items inside the main panel.
   const favoriteLabel = tr(favorite ? "favorites.remove" : "favorites.add");
   const mainItems = (
@@ -448,134 +372,66 @@ export function ContextMenu({
       <SheetRow
         theme={theme}
         onClick={handleFavorite}
-        suppressHover={isTouch}
+        suppressHover
         icon="heart"
         iconFill={favorite}
-        compact={!isTouch}
       >
         {favoriteLabel}
       </SheetRow>
-      <SheetDivider theme={theme} inset={isTouch ? 56 : 0} />
+      <SheetDivider theme={theme} inset={56} />
       <SheetRow
         theme={theme}
-        suppressHover={isTouch}
-        onMouseEnter={isTouch ? undefined : () => setStatusOpen(true)}
-        onMouseLeave={isTouch ? undefined : () => setStatusOpen(false)}
-        onClick={
-          isTouch
-            ? () => {
-                tapHaptic();
-                setStatusOpen(true);
-              }
-            : undefined
-        }
-        icon={isTouch ? "bookmark" : undefined}
+        suppressHover
+        onClick={() => {
+          tapHaptic();
+          setStatusOpen(true);
+        }}
+        icon="bookmark"
         trailing={
-          isTouch ? (
-            <span
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                color: theme.muted,
-                fontSize: 13,
-              }}
-            >
-              {status ? labelFor(status, tr) : tr("contextMenu.statusNone")}
-              <Icon name="chevronR" size={15} className="rtl-flip-x" />
-            </span>
-          ) : (
-            <Icon name="chevronR" size={14} className="rtl-flip-x" />
-          )
-        }
-        compact={!isTouch}
-      >
-        {isTouch
-          ? tr("contextMenu.status")
-          : `${tr("contextMenu.status")}${status ? ` · ${labelFor(status, tr)}` : ""}`}
-        {!isTouch && submenuMounted && (
-          <div
-            ref={submenuRef}
+          <span
             style={{
-              position: "absolute",
-              top: -4,
-              ...(submenuSide === "right"
-                ? { left: "100%", marginLeft: 2 }
-                : { right: "100%", marginRight: 2 }),
-              background: theme.bg,
-              border: `0.5px solid ${theme.rule}`,
-              borderRadius: 8,
-              boxShadow:
-                submenuSide === "right"
-                  ? "6px 10px 24px rgba(0,0,0,0.18)"
-                  : "-6px 10px 24px rgba(0,0,0,0.18)",
-              padding: 4,
-              minWidth: 140,
-              visibility: submenuMeasured ? "visible" : "hidden",
-              transformOrigin:
-                submenuSide === "right" ? "top left" : "top right",
-              animation: submenuAnim,
-              pointerEvents: submenuLeaving ? "none" : "auto",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              color: theme.muted,
+              fontSize: 13,
             }}
           >
-            {STATUS_OPTIONS.map((o) => (
-              <SheetRow
-                key={o.value}
-                theme={theme}
-                onClick={() => handlePickStatus(o.value)}
-                trailing={
-                  status === o.value ? <Icon name="check" size={13} /> : null
-                }
-                compact
-              >
-                {o.label}
-              </SheetRow>
-            ))}
-          </div>
-        )}
-      </SheetRow>
-      <SheetDivider theme={theme} inset={isTouch ? 56 : 0} />
-      <SheetRow
-        theme={theme}
-        onClick={handleStats}
-        suppressHover={isTouch}
-        icon="chart"
-        compact={!isTouch}
+            {status ? labelFor(status, tr) : tr("contextMenu.statusNone")}
+            <Icon name="chevronR" size={15} className="rtl-flip-x" />
+          </span>
+        }
       >
+        {tr("contextMenu.status")}
+      </SheetRow>
+      <SheetDivider theme={theme} inset={56} />
+      <SheetRow theme={theme} onClick={handleStats} suppressHover icon="chart">
         {tr("profile.stats")}
       </SheetRow>
-      <SheetDivider theme={theme} inset={isTouch ? 56 : 0} />
-      <SheetRow
-        theme={theme}
-        onClick={handleEdit}
-        suppressHover={isTouch}
-        icon={isTouch ? "pencil" : undefined}
-        compact={!isTouch}
-      >
+      <SheetDivider theme={theme} inset={56} />
+      <SheetRow theme={theme} onClick={handleEdit} suppressHover icon="pencil">
         {tr("contextMenu.editBookInfo")}
       </SheetRow>
       {hasShelfRow && (
         <>
-          <SheetDivider theme={theme} inset={isTouch ? 56 : 0} />
+          <SheetDivider theme={theme} inset={56} />
           <SheetRow
             theme={theme}
             onClick={handleRemoveFromShelf}
-            suppressHover={isTouch}
-            icon={isTouch ? "layers" : undefined}
-            compact={!isTouch}
+            suppressHover
+            icon="layers"
           >
             {tr("shelves.removeFromShelf")}
           </SheetRow>
         </>
       )}
-      <SheetDivider theme={theme} inset={isTouch ? 56 : 0} />
+      <SheetDivider theme={theme} inset={56} />
       <SheetRow
         theme={theme}
         onClick={handleDelete}
-        suppressHover={isTouch}
+        suppressHover
         destructive
-        icon={isTouch ? "trash" : undefined}
-        compact={!isTouch}
+        icon="trash"
       >
         {tr("contextMenu.removeBook")}
       </SheetRow>
@@ -763,31 +619,8 @@ export function ContextMenu({
         }
       >
         {tr("contextMenu.status")}
-        {submenuMounted && (
-          <div
-            ref={submenuRef}
-            style={{
-              position: "absolute",
-              top: -4,
-              ...(submenuSide === "right"
-                ? { left: "100%", marginLeft: 2 }
-                : { right: "100%", marginRight: 2 }),
-              background: theme.bg,
-              border: `0.5px solid ${theme.rule}`,
-              borderRadius: 8,
-              boxShadow:
-                submenuSide === "right"
-                  ? "6px 10px 24px rgba(0,0,0,0.18)"
-                  : "-6px 10px 24px rgba(0,0,0,0.18)",
-              padding: 4,
-              minWidth: 160,
-              visibility: submenuMeasured ? "visible" : "hidden",
-              transformOrigin:
-                submenuSide === "right" ? "top left" : "top right",
-              animation: submenuAnim,
-              pointerEvents: submenuLeaving ? "none" : "auto",
-            }}
-          >
+        {statusOpen && (
+          <StatusFlyout theme={theme} menu={menuRef}>
             {STATUS_OPTIONS.map((o, i) => (
               <SheetRow
                 key={o.value}
@@ -803,7 +636,7 @@ export function ContextMenu({
                 {o.label}
               </SheetRow>
             ))}
-          </div>
+          </StatusFlyout>
         )}
       </SheetRow>
       <SheetDivider theme={theme} />
@@ -981,38 +814,61 @@ export function ContextMenu({
   // Desktop / hover-capable: anchored popover with a book-context header,
   // icon + shortcut-hint rows, and the original side flyout submenu.
   return (
-    <div
+    <MenuSurface
       ref={menuRef}
-      role="menu"
+      theme={theme}
       onContextMenu={(e) => e.preventDefault()}
       style={{
-        background: theme.bg,
-        color: theme.ink,
-        border: `0.5px solid ${theme.rule}`,
-        borderRadius: 10,
-        boxShadow: "0 12px 32px rgba(0,0,0,0.25)",
-        fontFamily: FONT_STACKS.sans,
-        fontSize: 13,
-        animation: mainAnim,
-        pointerEvents: leaving ? "none" : "auto",
-        WebkitTouchCallout: "none",
         position: "fixed",
         left: pos.x,
         top: pos.y,
         zIndex: Z.menu,
-        // Wider than the original 200px so the book header and status
-        // label sit comfortably without crowding the rows.
+        // Room for the book header and the status label. Overflow stays
+        // visible: the status flyout extends past the edge.
         minWidth: 240,
-        padding: 4,
-        // overflow stays visible so the side flyout submenu can extend
-        // past the menu's right edge.
-        transformOrigin: "top left",
+        fontSize: 13,
+        WebkitTouchCallout: "none",
       }}
     >
-      <style>{KEYFRAMES}</style>
       {desktopHeader}
       {desktopMainItems}
-    </div>
+    </MenuSurface>
+  );
+}
+
+/** The status choices, beside the menu: on its right, or on its left where
+ *  the window ends too soon. */
+function StatusFlyout({
+  theme,
+  menu,
+  children,
+}: {
+  theme: Theme;
+  menu: RefObject<HTMLElement | null>;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [left, setLeft] = useState(false);
+  useLayoutEffect(() => {
+    if (!menu.current || !ref.current) return;
+    const { right } = menu.current.getBoundingClientRect();
+    setLeft(right + ref.current.offsetWidth + 2 > window.innerWidth - 8);
+  }, [menu]);
+  return (
+    <MenuSurface
+      ref={ref}
+      theme={theme}
+      style={{
+        position: "absolute",
+        top: -4,
+        ...(left
+          ? { right: "100%", marginRight: 2 }
+          : { left: "100%", marginLeft: 2 }),
+        minWidth: 160,
+      }}
+    >
+      {children}
+    </MenuSurface>
   );
 }
 

@@ -84,6 +84,9 @@ interface Props {
    *  finishes. */
   onImportComplete: () => void;
   onOpenRangeDialog: () => void;
+  /** Bumped when something outside this page may have added the novel to the
+   *  library (the Download chapters dialog does), to look again. */
+  libraryRevision?: number;
   /** Shelves membership plumbing for the hero "Shelves" action — all
    *  optional so call sites that don't (yet) support shelves, like the
    *  Store's browsing detail view for a novel not in the library, keep
@@ -113,6 +116,7 @@ export function NovelDetailView({
   onStreamRead,
   onImportComplete,
   onOpenRangeDialog,
+  libraryRevision,
   shelves,
   bookShelfIds,
   onToggleShelf,
@@ -366,7 +370,7 @@ export function NovelDetailView({
     return () => {
       cancelled = true;
     };
-  }, [sourceId, novelUrl, libraryEntryIdProp]);
+  }, [sourceId, novelUrl, libraryEntryIdProp, libraryRevision]);
 
   // Stable identity: it's threaded down to every memoized ChapterRow, and an
   // inline arrow here would defeat the memo on each parent re-render.

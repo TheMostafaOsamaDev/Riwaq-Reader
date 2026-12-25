@@ -1,49 +1,54 @@
-// Bulk "download a range of chapters" flow, opened from the novel detail
-// page. The selected [from, to] slice is enqueued into the download queue —
-// per-chapter content + images land under the library entry's
-// `chapters/<id>/` directory, and the queue page is where the user watches
-// progress + cancels.
+// "Download chapters", opened from the novel page: the whole novel, what is
+// left to read, the next few chapters, whole volumes, or a range. It opens with the whole
+// novel chosen, so taking all of it is one press. The chosen chapters go to
+// the download queue, and the Downloads page shows them from there.
 //
-// Presentation is responsive: a centered popup (AnimatedDialog) on desktop,
-// a slide-up bottom sheet (MobileSheet — the same primitive behind the
-// reader's highlights panel) on mobile. Both wrap the one DownloadRangeContent.
-//
-// The From/To pickers are searchable, volume-grouped chapter lists (not native
-// <select>s) so the user gets search, per-volume context, and a downloaded ✓
-// on chapters already on disk.
+// A bottom sheet as tall as its content on a phone, a centered dialog on
+// desktop, around the same content. Pieces: downloadChapters/listing.ts gets
+// the chapters, plan.ts works out the choices, ChapterRange.tsx is the range.
 
 import {
-  Fragment,
-  useCallback,
+  type KeyboardEvent,
+  type ReactNode,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
 } from "react";
-import { getSource } from "../sources/registry";
+import { formatNum } from "../i18n";
+import { useI18n } from "../i18n/useI18n";
+import { activeChapterSet, enqueueChapters } from "../store/downloadQueue";
+import { MOTION, transition, useReducedMotion } from "../styles/motion";
 import {
-  readSnapshot,
-  setVolumeChapters,
-  snapshotToSourceNovel,
-  type SourceSnapshot,
-} from "../store/sourceLibrary";
-import { enqueueRange } from "../store/downloadQueue";
-import type { SourceNovel } from "../sources/types";
-import { Button } from "./Button";
-import { Icon } from "./Icon";
-import { AnimatedDialog } from "./AnimatedDialog";
-import { MobileSheet } from "./MobileSheet";
-import { SheetFooter, useSheet } from "./sheet/SheetContext";
-import {
-  ACCENT,
   FONT_SERIF_DISPLAY,
   FONT_STACKS,
   type Theme,
   Z,
-  Z_LOCAL,
 } from "../styles/tokens";
-import { transition } from "../styles/motion";
-import { useI18n } from "../i18n/useI18n";
+import { AnimatedDialog } from "./AnimatedDialog";
+import { Button } from "./Button";
+import { ChapterRange } from "./downloadChapters/ChapterRange";
+import { ensureInLibrary } from "./downloadChapters/listing";
+import { type ListingState, useListing } from "./downloadChapters/useListing";
+import {
+  buildPlan,
+  type Choice,
+  chosen,
+  firstRange,
+  nextChapters,
+  type Plan,
+} from "./downloadChapters/plan";
+import { VolumeList } from "./downloadChapters/VolumeList";
+import { Icon } from "./Icon";
+import { MobileSheet } from "./MobileSheet";
+import { settingsRow } from "./SettingsSection";
+import { SheetFooter, useSheet } from "./sheet/SheetContext";
+import { bringIntoView } from "./downloadChapters/bringIntoView";
+import { dialogCard } from "../styles/surfaces";
+
+const NEXT_COUNTS = [10, 25, 50, 100];
+const NO_VOLUMES: ReadonlySet<number> = new Set();
 
 interface Props {
   theme: Theme;
@@ -52,90 +57,59 @@ interface Props {
   open: boolean;
   sourceId?: string;
   novelUrl?: string;
-  /** Library entry id for the novel being downloaded. The dialog enqueues
-   *  into this entry's chapter folder, so it MUST be source-backed. */
+  /** The novel's library entry, when the caller knows it. Looked up
+   *  otherwise; a novel that has none is added as its download starts. */
   libraryEntryId?: string;
   onCancel: () => void;
-  /** Dialog has enqueued the range — caller should close it. */
+  /** The chapters are in the queue: the caller should close the dialog. */
   onStarted: () => void;
-  /** Called once at enqueue time so the caller can refresh the shelf. */
+  /** Called with it, so the caller can refresh the shelf. */
   onCompleted: () => void;
 }
 
-/** Responsive shell: bottom sheet on mobile, centered popup on desktop.
- *  Kept always-mounted (open toggles) so the container animates in/out. */
-export function DownloadRangeDialog({
-  theme,
-  layout,
-  open,
-  sourceId,
-  novelUrl,
-  libraryEntryId,
-  onCancel,
-  onStarted,
-  onCompleted,
-}: Props) {
+/** Kept always-mounted (`open` toggles) so the container animates in/out. */
+export function DownloadRangeDialog({ open, ...props }: Props) {
+  const { theme, layout, sourceId, novelUrl, onCancel } = props;
+  const { ready, ...list } = useListing(
+    open,
+    sourceId,
+    novelUrl,
+    props.libraryEntryId,
+  );
+  const shown = open && ready;
   const { tr } = useI18n();
   const content =
-    open && sourceId && novelUrl ? (
-      <DownloadRangeContent
-        theme={theme}
-        layout={layout}
-        sourceId={sourceId}
-        novelUrl={novelUrl}
-        libraryEntryId={libraryEntryId}
-        onCancel={onCancel}
-        onStarted={onStarted}
-        onCompleted={onCompleted}
-      />
+    shown && sourceId && novelUrl ? (
+      <Content {...props} {...list} sourceId={sourceId} novelUrl={novelUrl} />
     ) : null;
 
   if (layout === "mobile") {
     return (
       <MobileSheet
         theme={theme}
-        open={open}
+        open={shown}
         onClose={onCancel}
         label={tr("downloads.range.title")}
-        // This form is two pickers and a count line. At the 82% default the
-        // sheet opened with a screen of empty space between the fields and the
-        // button; the cap keeps it near its content on tall phones while the
-        // percentage still bounds it on short ones. The px figure is sized for
-        // the tallest normal case — the count line wrapping to two lines once
-        // the "(N already on disk)" suffix appears. Longer content scrolls in
-        // the body, and dragging up to full still works.
-        height="min(80%, 500px)"
+        fitContent
       >
         {content}
       </MobileSheet>
     );
   }
   return (
-    <AnimatedDialog open={open} onScrimClick={onCancel} zIndex={Z.menuDialog}>
+    <AnimatedDialog open={shown} onScrimClick={onCancel} zIndex={Z.menuDialog}>
       {content}
     </AnimatedDialog>
   );
 }
 
-interface ContentProps {
-  theme: Theme;
-  layout: "desktop" | "mobile";
-  sourceId: string;
-  novelUrl: string;
-  libraryEntryId?: string;
-  onCancel: () => void;
-  onStarted: () => void;
-  onCompleted: () => void;
-}
+type ContentProps = Omit<Props, "open"> &
+  ListingState & {
+    sourceId: string;
+    novelUrl: string;
+  };
 
-interface ChapterOption {
-  id: number;
-  title: string;
-  volumeTitle: string;
-  downloaded: boolean;
-}
-
-function DownloadRangeContent({
+function Content({
   theme,
   layout,
   sourceId,
@@ -144,827 +118,616 @@ function DownloadRangeContent({
   onCancel,
   onStarted,
   onCompleted,
+  listing,
+  error: loadError,
+  progress,
+  retry,
 }: ContentProps) {
-  const { tr } = useI18n();
-  const source = useMemo(() => getSource(sourceId), [sourceId]);
+  const { tr, locale } = useI18n();
   const isMobile = layout === "mobile";
-  // Two data sources to populate the pickers:
-  //   - the persisted snapshot (offline, the typical path)
-  //   - source.getNovel as a fallback when no snapshot is on disk
-  const [snapshot, setSnapshot] = useState<SourceSnapshot | null>(null);
-  const [novel, setNovel] = useState<SourceNovel | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [startId, setStartId] = useState<number | null>(null);
-  const [endId, setEndId] = useState<number | null>(null);
-  // Which picker's list is expanded ("from" | "to" | null) — only one at a
-  // time so the sheet/popup doesn't grow two long lists at once.
-  const [openField, setOpenField] = useState<"from" | "to" | null>(null);
-  // Lazy-volume pre-load progress (see the effect below).
-  const [preloadTotal, setPreloadTotal] = useState(0);
-  const [preloadDone, setPreloadDone] = useState(0);
-  const [preloading, setPreloading] = useState(false);
-  const direction = (snapshot?.direction ?? novel?.direction ?? "ltr") as
-    | "rtl"
-    | "ltr";
+  const [startError, setStartError] = useState<string | null>(null);
+  const error =
+    loadError === ""
+      ? tr("downloads.range.loadError")
+      : (loadError ?? startError);
+  const [choice, setChoice] = useState<Choice>("all");
+  const [count, setCount] = useState(25);
+  const [range, setRange] = useState<{ from: number; to: number } | null>(null);
+  const [volumes, setVolumes] = useState<ReadonlySet<number>>(NO_VOLUMES);
+  const [starting, setStarting] = useState(false);
 
-  useEffect(() => {
-    if (!source) return;
-    let cancelled = false;
-    setLoading(true);
-    setPreloadTotal(0);
-    setPreloadDone(0);
-    setPreloading(false);
-    (async () => {
-      try {
-        // Snapshot path: read source.json. The book's chapters list
-        // is identical in shape (id, title, url) so the pickers and
-        // submit code work without further branching.
-        if (libraryEntryId) {
-          let snap = await readSnapshot(libraryEntryId);
-          if (snap && !cancelled) {
-            setSnapshot(snap);
-            setLoading(false);
+  const tryAgain = () => {
+    setStartError(null);
+    setRange(null);
+    setVolumes(NO_VOLUMES);
+    retry();
+  };
 
-            // Lazy-volume sources stash empty `chapters[]` arrays
-            // in source.json until each volume gets expanded. The
-            // range dialog needs the FULL listing or the user
-            // can't pick endpoints past the first volume — so
-            // top-up by fetching every missing volume here.
-            if (source.hasLazyVolumes && source.getVolumeChapters) {
-              const missing = snap.volumes.filter(
-                (v) => !v.chaptersLoaded && v.chapters.length === 0,
-              );
-              if (missing.length > 0) {
-                setPreloading(true);
-                setPreloadTotal(missing.length);
-                setPreloadDone(0);
-                const novelForFetch = snapshotToSourceNovel(snap);
-                for (const persisted of missing) {
-                  if (cancelled) return;
-                  const sourceVol = novelForFetch.volumes.find(
-                    (vv) => vv.id === persisted.id,
-                  );
-                  if (!sourceVol) continue;
-                  try {
-                    const chapters = await source.getVolumeChapters(
-                      novelUrl,
-                      sourceVol,
-                    );
-                    if (cancelled) return;
-                    snap = await setVolumeChapters(
-                      libraryEntryId,
-                      persisted.id,
-                      chapters,
-                    );
-                    if (cancelled) return;
-                    if (snap) setSnapshot(snap);
-                  } catch (e) {
-                    if (cancelled) return;
-                    setError(
-                      tr("downloads.range.volumeLoadError", {
-                        title: persisted.title,
-                        error: e instanceof Error ? e.message : String(e),
-                      }),
-                    );
-                  } finally {
-                    if (!cancelled) setPreloadDone((n) => n + 1);
-                  }
-                }
-                if (cancelled) return;
-                setPreloading(false);
-              }
-            }
-
-            // Pick the default range AFTER the preload so endId lands
-            // inside the now-loaded volumes.
-            const final = await readSnapshot(libraryEntryId);
-            if (final && !cancelled) {
-              setSnapshot(final);
-              const flat = final.volumes.flatMap((v) => v.chapters);
-              if (flat.length > 0 && startId === null && endId === null) {
-                setStartId(flat[0].id);
-                setEndId(flat[Math.min(flat.length - 1, 19)].id);
-              }
-            }
-            return;
-          }
-        }
-        // Fallback: network fetch.
-        const n = await source.getNovel(novelUrl);
-        if (cancelled) return;
-        setNovel(n);
-        const flat = flatChapters(n);
-        if (flat.length > 0) {
-          setStartId(flat[0].id);
-          setEndId(flat[Math.min(flat.length - 1, 19)].id);
-        }
-        setLoading(false);
-      } catch (e) {
-        if (cancelled) return;
-        setError(e instanceof Error ? e.message : String(e));
-        setLoading(false);
-        setPreloading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, novelUrl, libraryEntryId]);
-
-  // Volume-grouped chapter options for the pickers. Both data sources map
-  // to the same shape so the rest of the component doesn't branch.
-  const options = useMemo<ChapterOption[]>(() => {
-    if (snapshot) {
-      return snapshot.volumes.flatMap((v) =>
-        v.chapters.map((c) => ({
-          id: c.id,
-          title: c.title,
-          volumeTitle: v.title,
-          downloaded: !!c.downloadedAt,
-        })),
-      );
-    }
-    if (novel) {
-      return novel.volumes.flatMap((v) =>
-        v.chapters.map((c) => ({
-          id: c.id,
-          title: c.title,
-          volumeTitle: v.title,
-          downloaded: false,
-        })),
-      );
-    }
-    return [];
-  }, [snapshot, novel]);
-
-  // How many chapters in the range still need downloading (skip already-
-  // downloaded ones — enqueue does this too, but surfacing it sets
-  // expectations).
-  const pendingInRange = useMemo(() => {
-    if (startId === null || endId === null) return 0;
-    const lo = Math.min(startId, endId);
-    const hi = Math.max(startId, endId);
-    if (snapshot) {
-      let n = 0;
-      for (const v of snapshot.volumes) {
-        for (const c of v.chapters) {
-          if (c.id >= lo && c.id <= hi && !c.downloadedAt) n++;
-        }
-      }
-      return n;
-    }
-    return Math.abs(endId - startId) + 1;
-  }, [snapshot, startId, endId]);
-
-  const submit = useCallback(() => {
-    if (startId === null || endId === null) return;
-    if (!libraryEntryId || !snapshot) {
-      setError(tr("downloads.range.needsLibrary"));
-      return;
-    }
-    enqueueRange(
-      snapshot,
-      Math.min(startId, endId),
-      Math.max(startId, endId),
-      libraryEntryId,
+  const plan = useMemo<Plan | null>(() => {
+    if (!listing) return null;
+    const volumes = listing.snapshot?.volumes ?? listing.novel?.volumes ?? [];
+    return buildPlan(
+      volumes,
+      listing.entryId ? activeChapterSet(listing.entryId) : new Map(),
     );
-    onStarted();
-    onCompleted();
-  }, [startId, endId, snapshot, libraryEntryId, onStarted, onCompleted, tr]);
-
-  const submitDisabled =
-    loading ||
-    preloading ||
-    startId === null ||
-    endId === null ||
-    pendingInRange === 0;
-
-  const submitLabel = preloading
-    ? tr("downloads.range.loadingVolumes")
-    : pendingInRange === 0
-      ? tr("downloads.range.nothingToDownload")
-      : tr("downloads.range.queueButton", { n: pendingInRange });
-
-  // Shared inner body (preload / error / pickers / count) used by both
-  // the mobile-sheet and desktop-popup layouts.
-  const body = loading ? (
-    <div style={{ padding: "30px 0", textAlign: "center", color: theme.muted }}>
-      {tr("downloads.range.loading")}
-    </div>
-  ) : (
-    <>
-      {preloading && (
-        <PreloadProgress
-          theme={theme}
-          done={preloadDone}
-          total={preloadTotal}
-        />
-      )}
-      {error && (
-        <div
-          role="alert"
-          style={{
-            padding: 12,
-            background: "rgba(180,60,60,0.10)",
-            border: "0.5px solid rgba(180,60,60,0.4)",
-            borderRadius: 10,
-            fontSize: 12.5,
-            lineHeight: 1.5,
-          }}
-        >
-          {error}
-        </div>
-      )}
-      <ChapterRangeField
-        theme={theme}
-        label={tr("downloads.range.from")}
-        options={options}
-        value={startId}
-        onChange={setStartId}
-        open={openField === "from"}
-        onToggle={() => setOpenField((f) => (f === "from" ? null : "from"))}
-        onClose={() => setOpenField(null)}
-        disabled={preloading}
-        direction={direction}
-      />
-      <ChapterRangeField
-        theme={theme}
-        label={tr("downloads.range.to")}
-        options={options}
-        value={endId}
-        onChange={setEndId}
-        open={openField === "to"}
-        onToggle={() => setOpenField((f) => (f === "to" ? null : "to"))}
-        onClose={() => setOpenField(null)}
-        disabled={preloading}
-        direction={direction}
-      />
-      <div style={{ fontSize: 12, color: theme.muted, paddingTop: 2 }}>
-        {tr(
-          pendingInRange === 1
-            ? "downloads.range.queueCountOne"
-            : "downloads.range.queueCountOther",
-          {
-            n: pendingInRange,
-            extra:
-              countSelected(startId, endId) !== pendingInRange
-                ? tr("downloads.range.alreadyOnDisk", {
-                    n: countSelected(startId, endId) - pendingInRange,
-                  })
-                : "",
-          },
-        )}
-      </div>
-    </>
+  }, [listing]);
+  const ends = useMemo(
+    () => range ?? (plan ? firstRange(plan) : { from: 0, to: 0 }),
+    [range, plan],
+  );
+  const picked = useMemo(
+    () => (plan ? chosen(plan, { choice, count, volumes, ...ends }) : []),
+    [plan, choice, count, volumes, ends],
   );
 
-  if (isMobile) {
-    // Header / scrolling body / pinned footer.
-    //
-    // MobileSheet lays an expandable sheet out at FULL height and translates
-    // it down to its default snap, so a button at the end of this column
-    // would sit below the screen until the sheet was dragged to full. The
-    // button goes in the sheet's footer slot instead (SheetFooter), which the
-    // sheet keeps on the visible bottom edge at every snap.
-    return (
-      <div
-        role="dialog"
-        aria-modal="true"
-        style={{
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          boxSizing: "border-box",
-          fontFamily: FONT_STACKS.sans,
-          color: theme.ink,
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            justifyContent: "space-between",
-            gap: 12,
-            padding: "4px 18px 4px",
-          }}
-        >
-          <div>
-            <div
-              style={{
-                fontFamily: FONT_SERIF_DISPLAY,
-                fontSize: 21,
-                letterSpacing: "-0.01em",
-                marginBottom: 4,
-              }}
-            >
-              {tr("downloads.range.title")}
-            </div>
-            <div
-              style={{ fontSize: 12.5, color: theme.muted, lineHeight: 1.5 }}
-            >
-              {tr("downloads.range.body")}
-            </div>
-          </div>
-          <button
-            onClick={onCancel}
-            aria-label={tr("common.close")}
-            style={{
-              flexShrink: 0,
-              width: 32,
-              height: 32,
-              borderRadius: 16,
-              border: `0.5px solid ${theme.rule}`,
-              background: theme.bg,
-              color: theme.ink,
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Icon name="close" size={15} />
-          </button>
-        </div>
-        <div
-          data-sheet-scrollable
-          className="riwaq-scroll-hidden"
-          style={{
-            padding: "14px 18px 8px",
-            display: "flex",
-            flexDirection: "column",
-            gap: 14,
-            // flex + minHeight:0 keeps this the sheet's one list: it absorbs
-            // the leftover height and scrolls internally. MobileSheet treats
-            // the outermost [data-sheet-scrollable] as the list a swipe hands
-            // over to once the sheet is full, so the attribute has to travel
-            // with the overflow.
-            flex: 1,
-            minHeight: 0,
-            overflowY: "auto",
-            overscrollBehaviorY: "contain",
-          }}
-        >
-          {body}
-        </div>
-        <SheetFooter>
-          <div
-            style={{
-              // The floor is deliberate: where the gesture inset is unknown or
-              // 0 (desktop), max() still supplies some clearance.
-              padding: "10px 18px max(20px, var(--safe-bottom))",
-              fontFamily: FONT_STACKS.sans,
-            }}
-          >
-            <Button
-              theme={theme}
-              variant="primary"
-              size="lg"
-              fullWidth
-              disabled={submitDisabled}
-              onClick={submit}
-            >
-              {submitLabel}
-            </Button>
-          </div>
-        </SheetFooter>
-      </div>
-    );
-  }
+  const start = async () => {
+    if (!listing || picked.length === 0 || starting) return;
+    setStarting(true);
+    try {
+      const { entryId, snapshot } = await ensureInLibrary(
+        listing,
+        sourceId,
+        novelUrl,
+      );
+      enqueueChapters(snapshot, new Set(picked.map((c) => c.id)), entryId);
+      onStarted();
+      onCompleted();
+    } catch (e) {
+      setStartError(e instanceof Error ? e.message : String(e));
+      setStarting(false);
+    }
+  };
 
-  // Desktop: centered card with a sticky footer.
-  return (
+  const n = formatNum(picked.length, locale);
+  const label = !plan
+    ? tr("downloads.range.loading")
+    : picked.length === 0
+      ? tr(
+          choice === "volumes" &&
+            volumes.size === 0 &&
+            plan.volumes.some((v) => v.need > 0)
+            ? "downloads.range.chooseVolumes"
+            : "downloads.range.nothingToDownload",
+        )
+      : choice === "all"
+        ? tr("downloads.range.buttonAll", { n })
+        : tr(
+            picked.length === 1
+              ? "downloads.range.buttonOne"
+              : "downloads.range.buttonOther",
+            { n },
+          );
+  const submit = (
+    <Button
+      theme={theme}
+      variant="primary"
+      size="lg"
+      fullWidth
+      loading={starting}
+      disabled={!plan || picked.length === 0 || starting}
+      onClick={start}
+    >
+      {label}
+    </Button>
+  );
+
+  const side = isMobile ? 18 : 22;
+  const head = (
     <div
-      role="dialog"
-      aria-modal="true"
       style={{
-        width: "min(520px, calc(100vw - 32px))",
-        maxHeight: "90vh",
-        background: theme.bg,
-        color: theme.ink,
-        borderRadius: 14,
-        boxShadow: "0 24px 64px rgba(0,0,0,0.35)",
-        border: `0.5px solid ${theme.rule}`,
-        overflow: "hidden",
         display: "flex",
-        flexDirection: "column",
-        fontFamily: FONT_STACKS.sans,
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 12,
+        padding: isMobile ? `0 ${side}px 12px` : `20px ${side}px 14px`,
       }}
     >
-      <div style={{ padding: "22px 22px 8px" }}>
+      <div style={{ minWidth: 0 }}>
         <div
           style={{
             fontFamily: FONT_SERIF_DISPLAY,
-            fontSize: 22,
-            marginBottom: 6,
+            fontSize: 21,
             letterSpacing: "-0.01em",
           }}
         >
           {tr("downloads.range.title")}
         </div>
-        <div style={{ fontSize: 13, color: theme.muted, lineHeight: 1.5 }}>
-          {tr("downloads.range.body")}
+        <div style={{ fontSize: 12.5, color: theme.muted, marginTop: 2 }}>
+          {plan
+            ? [
+                tr("downloads.range.chapters", {
+                  n: formatNum(plan.chapters.length, locale),
+                }),
+                plan.gotCount > 0 &&
+                  tr("downloads.range.downloaded", {
+                    n: formatNum(plan.gotCount, locale),
+                  }),
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : progress
+              ? `${tr("downloads.range.preloadLabel")} ${formatNum(progress.done, locale)} / ${formatNum(progress.total, locale)}`
+              : tr("downloads.range.loading")}
         </div>
       </div>
-      <div
+      <button
+        type="button"
+        onClick={onCancel}
+        aria-label={tr("common.close")}
         style={{
-          padding: "8px 22px 16px",
+          flexShrink: 0,
+          width: 36,
+          height: 36,
+          borderRadius: 18,
+          border: `1px solid ${theme.rule}`,
+          background: "transparent",
+          color: theme.ink,
+          cursor: "pointer",
           display: "flex",
-          flexDirection: "column",
-          gap: 14,
-          overflowY: "auto",
+          alignItems: "center",
+          justifyContent: "center",
         }}
       >
-        {body}
-      </div>
-      <div
-        style={{
-          padding: "14px 22px 18px",
-          borderTop: `0.5px solid ${theme.rule}`,
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: 8,
-        }}
-      >
-        <Button theme={theme} variant="ghost" size="sm" onClick={onCancel}>
-          {tr("common.cancel")}
-        </Button>
-        <Button
+        <Icon name="close" size={15} />
+      </button>
+    </div>
+  );
+
+  const body = (
+    <div style={{ padding: `0 ${side}px 6px` }}>
+      {error ? (
+        <Notice theme={theme} text={error} onRetry={tryAgain} />
+      ) : !plan ? (
+        <Waiting
           theme={theme}
-          variant="primary"
-          size="sm"
-          disabled={submitDisabled}
-          onClick={submit}
-        >
-          {submitLabel}
-        </Button>
+          read={progress?.read ?? false}
+          inLibrary={progress?.inLibrary ?? !!libraryEntryId}
+        />
+      ) : (
+        <>
+          {!!listing?.missing && (
+            <Notice
+              theme={theme}
+              text={tr("downloads.range.missingVolumes", {
+                n: formatNum(listing.missing, locale),
+              })}
+              onRetry={tryAgain}
+            />
+          )}
+          <Choices
+            theme={theme}
+            plan={plan}
+            choice={choice}
+            onChoice={setChoice}
+            count={count}
+            onCount={setCount}
+            volumes={volumes}
+            onVolumes={setVolumes}
+            from={ends.from}
+            to={ends.to}
+            onRange={(from, to) => setRange({ from, to })}
+          />
+          {!listing?.entryId && <AddsToLibrary theme={theme} />}
+        </>
+      )}
+    </div>
+  );
+
+  if (isMobile) {
+    return (
+      <div style={{ fontFamily: FONT_STACKS.sans, color: theme.ink }}>
+        {head}
+        {body}
+        <SheetFooter>
+          <div
+            style={{
+              // The floor is deliberate: where the gesture inset is unknown or
+              // 0, max() still supplies some clearance.
+              padding: `10px ${side}px max(20px, var(--safe-bottom))`,
+              fontFamily: FONT_STACKS.sans,
+            }}
+          >
+            {submit}
+          </div>
+        </SheetFooter>
+      </div>
+    );
+  }
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={tr("downloads.range.title")}
+      style={dialogCard(theme, 480)}
+    >
+      {head}
+      <div style={{ overflowY: "auto", minHeight: 0 }}>{body}</div>
+      <div
+        style={{
+          padding: `14px ${side}px 18px`,
+          borderTop: `1px solid ${theme.rule}`,
+        }}
+      >
+        {submit}
       </div>
     </div>
   );
 }
 
-// ── searchable, volume-grouped chapter picker ──────────────────────────────
+// ── the choices ─────────────────────────────────────────────────────────────
 
-interface ChapterRangeFieldProps {
-  theme: Theme;
-  label: string;
-  options: ChapterOption[];
-  value: number | null;
-  onChange: (id: number) => void;
-  open: boolean;
-  onToggle: () => void;
-  onClose: () => void;
-  disabled?: boolean;
-  direction: "rtl" | "ltr";
-}
-
-function ChapterRangeField({
+function Choices({
   theme,
-  label,
-  options,
-  value,
-  onChange,
-  open,
-  onToggle,
-  onClose,
-  disabled,
-  direction,
-}: ChapterRangeFieldProps) {
+  plan,
+  choice,
+  onChoice,
+  count,
+  onCount,
+  volumes,
+  onVolumes,
+  from,
+  to,
+  onRange,
+}: {
+  theme: Theme;
+  plan: Plan;
+  choice: Choice;
+  onChoice: (c: Choice) => void;
+  count: number;
+  onCount: (n: number) => void;
+  volumes: ReadonlySet<number>;
+  onVolumes: (v: ReadonlySet<number>) => void;
+  from: number;
+  to: number;
+  onRange: (from: number, to: number) => void;
+}) {
   const { tr, locale } = useI18n();
-  const isAr = locale === "ar";
-  const [query, setQuery] = useState("");
-  const selected = options.find((o) => o.id === value) ?? null;
-  const listRef = useRef<HTMLDivElement>(null);
-  const sheet = useSheet();
-
-  // Reset the search whenever the list collapses so reopening starts clean.
-  useEffect(() => {
-    if (!open) setQuery("");
-  }, [open]);
-
-  // On a phone the opened list can sit below the screen at the sheet's
-  // default height: ask the sheet to bring all of it into view (it expands
-  // first when it can). After layout, so the list has its size.
-  useEffect(() => {
-    if (!open || !sheet) return;
-    const raf = requestAnimationFrame(() => {
-      if (listRef.current) sheet.reveal(listRef.current);
+  const num = (v: number) => formatNum(v, locale);
+  const span = (a: number, b: number) =>
+    tr("downloads.range.span", { from: num(a), to: num(b) });
+  const toGet = (c: Choice) =>
+    tr("downloads.range.toDownload", {
+      n: num(chosen(plan, { choice: c, count, volumes, from, to }).length),
     });
-    return () => cancelAnimationFrame(raf);
-  }, [open, sheet]);
+  const next = useMemo(() => nextChapters(plan, count), [plan, count]);
+  // Fixed for a plan, so a drag does not recount the whole novel.
+  const { all, unread } = useMemo(
+    () => ({ all: toGet("all"), unread: toGet("unread") }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [plan, locale],
+  );
 
-  const q = query.trim().toLowerCase();
-  const filtered = q
-    ? options.filter(
-        (o) => String(o.id).includes(q) || o.title.toLowerCase().includes(q),
-      )
-    : options;
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <span
-        style={{
-          fontSize: 11,
-          fontWeight: 600,
-          letterSpacing: isAr ? "normal" : "0.04em",
-          textTransform: isAr ? "none" : "uppercase",
-          color: theme.muted,
-        }}
-      >
-        {label}
-      </span>
-      <button
-        type="button"
-        onClick={disabled ? undefined : onToggle}
-        disabled={disabled}
-        aria-expanded={open}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 10,
-          width: "100%",
-          padding: "11px 14px",
-          fontSize: 13.5,
-          fontFamily: "inherit",
-          color: theme.ink,
-          background: theme.chrome,
-          border: `0.5px solid ${open ? theme.ruleStrong : theme.rule}`,
-          borderRadius: 10,
-          cursor: disabled ? "not-allowed" : "pointer",
-          opacity: disabled ? 0.5 : 1,
-          textAlign: "start",
-          direction,
-        }}
-      >
-        <span
-          style={{
-            flex: 1,
-            minWidth: 0,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {selected ? (
-            <>
-              <span style={{ color: theme.muted }}>{selected.id}.</span>{" "}
-              {selected.title}
-              {selected.downloaded ? "  ✓" : ""}
-            </>
-          ) : (
-            <span style={{ color: theme.muted }}>
-              {tr("downloads.range.selectChapter")}
-            </span>
-          )}
-        </span>
-        <span
-          className="rtl-flip-x"
-          style={{
-            display: "inline-flex",
-            color: theme.muted,
-            flexShrink: 0,
-            transition: transition("transform", "fast", "out"),
-            transform: open ? "rotate(90deg)" : "rotate(0deg)",
-          }}
-        >
-          <Icon name="chevronR" size={14} />
-        </span>
-      </button>
-      {open && (
-        <div
-          ref={listRef}
-          style={{
-            border: `0.5px solid ${theme.rule}`,
-            borderRadius: 10,
-            overflow: "hidden",
-            background: theme.bg,
-          }}
-        >
-          <div
-            style={{ padding: 8, borderBottom: `0.5px solid ${theme.rule}` }}
-          >
-            <div
+  const rows: { key: Choice; title: string; sub: string; more?: ReactNode }[] =
+    [{ key: "all", title: tr("downloads.range.all"), sub: all }];
+  if (plan.lastRead >= 0)
+    rows.push({
+      key: "unread",
+      title: tr("downloads.range.unread"),
+      sub: unread,
+    });
+  if (next.length > 0)
+    rows.push({
+      key: "next",
+      title: tr("downloads.range.next"),
+      sub: span(next[0].id, next[next.length - 1].id),
+      more: (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+          {NEXT_COUNTS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              aria-pressed={c === count}
+              onClick={() => onCount(c)}
               style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                background: theme.chrome,
-                border: `0.5px solid ${theme.rule}`,
-                borderRadius: 8,
-                padding: "6px 10px",
+                flex: 1,
+                height: 38,
+                borderRadius: 19,
+                border: `1px solid ${c === count ? theme.ink : theme.rule}`,
+                background: c === count ? theme.ink : "transparent",
+                color: c === count ? theme.bg : theme.ink,
+                fontFamily: "inherit",
+                fontSize: 13.5,
+                cursor: "pointer",
               }}
             >
-              <Icon name="search" size={14} style={{ color: theme.muted }} />
-              <input
-                autoFocus
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={tr("downloads.range.searchPlaceholder")}
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  background: "transparent",
-                  color: theme.ink,
-                  border: "none",
-                  outline: "none",
-                  fontSize: 13,
-                  fontFamily: "inherit",
-                  direction,
-                }}
-              />
-            </div>
-          </div>
-          {/* A list inside the sheet's list: it scrolls on its own and stops
-              at its ends, never moving the sheet or the form behind it. */}
-          <div
-            className="riwaq-scroll-hidden"
-            style={{
-              maxHeight: 260,
-              overflowY: "auto",
-              overscrollBehaviorY: "contain",
-            }}
-          >
-            {filtered.length === 0 ? (
-              <div
-                style={{
-                  padding: 14,
-                  color: theme.muted,
-                  fontSize: 12.5,
-                  textAlign: "center",
-                }}
-              >
-                {tr("downloads.range.noMatches")}
-              </div>
-            ) : (
-              filtered.map((o, i) => {
-                const showHeader =
-                  i === 0 || filtered[i - 1].volumeTitle !== o.volumeTitle;
-                const isSel = o.id === value;
-                return (
-                  <Fragment key={o.id}>
-                    {showHeader && (
-                      <div
-                        style={{
-                          padding: "7px 14px 5px",
-                          fontSize: 10.5,
-                          fontWeight: 600,
-                          letterSpacing: isAr ? "normal" : "0.04em",
-                          textTransform: isAr ? "none" : "uppercase",
-                          color: theme.muted,
-                          background: theme.chrome,
-                          position: "sticky",
-                          top: 0,
-                          zIndex: Z_LOCAL.base,
-                          direction,
-                        }}
-                      >
-                        {o.volumeTitle}
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onChange(o.id);
-                        onClose();
-                      }}
-                      style={{
-                        width: "100%",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 10,
-                        padding: "9px 14px",
-                        border: "none",
-                        borderInlineStart: `2px solid ${
-                          isSel ? ACCENT : "transparent"
-                        }`,
-                        background: isSel ? theme.hover : "transparent",
-                        color: theme.ink,
-                        cursor: "pointer",
-                        fontFamily: "inherit",
-                        fontSize: 12.5,
-                        textAlign: "start",
-                        direction,
-                      }}
-                      onMouseEnter={(e) => {
-                        if (!isSel)
-                          e.currentTarget.style.background = theme.hover;
-                      }}
-                      onMouseLeave={(e) => {
-                        if (!isSel)
-                          e.currentTarget.style.background = "transparent";
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: 11,
-                          color: theme.muted,
-                          minWidth: 28,
-                          flexShrink: 0,
-                          fontVariantNumeric: "tabular-nums",
-                        }}
-                      >
-                        {o.id}
-                      </span>
-                      <span
-                        style={{
-                          flex: 1,
-                          minWidth: 0,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {o.title}
-                      </span>
-                      {o.downloaded && (
-                        <Icon
-                          name="check"
-                          size={13}
-                          style={{ color: ACCENT, flexShrink: 0 }}
-                        />
-                      )}
-                    </button>
-                  </Fragment>
-                );
-              })
-            )}
-          </div>
+              {num(c)}
+            </button>
+          ))}
         </div>
+      ),
+    });
+  if (plan.volumes.length > 1)
+    rows.push({
+      key: "volumes",
+      title: tr("downloads.range.byVolume"),
+      sub: tr("downloads.range.volumesHint"),
+      more: (
+        <VolumeList
+          theme={theme}
+          plan={plan}
+          picked={volumes}
+          onChange={onVolumes}
+        />
+      ),
+    });
+  if (plan.chapters.length > 1)
+    rows.push({
+      key: "range",
+      title: tr("downloads.range.range"),
+      sub:
+        choice === "range"
+          ? span(plan.chapters[from].id, plan.chapters[to].id)
+          : tr("downloads.range.rangeHint"),
+      more: (
+        <ChapterRange
+          theme={theme}
+          plan={plan}
+          from={from}
+          to={to}
+          onChange={onRange}
+        />
+      ),
+    });
+
+  const group = useRef<HTMLDivElement>(null);
+  const onKeyDown = (e: KeyboardEvent, at: number) => {
+    const by =
+      e.key === "ArrowDown" || e.key === "ArrowRight"
+        ? 1
+        : e.key === "ArrowUp" || e.key === "ArrowLeft"
+          ? -1
+          : 0;
+    if (!by) return;
+    e.preventDefault();
+    const to = (at + by + rows.length) % rows.length;
+    onChoice(rows[to].key);
+    group.current?.querySelectorAll<HTMLElement>('[role="radio"]')[to]?.focus();
+  };
+
+  return (
+    <div ref={group} role="radiogroup" aria-label={tr("downloads.range.title")}>
+      {rows.map((r, i) => (
+        <ChoiceRow
+          key={r.key}
+          theme={theme}
+          title={r.title}
+          sub={r.sub}
+          on={choice === r.key}
+          // These two need the room, most of all on a phone.
+          compact={
+            (choice === "range" || choice === "volumes") && r.key !== choice
+          }
+          onPick={() => onChoice(r.key)}
+          onKeyDown={(e) => onKeyDown(e, i)}
+        >
+          {r.more}
+        </ChoiceRow>
+      ))}
+    </div>
+  );
+}
+
+function ChoiceRow({
+  theme,
+  title,
+  sub,
+  on,
+  compact,
+  onPick,
+  onKeyDown,
+  children,
+}: {
+  theme: Theme;
+  title: string;
+  sub: string;
+  on: boolean;
+  /** One line: the title without the line under it. */
+  compact: boolean;
+  onPick: () => void;
+  onKeyDown: (e: KeyboardEvent) => void;
+  children?: ReactNode;
+}) {
+  const id = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const sheet = useSheet();
+  const reduced = useReducedMotion();
+  // Built when first opened and kept, so it can also close smoothly.
+  const [built, setBuilt] = useState(on);
+  if (on && !built) setBuilt(true);
+
+  // The opened part can end below the sheet's cap on a short screen.
+  useEffect(() => {
+    if (!on || !children) return;
+    const t = setTimeout(
+      () => {
+        if (root.current) bringIntoView(root.current, sheet);
+      },
+      reduced ? 0 : MOTION.med,
+    );
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on]);
+
+  return (
+    <div
+      ref={root}
+      style={{
+        ...settingsRow(theme),
+        borderColor: on ? theme.ink : theme.rule,
+        // A second pixel of outline without moving what is inside.
+        boxShadow: on ? `inset 0 0 0 1px ${theme.ink}` : undefined,
+      }}
+    >
+      <button
+        type="button"
+        role="radio"
+        aria-checked={on}
+        aria-describedby={id}
+        tabIndex={on ? 0 : -1}
+        onClick={onPick}
+        onKeyDown={onKeyDown}
+        style={{
+          boxSizing: "border-box",
+          width: "100%",
+          minHeight: compact ? 44 : 60,
+          display: "flex",
+          alignItems: "center",
+          gap: 13,
+          padding: compact ? "4px 14px" : "9px 14px",
+          transition: reduced
+            ? undefined
+            : `${transition("min-height", "med", "enter")}, ${transition("padding", "med", "enter")}`,
+          border: 0,
+          borderRadius: 13,
+          background: "transparent",
+          color: theme.ink,
+          fontFamily: "inherit",
+          textAlign: "start",
+          cursor: "pointer",
+        }}
+      >
+        <span
+          aria-hidden
+          style={{
+            boxSizing: "border-box",
+            width: 20,
+            height: 20,
+            flexShrink: 0,
+            borderRadius: 10,
+            border: on
+              ? `6px solid ${theme.ink}`
+              : `1.5px solid ${theme.muted}`,
+          }}
+        />
+        <span style={{ minWidth: 0 }}>
+          <span style={{ display: "block", fontSize: 14.5 }}>{title}</span>
+          <Unfold open={!compact}>
+            <span
+              id={id}
+              style={{
+                display: "block",
+                paddingTop: 2,
+                fontSize: 12.5,
+                color: theme.muted,
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              {sub}
+            </span>
+          </Unfold>
+        </span>
+      </button>
+      {children && (
+        <Unfold open={on}>
+          <div style={{ padding: "2px 14px 14px" }}>{built && children}</div>
+        </Unfold>
       )}
     </div>
   );
 }
 
-interface PreloadProgressProps {
-  theme: Theme;
-  done: number;
-  total: number;
-}
-
-/** Inline progress bar shown while the dialog pre-loads per-volume chapter
- *  listings from a lazy source. */
-function PreloadProgress({ theme, done, total }: PreloadProgressProps) {
-  const { tr } = useI18n();
-  const pct = total > 0 ? Math.min(1, done / total) : 0;
+/** Opens and closes its content by height. */
+function Unfold({ open, children }: { open: boolean; children: ReactNode }) {
+  const reduced = useReducedMotion();
   return (
-    <div
+    <span
+      inert={!open}
       style={{
-        padding: "12px 14px",
-        background: theme.chrome,
-        border: `0.5px solid ${theme.rule}`,
-        borderRadius: 10,
-        display: "flex",
-        flexDirection: "column",
-        gap: 8,
+        display: "grid",
+        gridTemplateRows: open ? "1fr" : "0fr",
+        transition: reduced
+          ? undefined
+          : transition("grid-template-rows", "med", "enter"),
       }}
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          fontSize: 12.5,
-          color: theme.ink,
-        }}
-      >
-        <span>{tr("downloads.range.preloadLabel")}</span>
-        <span
-          style={{ color: theme.muted, fontVariantNumeric: "tabular-nums" }}
-        >
-          {done} / {total}
-        </span>
-      </div>
-      <div
-        style={{
-          height: 4,
-          background: theme.bg,
-          borderRadius: 2,
-          overflow: "hidden",
-        }}
-      >
-        <div
-          style={{
-            width: `${Math.round(pct * 100)}%`,
-            height: "100%",
-            background: theme.ink,
-            transition: "width 220ms ease",
-          }}
+      <span style={{ display: "block", minHeight: 0, overflow: "hidden" }}>
+        {children}
+      </span>
+    </span>
+  );
+}
+
+// ── loading and problems ────────────────────────────────────────────────────
+
+/** The choices before the chapters are here: the same rows at the same height,
+ *  so the dialog does not change size when their numbers arrive. */
+function Waiting({
+  theme,
+  read,
+  inLibrary,
+}: {
+  theme: Theme;
+  read: boolean;
+  inLibrary: boolean;
+}) {
+  const { tr } = useI18n();
+  const soon = "\u00a0";
+  const rows = [
+    [tr("downloads.range.all"), soon],
+    ...(read ? [[tr("downloads.range.unread"), soon]] : []),
+    [tr("downloads.range.next"), soon],
+    [tr("downloads.range.byVolume"), tr("downloads.range.volumesHint")],
+    [tr("downloads.range.range"), tr("downloads.range.rangeHint")],
+  ];
+  return (
+    <div inert style={{ opacity: 0.5 }}>
+      {rows.map(([title, sub], i) => (
+        <ChoiceRow
+          key={title}
+          theme={theme}
+          title={title}
+          sub={sub}
+          on={i === 0}
+          compact={false}
+          onPick={() => {}}
+          onKeyDown={() => {}}
         />
-      </div>
+      ))}
+      {!inLibrary && <AddsToLibrary theme={theme} />}
     </div>
   );
 }
 
-// ── helpers ─────────────────────────────────────────────────────────────────
-
-function flatChapters(novel: SourceNovel) {
-  return novel.volumes.flatMap((v) => v.chapters);
+function AddsToLibrary({ theme }: { theme: Theme }) {
+  const { tr } = useI18n();
+  return (
+    <div style={{ fontSize: 12.5, color: theme.muted, padding: "2px 2px 6px" }}>
+      {tr("downloads.range.addsToLibrary")}
+    </div>
+  );
 }
 
-function countSelected(start: number | null, end: number | null): number {
-  if (start === null || end === null) return 0;
-  return Math.abs(end - start) + 1;
+function Notice({
+  theme,
+  text,
+  onRetry,
+}: {
+  theme: Theme;
+  text: string;
+  onRetry: () => void;
+}) {
+  const { tr } = useI18n();
+  return (
+    <div
+      role="alert"
+      style={{
+        ...settingsRow(theme),
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        padding: "10px 8px 10px 14px",
+        paddingInline: "14px 8px",
+        fontSize: 13,
+        lineHeight: 1.45,
+        color: theme.danger,
+      }}
+    >
+      <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
+        {text}
+      </span>
+      <Button theme={theme} variant="ghost" size="sm" onClick={onRetry}>
+        {tr("downloads.range.tryAgain")}
+      </Button>
+    </div>
+  );
 }
