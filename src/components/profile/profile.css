@@ -47,7 +47,7 @@
   padding: 12px 28px 64px;
 }
 .pf-phone .pf-wrap {
-  padding: 0 20px calc(28px + var(--home-bar-inset, 0px));
+  padding: 10px 20px calc(28px + var(--home-bar-inset, 0px));
 }
 
 /* ── header ── */
@@ -59,9 +59,7 @@
   background: var(--pf-chrome);
 }
 .pf-phone .pf-cover {
-  height: 190px;
-  border-radius: 0;
-  margin: 0 -20px;
+  height: 180px;
 }
 .pf-art {
   width: 100%;
