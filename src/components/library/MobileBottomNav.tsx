@@ -369,7 +369,7 @@ const EMPHASIZED_DECEL = "cubic-bezier(0.05, 0.7, 0.1, 1)";
 
 // Each style moves its selection its own way:
 //   raised    — the icon lifts and a dot glides under the label
-//   switch    — the thumb springs across, overshooting a touch
+//   switch    — the thumb glides across and lands softly
 //   expanding — the tab widens and its name unrolls
 
 /** One line height for every tab label, so a label in a button and one in a
@@ -549,8 +549,7 @@ function RaisedNav(p: MobileBottomNavProps) {
 }
 
 /** Your books or books to get: one big two-way switch, with Downloads and
- *  Profile either side. The thumb springs across like a physical switch.
- *  Import lives in the header.
+ *  Profile either side. The thumb glides across. Import lives in the header.
  *
  *  Downloads and Profile are side-trips, not a third and fourth home: while
  *  one of them is open the switch keeps its thumb on the library/store side
@@ -575,7 +574,7 @@ function SwitchNav(p: MobileBottomNavProps) {
   // the thumb steps back to a quiet outline so the filled side button is the
   // single "you are here", and the thumb only marks where Back will land.
   const homeIsCurrent = nav.isActive("library") || nav.isActive("store");
-  const slide = useSlidingIndicator<NavKey, HTMLDivElement>(homeSide, "spring");
+  const slide = useSlidingIndicator<NavKey, HTMLDivElement>(homeSide, "glide");
   const hasPicture = profile.useSelect((s) => s.pictureSrc !== null);
   const side = (k: NavKey) => {
     const on = nav.isActive(k);

@@ -26,17 +26,25 @@ export const indicatorBaseStyle: CSSProperties = {
  * How the indicator travels to the next item.
  *
  *  - "slide": straight there on the filter pills' curve.
- *  - "spring": straight there, overshooting a touch and settling back, like
- *    a physical switch thumb.
+ *  - "glide": quick off the mark with a soft landing and no overshoot. Moves
+ *    by transform alone, so it stays smooth while the page it switches to is
+ *    rendering. For items of one size: it does not animate the size.
  *  - "stretch": a liquid move — it first stretches to cover both the old
  *    item and the new one, then lets go of the old side and settles on the
  *    new. Reads as the selection flowing across rather than jumping.
  */
-export type IndicatorMotion = "slide" | "spring" | "stretch";
+export type IndicatorMotion = "slide" | "glide" | "stretch";
 
 /** Stretch phase lengths: reaching out, then letting go. */
 const REACH_MS = 140;
 const SETTLE_MS = 220;
+
+/** Play `el` into its place from an offset. Without `animate` it is just there. */
+const glideFrom = (el: HTMLElement, dx: number, dy: number) =>
+  el.animate?.(
+    [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],
+    { duration: MOTION.fast, easing: EASE.settle },
+  ) ?? null;
 
 interface Box {
   left: number;
@@ -69,6 +77,8 @@ export function useSlidingIndicator<
   const items = useRef(new Map<K, HTMLElement>());
   /** Where the indicator is now, or null before the first placement. */
   const at = useRef<Box | null>(null);
+  /** The glide on its way, if any. */
+  const glide = useRef<Animation | null>(null);
   /** The pending second half of a stretch. */
   const settleTimer = useRef<number | null>(null);
 
@@ -91,8 +101,13 @@ export function useSlidingIndicator<
         settleTimer.current = null;
       }
     };
+    const stopGlide = () => {
+      glide.current?.cancel();
+      glide.current = null;
+    };
     if (!target) {
       cancelSettle();
+      stopGlide();
       ind.style.opacity = "0";
       at.current = null;
       return;
@@ -126,9 +141,14 @@ export function useSlidingIndicator<
     if (from && !moved) return;
     cancelSettle();
     if (!ease || !from) {
+      stopGlide();
       write(next, "none");
-    } else if (motion === "spring") {
-      write(next, props(320, "cubic-bezier(0.34, 1.45, 0.64, 1)"));
+    } else if (motion === "glide") {
+      // From where it is on screen, which mid-glide is not where it was going.
+      const seen = ind.getBoundingClientRect();
+      stopGlide();
+      write(next, "none");
+      glide.current = glideFrom(ind, seen.left - t.left, seen.top - t.top);
     } else if (motion === "stretch") {
       const left = Math.min(from.left, next.left);
       const right = Math.max(from.left + from.width, next.left + next.width);
