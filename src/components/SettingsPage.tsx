@@ -18,7 +18,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Icon, type IconProps } from "./Icon";
+import { Icon } from "./Icon";
 import { BrandMark } from "./BrandMark";
 import { Toast, type ToastMessage } from "./Toast";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -29,12 +29,15 @@ import {
   CATEGORY_ORDER,
   Disclosure,
   Field,
+  FieldNote,
   LanguageField,
   SectionHeader,
   SegRow,
+  SettingsRowsLook,
   Slider,
   TextColorField,
   ThemeField,
+  ToggleField,
   flattenEntriesForSearch,
   readingItems,
   renderEntries,
@@ -382,30 +385,16 @@ export function SettingsPage({
       id: "diagnostics-verbose",
       label: tr("settings.diagnostics.verbose"),
       node: (
-        <Field label={tr("settings.diagnostics.verbose")} theme={theme}>
-          <SegRow<"on" | "off">
-            theme={theme}
-            value={t.verboseDiagnostics ? "on" : "off"}
-            // The recorder's live tier is pushed from App, off this same
-            // tweak — so Import settings and Reset to defaults apply it too,
-            // and this stays the plain setter every other toggle here is.
-            onChange={(v) => setTweak("verboseDiagnostics", v === "on")}
-            options={[
-              { value: "on", label: tr("settings.on") },
-              { value: "off", label: tr("settings.off") },
-            ]}
-          />
-          <p
-            style={{
-              margin: "8px 2px 0",
-              fontSize: 10.5,
-              color: theme.muted,
-              lineHeight: 1.5,
-            }}
-          >
-            {tr("settings.diagnostics.verbose.hint")}
-          </p>
-        </Field>
+        <ToggleField
+          theme={theme}
+          label={tr("settings.diagnostics.verbose")}
+          hint={tr("settings.diagnostics.verbose.hint")}
+          value={t.verboseDiagnostics}
+          // The recorder's live tier is pushed from App, off this same
+          // tweak — so Import settings and Reset to defaults apply it too,
+          // and this stays the plain setter every other toggle here is.
+          onChange={(on) => setTweak("verboseDiagnostics", on)}
+        />
       ),
     },
     {
@@ -558,11 +547,7 @@ export function SettingsPage({
       {
         id: "readAloud",
         label: tr("settings.section.readAloud"),
-        node: (
-          <div style={{ padding: "14px 18px 18px" }}>
-            <ReadAloudSettings theme={theme} />
-          </div>
-        ),
+        node: <ReadAloudSettings theme={theme} />,
       },
     ],
     general: [
@@ -587,17 +572,12 @@ export function SettingsPage({
         id: "confirmDelete",
         label: tr("settings.confirmDelete"),
         node: (
-          <Field label={tr("settings.confirmDelete")} theme={theme}>
-            <SegRow<"on" | "off">
-              theme={theme}
-              value={t.confirmDelete ? "on" : "off"}
-              onChange={(v) => setTweak("confirmDelete", v === "on")}
-              options={[
-                { value: "on", label: tr("settings.on") },
-                { value: "off", label: tr("settings.off") },
-              ]}
-            />
-          </Field>
+          <ToggleField
+            theme={theme}
+            label={tr("settings.confirmDelete")}
+            value={t.confirmDelete}
+            onChange={(on) => setTweak("confirmDelete", on)}
+          />
         ),
       },
       {
@@ -684,31 +664,17 @@ export function SettingsPage({
         id: "trackReading",
         label: tr("settings.history.track"),
         node: (
-          <Field label={tr("settings.history.track")} theme={theme}>
-            <SegRow<"on" | "off">
-              theme={theme}
-              value={trackReading ? "on" : "off"}
-              onChange={(v) =>
-                void updateProfile({ track: v === "on" }).catch(() =>
-                  notify("error", tr("profile.saveError")),
-                )
-              }
-              options={[
-                { value: "on", label: tr("settings.on") },
-                { value: "off", label: tr("settings.off") },
-              ]}
-            />
-            <p
-              style={{
-                margin: "8px 2px 0",
-                fontSize: 10.5,
-                color: theme.muted,
-                lineHeight: 1.5,
-              }}
-            >
-              {tr("settings.history.trackHint")}
-            </p>
-          </Field>
+          <ToggleField
+            theme={theme}
+            label={tr("settings.history.track")}
+            hint={tr("settings.history.trackHint")}
+            value={trackReading}
+            onChange={(on) =>
+              void updateProfile({ track: on }).catch(() =>
+                notify("error", tr("profile.saveError")),
+              )
+            }
+          />
         ),
       },
       {
@@ -763,8 +729,7 @@ export function SettingsPage({
               flexDirection: "column",
               alignItems: "center",
               gap: 8,
-              padding: "22px 18px 18px",
-              borderBottom: `0.5px solid ${theme.rule}`,
+              padding: "14px 18px 26px",
             }}
           >
             <BrandMark themeKey={themeKey} size={56} />
@@ -799,24 +764,6 @@ export function SettingsPage({
                 ? tr("settings.updates.checking")
                 : tr("settings.updates.checkNow")}
             </Button>
-            {onOpenWhatsNew && (
-              <div style={{ marginTop: 8 }}>
-                <ActionRow
-                  theme={theme}
-                  icon={<Icon name="doc" size={16} />}
-                  label={tr("settings.updates.whatsNew")}
-                  onClick={onOpenWhatsNew}
-                  trailing={
-                    <Icon
-                      name="chevronR"
-                      size={16}
-                      className="rtl-flip-x"
-                      style={{ opacity: 0.5 }}
-                    />
-                  }
-                />
-              </div>
-            )}
             {/* Always mounted so the live region exists before its text
                 changes — screen readers ignore a region that arrives filled.
                 minHeight reserves the line so a result doesn't push the
@@ -837,16 +784,7 @@ export function SettingsPage({
                 updateResult &&
                 updateStatusText(updateResult, tr)}
             </p>
-            <p
-              style={{
-                margin: "8px 2px 0",
-                fontSize: 10.5,
-                color: theme.muted,
-                lineHeight: 1.5,
-              }}
-            >
-              {tr("settings.updates.hint")}
-            </p>
+            <FieldNote theme={theme}>{tr("settings.updates.hint")}</FieldNote>
             {android && (
               <SettingsUpdateCard
                 theme={theme}
@@ -857,6 +795,30 @@ export function SettingsPage({
           </Field>
         ),
       },
+      ...(onOpenWhatsNew
+        ? [
+            {
+              id: "whatsNew",
+              label: tr("settings.updates.whatsNew"),
+              node: (
+                <ActionRow
+                  theme={theme}
+                  icon={<Icon name="doc" size={16} />}
+                  label={tr("settings.updates.whatsNew")}
+                  onClick={onOpenWhatsNew}
+                  trailing={
+                    <Icon
+                      name="chevronR"
+                      size={16}
+                      className="rtl-flip-x"
+                      style={{ opacity: 0.5 }}
+                    />
+                  }
+                />
+              ),
+            },
+          ]
+        : []),
       ...(android && showsMobileDataSetting(androidChannel)
         ? [
             {
@@ -975,19 +937,6 @@ export function SettingsPage({
       })).filter((g) => g.entries.length > 0)
     : [];
 
-  const card = (children: ReactNode) => (
-    <div
-      style={{
-        background: theme.paper,
-        borderRadius: 12,
-        overflow: "hidden",
-        border: `0.5px solid ${theme.rule}`,
-      }}
-    >
-      {children}
-    </div>
-  );
-
   const searchResults = (
     <div>
       {results.length === 0 ? (
@@ -1002,14 +951,14 @@ export function SettingsPage({
           {tr("settings.searchNoResults")}
         </p>
       ) : (
-        results.map((g) => (
-          <section key={g.cat} style={{ marginBottom: 22 }}>
+        results.map((g, i) => (
+          <section key={g.cat}>
             <SectionHeader
               theme={theme}
               label={tr(CATEGORY_META[g.cat].labelKey)}
-              icon={<Icon name={CATEGORY_META[g.cat].icon} size={13} />}
+              first={i === 0}
             />
-            {card(renderEntries(g.entries))}
+            {renderEntries(g.entries)}
           </section>
         ))
       )}
@@ -1021,56 +970,18 @@ export function SettingsPage({
     const inCategory = activeCategory !== null;
     return (
       <Shell theme={theme} isAr={isAr}>
-        {!inCategory ? (
-          // Settings' root. It opens from Profile (or from a book), so it
-          // always carries a back arrow to where it was opened.
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-              padding: "16px 18px 12px",
-              borderBottom: `0.5px solid ${theme.rule}`,
-              flexShrink: 0,
-            }}
-          >
-            <button
-              onClick={onClose}
-              aria-label={tr("common.back")}
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 17,
-                border: `0.5px solid ${theme.rule}`,
-                background: theme.bg,
-                color: theme.ink,
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
-            >
-              <Icon name="arrowL" size={16} className="rtl-flip-x" />
-            </button>
-            <h1
-              style={{
-                ...PHONE_TAB_TITLE,
-                margin: 0,
-                color: theme.ink,
-              }}
-            >
-              {tr("sidebar.settings")}
-            </h1>
-          </div>
-        ) : (
-          <Header
-            theme={theme}
-            isAr={isAr}
-            title={tr(CATEGORY_META[activeCategory].labelKey)}
-            onBack={back}
-          />
-        )}
+        {/* Both levels open from somewhere (Profile or a book, then the
+            list), so both carry a back arrow to it. */}
+        <Header
+          theme={theme}
+          isAr={isAr}
+          title={tr(
+            inCategory
+              ? CATEGORY_META[activeCategory].labelKey
+              : "sidebar.settings",
+          )}
+          onBack={inCategory ? back : onClose}
+        />
         <div
           ref={scrollRef}
           style={{
@@ -1079,14 +990,18 @@ export function SettingsPage({
             overflowY: "auto",
             // Clear of the phone shell's floating bottom bar.
             paddingBottom: homeBarInset(),
+            // A layer of its own. Without it Android's WebView painted one of
+            // these rows a second time, up over the status bar, after most
+            // moves to this page. (Opacity, which unlike transform does not
+            // hold fixed pop-ups inside the scroller.)
+            willChange: "opacity",
           }}
         >
-          <div style={{ padding: "16px 14px 48px" }}>
+          <div style={{ padding: "4px 18px 48px" }}>
             {inCategory ? (
-              // No slide of its own: the shell slides the whole page in, and
-              // this would be a second, smaller slide inside it.
+              // No motion of its own: the shell brings the whole page in.
               <div key={activeCategory}>
-                {card(renderEntries(entriesByCat[activeCategory]))}
+                {renderEntries(entriesByCat[activeCategory])}
               </div>
             ) : (
               <>
@@ -1095,17 +1010,23 @@ export function SettingsPage({
                 </div>
                 {searching
                   ? searchResults
-                  : card(
-                      CATEGORY_ORDER.map((c) => (
-                        <MobileCategoryRow
-                          key={c}
-                          theme={theme}
-                          icon={CATEGORY_META[c].icon}
-                          label={tr(CATEGORY_META[c].labelKey)}
-                          onClick={() => goSettingsCategory(c)}
-                        />
-                      )),
-                    )}
+                  : CATEGORY_ORDER.map((c) => (
+                      <ActionRow
+                        key={c}
+                        theme={theme}
+                        icon={<Icon name={CATEGORY_META[c].icon} size={18} />}
+                        label={tr(CATEGORY_META[c].labelKey)}
+                        onClick={() => goSettingsCategory(c)}
+                        trailing={
+                          <Icon
+                            name="chevronR"
+                            size={16}
+                            className="rtl-flip-x"
+                            style={{ opacity: 0.4 }}
+                          />
+                        }
+                      />
+                    ))}
               </>
             )}
           </div>
@@ -1123,7 +1044,7 @@ export function SettingsPage({
       <div ref={scrollRef} style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
         <div
           style={{
-            maxWidth: 760,
+            maxWidth: 680,
             margin: "0 auto",
             padding: "28px 28px 60px",
           }}
@@ -1131,8 +1052,7 @@ export function SettingsPage({
           <h1
             style={{
               margin: "0 0 18px",
-              fontSize: 24,
-              fontWeight: 500,
+              ...PHONE_TAB_TITLE,
               lineHeight: 1.3,
             }}
           >
@@ -1149,7 +1069,7 @@ export function SettingsPage({
               key={displayCategory}
               className={reduced ? undefined : "riwaq-settings-content-in"}
             >
-              {card(renderEntries(entriesByCat[displayCategory]))}
+              {renderEntries(entriesByCat[displayCategory])}
             </div>
           )}
         </div>
@@ -1229,7 +1149,7 @@ function Shell({
         fontFamily: FONT_STACKS.sans,
       }}
     >
-      {children}
+      <SettingsRowsLook>{children}</SettingsRowsLook>
     </div>
   );
 }
@@ -1252,9 +1172,8 @@ function Header({
       style={{
         display: "flex",
         alignItems: "center",
-        gap: 12,
-        padding: "14px 16px",
-        borderBottom: `0.5px solid ${theme.rule}`,
+        gap: 14,
+        padding: "16px 18px 12px",
         flexShrink: 0,
       }}
     >
@@ -1262,10 +1181,10 @@ function Header({
         onClick={onBack}
         aria-label={tr("common.back")}
         style={{
-          width: 34,
-          height: 34,
-          borderRadius: 17,
-          border: `0.5px solid ${theme.rule}`,
+          width: 40,
+          height: 40,
+          borderRadius: 20,
+          border: `1px solid ${theme.rule}`,
           background: theme.bg,
           color: theme.ink,
           cursor: "pointer",
@@ -1275,66 +1194,19 @@ function Header({
           flexShrink: 0,
         }}
       >
-        <Icon name="arrowL" size={16} className="rtl-flip-x" />
+        <Icon name="arrowL" size={18} className="rtl-flip-x" />
       </button>
       <h1
         style={{
-          fontFamily: FONT_STACKS.sans,
-          fontWeight: 600,
-          fontSize: 20,
+          ...PHONE_TAB_TITLE,
+          fontSize: 26,
           margin: 0,
-          letterSpacing: isAr ? "normal" : "-0.01em",
+          ...(isAr && { letterSpacing: "normal" }),
         }}
       >
         {title}
       </h1>
     </div>
-  );
-}
-
-/** A tappable category row for the mobile drill-down list. */
-function MobileCategoryRow({
-  theme,
-  icon,
-  label,
-  onClick,
-}: {
-  theme: Theme;
-  icon: IconProps["name"];
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      style={{
-        width: "100%",
-        display: "flex",
-        alignItems: "center",
-        gap: 12,
-        padding: "14px 18px",
-        background: "transparent",
-        color: theme.ink,
-        border: "none",
-        borderBottom: `0.5px solid ${theme.rule}`,
-        cursor: "pointer",
-        fontFamily: FONT_STACKS.sans,
-        fontSize: 14,
-        fontWeight: 500,
-        textAlign: "start",
-      }}
-    >
-      <span style={{ display: "flex", color: theme.chromeInk }}>
-        <Icon name={icon} size={18} />
-      </span>
-      <span style={{ flex: 1, minWidth: 0 }}>{label}</span>
-      <Icon
-        name="chevronR"
-        size={16}
-        className="rtl-flip-x"
-        style={{ opacity: 0.4 }}
-      />
-    </button>
   );
 }
 

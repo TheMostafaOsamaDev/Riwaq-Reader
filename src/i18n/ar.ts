@@ -227,7 +227,7 @@ export const ar: Messages = {
   "readAloud.sleepDefault.hint":
     "يُضبط عند بدء القراءة الصوتية، ويمكنك تغييره من المشغّل متى شئت.",
   "readAloud.follow": "اتبع الصوت",
-  "readAloud.follow.hint": "مرّر الصفحة إلى الفقرة المقروءة",
+  "readAloud.follow.hint": "أبقِ السطر المقروء ظاهرًا على الشاشة",
   "readAloud.highlight": "ظلّل الجملة",
   "readAloud.highlight.hint": "ظلّل الجملة التي تُقرأ الآن",
   "readAloud.done": "تم",
