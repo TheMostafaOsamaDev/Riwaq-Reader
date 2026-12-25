@@ -13,7 +13,7 @@ import { SearchOverlay } from "../SearchOverlay";
 import { DownloadsPage } from "../downloads/DownloadsPage";
 import { ShelvesPage, AddTile } from "../ShelvesPage";
 import { PageSwap } from "../PageSwap";
-import { goStorePage, useNav } from "../../store/navigation";
+import { goStorePage, goStoreSearch, useNav } from "../../store/navigation";
 import { booksOnShelf } from "../../store/shelfLogic";
 import { FONT_SERIF_DISPLAY, FONT_STACKS } from "../../styles/tokens";
 import { useI18n } from "../../i18n/useI18n";
@@ -309,6 +309,7 @@ export function DesktopLibrary({
                 theme={theme}
                 layout="desktop"
                 page={storePage}
+                books={books}
                 onStreamRead={onStreamRead}
                 onImportComplete={onSourceImportComplete}
               />
@@ -512,6 +513,7 @@ export function DesktopLibrary({
           onOpenProfile={onOpenProfile}
           onOpenSettings={onOpenSettings}
           onOpenQueue={onOpenQueue}
+          onSearchWebsites={goStoreSearch}
           onOpenStoreSource={(sourceId) =>
             goStorePage({ kind: "source", sourceId })
           }

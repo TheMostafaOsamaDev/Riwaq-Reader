@@ -8,6 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18nProvider";
 import type { SourceMetadata } from "../sources/types";
+import { getState } from "../store/navigation";
 import { THEMES } from "../styles/tokens";
 import { SourcesListView } from "./SourcesListView";
 
@@ -57,7 +58,7 @@ function choose(label: string) {
 }
 
 function typeSearch(text: string) {
-  const input = host.querySelector('input[type="search"]') as HTMLInputElement;
+  const input = host.querySelector('[role="searchbox"]') as HTMLInputElement;
   const setValue = Object.getOwnPropertyDescriptor(
     HTMLInputElement.prototype,
     "value",
@@ -87,11 +88,23 @@ afterEach(() => {
 });
 
 describe("SourcesListView — search and language filter", () => {
-  it("still narrows the sources to the typed query", () => {
+  it("searches every website for what is typed, on the results page", () => {
     sources = [source("kolnovel", "ar"), source("novelbuddy", "en")];
     mount();
-    typeSearch("buddy");
-    expect(shownIds()).toEqual(["novelbuddy"]);
+    typeSearch(" shadow slave ");
+    // Typing alone asks nobody and hides nothing.
+    expect(shownIds()).toEqual(["kolnovel", "novelbuddy"]);
+    act(() => {
+      host
+        .querySelector("form")
+        ?.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        );
+    });
+    expect(getState().snapshot.base).toEqual({
+      screen: "library",
+      view: { kind: "store", page: { kind: "search", query: "shadow slave" } },
+    });
   });
 
   it("keeps only the chosen language's sources", () => {
@@ -128,14 +141,5 @@ describe("SourcesListView — search and language filter", () => {
     sources = [source("novelbuddy", "en")];
     mount();
     expect(host.textContent).toContain("English · v1.0.0");
-  });
-
-  it("says nothing matches when the query and language rule everything out", () => {
-    sources = [source("kolnovel", "ar"), source("novelbuddy", "en")];
-    mount();
-    choose("English");
-    typeSearch("kol");
-    expect(shownIds()).toEqual([]);
-    expect(host.textContent).toContain("No websites match");
   });
 });

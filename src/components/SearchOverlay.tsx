@@ -10,6 +10,7 @@ import { FONT_STACKS, type Theme, type ThemeKey, Z } from "../styles/tokens";
 import { dashedEdge } from "../styles/surfaces";
 import type { BookIndexEntry } from "../store/library";
 import type { LibraryTab } from "./library/tabs";
+import { setSearchLanguage } from "../sources/globalSearch";
 import { listSources } from "../sources/registry";
 import { useLoadedExtensions } from "../sources/useExtensions";
 import { SourceIcon } from "./SourceIcon";
@@ -49,6 +50,8 @@ interface Props {
   onOpenQueue: () => void;
   /** Open a source's page in the Store (from the Websites results). */
   onOpenStoreSource: (sourceId: string) => void;
+  /** Look for the term on every website, on the Store's results page. */
+  onSearchWebsites: (term: string) => void;
   onClose: () => void;
   /** "mobile" swaps the ESC keycap, which a phone has no key for, for a
    *  Cancel button sized for a thumb. */
@@ -92,6 +95,7 @@ export function SearchOverlay({
   onOpenSettings,
   onOpenQueue,
   onOpenStoreSource,
+  onSearchWebsites,
   onClose,
   layout = "desktop",
 }: Props) {
@@ -157,6 +161,16 @@ export function SearchOverlay({
     setQuery(t);
     onClose();
   };
+
+  const searchWebsites = () => {
+    remember(term);
+    // "All websites" means every language too.
+    setSearchLanguage(null);
+    onSearchWebsites(term.trim());
+    onClose();
+  };
+  // `revision` is when the registry changes.
+  const hasSources = useMemo(() => listSources().length > 0, [revision]);
 
   const jump = (go: (typeof JUMPS)[number]["go"]) => {
     if (go === "downloads") onOpenQueue();
@@ -230,7 +244,8 @@ export function SearchOverlay({
                   remember(term);
                   onOpen(results[0].id);
                   onClose();
-                } else if (q) applyFilter(term);
+                } else if (q && hasSources) searchWebsites();
+                else if (q) applyFilter(term);
               }
             }}
             placeholder={tr("search.placeholder")}
@@ -296,7 +311,7 @@ export function SearchOverlay({
           }}
         >
           {q ? (
-            results.length || sourceResults.length ? (
+            results.length || sourceResults.length || hasSources ? (
               <>
                 {results.length > 0 && (
                   <>
@@ -450,6 +465,54 @@ export function SearchOverlay({
                       ))}
                     </div>
                   </div>
+                )}
+                {hasSources && (
+                  <button
+                    type="button"
+                    onClick={searchWebsites}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 13,
+                      width: "100%",
+                      minHeight: 52,
+                      marginTop:
+                        results.length || sourceResults.length ? 14 : 0,
+                      padding: "8px 14px",
+                      border: 0,
+                      borderRadius: 11,
+                      background: theme.ink,
+                      color: theme.paper,
+                      cursor: "pointer",
+                      textAlign: "start",
+                      font: "inherit",
+                    }}
+                  >
+                    <Icon name="globe" size={20} style={{ flexShrink: 0 }} />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span
+                        style={{
+                          display: "block",
+                          fontSize: 14,
+                          fontWeight: 600,
+                          overflowWrap: "anywhere",
+                        }}
+                      >
+                        {tr("store.search.go", { term: term.trim() })}
+                      </span>
+                      <span
+                        style={{ display: "block", fontSize: 12, opacity: 0.8 }}
+                      >
+                        {tr("store.search.goHint")}
+                      </span>
+                    </span>
+                    <Icon
+                      name="chevronR"
+                      size={16}
+                      className="rtl-flip-x"
+                      style={{ flexShrink: 0 }}
+                    />
+                  </button>
                 )}
               </>
             ) : (

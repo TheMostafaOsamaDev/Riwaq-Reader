@@ -30,6 +30,9 @@ import { saveSession, takeSession } from "./session";
 /** A page inside the Store. No page means the sources list. */
 export type StorePage =
   | { kind: "extensions" }
+  // One search over every website. A new query replaces the entry, so Back
+  // leaves the search rather than walking through what was typed.
+  | { kind: "search"; query: string }
   | { kind: "source"; sourceId: string }
   | { kind: "novel"; sourceId: string; novelUrl: string };
 
@@ -431,6 +434,16 @@ export function goShelf(shelfId: string, opts?: { replace?: boolean }): void {
 /** Go to the Store, optionally at one of its pages. */
 export function goStorePage(page?: StorePage): void {
   goLibrary({ kind: "store", page });
+}
+
+/** Search every website for `query`, on the Store's results page. */
+export function goStoreSearch(query: string): void {
+  const { view } = snapshot.base.screen === "library" ? snapshot.base : {};
+  const there = view?.kind === "store" && view.page?.kind === "search";
+  goLibrary(
+    { kind: "store", page: { kind: "search", query } },
+    { replace: there },
+  );
 }
 
 export function goReader(bookId: string, opts?: { replace?: boolean }): void {

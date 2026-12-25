@@ -7,6 +7,7 @@
 //   sources    → cards for every installed extension
 //   extensions → the manager: install/update/remove, and repositories
 //   source     → one source's homepage (sections + search)
+//   search     → one search over every website (components/search)
 //   novel      → one novel's detail page (header, accordion, actions)
 //
 // Each sub-view receives a small set of callbacks (`onOpenSource`,
@@ -59,10 +60,13 @@ import { SourcesListView } from "./SourcesListView";
 import { back, goStorePage, type StorePage, useNav } from "../store/navigation";
 import { PageSwap } from "./PageSwap";
 import { SourceHomeView } from "./SourceHomeView";
+import { SearchPageView } from "./search/SearchPageView";
+import { SearchPopups, type SearchPopup } from "./search/SearchPopups";
 import { NovelDetailView } from "./novel/NovelDetailView";
 import { DownloadRangeDialog } from "./DownloadRangeDialog";
 import { ThemedSkeleton } from "./Skeleton";
 import { initExtensions, isInitialized } from "../sources/registry";
+import type { BookIndexEntry } from "../store/library";
 import type { Theme } from "../styles/tokens";
 
 interface Props {
@@ -81,7 +85,11 @@ interface Props {
   onImportComplete: () => void;
   /** Which Store page is showing, from nav history. Absent = sources list. */
   page?: StorePage;
+  /** The library, so search can mark the novels already in it. */
+  books?: readonly BookIndexEntry[];
 }
+
+const NO_BOOKS: readonly BookIndexEntry[] = [];
 
 export function Store({
   theme,
@@ -89,6 +97,7 @@ export function Store({
   onStreamRead,
   onImportComplete,
   page,
+  books = NO_BOOKS,
 }: Props) {
   const view = page ?? ({ kind: "sources" } as const);
   const nav = useNav();
@@ -96,6 +105,7 @@ export function Store({
     sourceId: string;
     novelUrl: string;
   } | null>(null);
+  const [searchPopup, setSearchPopup] = useState<SearchPopup | null>(null);
   const [libraryRevision, setLibraryRevision] = useState(0);
 
   // True once initExtensions() has settled for THIS mount. No deferral
@@ -149,6 +159,8 @@ export function Store({
     setRangeDialog(null);
   }
 
+  if (searchPopup && view.kind !== "search") setSearchPopup(null);
+
   const pages = (
     <>
       {view.kind === "sources" &&
@@ -173,7 +185,9 @@ export function Store({
       {/* A source or novel page resolves its source from the registry, so it
             waits for the registry like the sources list does — a page
             restored from history can mount before it has loaded. */}
-      {(view.kind === "source" || view.kind === "novel") &&
+      {(view.kind === "source" ||
+        view.kind === "novel" ||
+        view.kind === "search") &&
         !extensionsReady && (
           <ThemedSkeleton theme={theme} style={{ flex: 1 }} />
         )}
@@ -188,6 +202,17 @@ export function Store({
           sourceId={view.sourceId}
           onBack={back}
           onOpenNovel={(novelUrl) => openNovel(view.sourceId, novelUrl)}
+        />
+      )}
+      {view.kind === "search" && extensionsReady && (
+        <SearchPageView
+          theme={theme}
+          layout={layout}
+          query={view.query}
+          books={books}
+          onBack={back}
+          onOpenNovel={openNovel}
+          onPopup={setSearchPopup}
         />
       )}
       {view.kind === "novel" && extensionsReady && (
@@ -238,6 +263,13 @@ export function Store({
           {pages}
         </PageSwap>
       </div>
+      <SearchPopups
+        theme={theme}
+        layout={layout}
+        popup={searchPopup}
+        onClose={() => setSearchPopup(null)}
+        onOpenNovel={openNovel}
+      />
       <DownloadRangeDialog
         theme={theme}
         layout={layout}
@@ -260,6 +292,7 @@ function storePageKey(view: StorePage | { kind: "sources" }): string {
   switch (view.kind) {
     case "sources":
     case "extensions":
+    case "search":
       return view.kind;
     case "source":
       return `source:${view.sourceId}`;

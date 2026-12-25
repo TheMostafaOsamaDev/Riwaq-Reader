@@ -40,6 +40,10 @@
 .lib-pills svg {
   color: var(--lp-accent);
 }
+/* A website's ring or mark, in its pill's own colour. */
+.lib-pills [role="img"] svg {
+  color: inherit;
+}
 .lib-pills-n {
   min-width: 22px;
   height: 22px;

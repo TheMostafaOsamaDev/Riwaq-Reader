@@ -14,7 +14,7 @@
 // future policy default explicit (some hotlink-protected hosts will
 // 403 if a referer leaks).
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { NovelCard as NovelCardData } from "../sources/types";
 import type { Theme } from "../styles/tokens";
 import {
@@ -27,9 +27,11 @@ interface Props {
   theme: Theme;
   card: NovelCardData;
   onClick: () => void;
+  /** Drawn over the cover: search's marks. */
+  overlay?: ReactNode;
 }
 
-export function NovelCard({ theme, card, onClick }: Props) {
+export function NovelCard({ theme, card, onClick, overlay }: Props) {
   const { tr } = useI18n();
   const [imgLoaded, setImgLoaded] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
@@ -126,6 +128,7 @@ export function NovelCard({ theme, card, onClick }: Props) {
             {tr("novel.noCover")}
           </div>
         )}
+        {overlay}
         {card.badges && card.badges.length > 0 && (
           <div
             style={{

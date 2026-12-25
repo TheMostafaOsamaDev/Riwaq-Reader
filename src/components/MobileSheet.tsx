@@ -11,15 +11,18 @@
 // docs/superpowers/specs/2026-11-04-native-feel-sheets-design.md.
 
 import {
+  createContext,
   type ReactNode,
   type RefObject,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useBackLayer } from "../store/useBackLayer";
 import type { Theme } from "../styles/tokens";
@@ -43,6 +46,8 @@ interface CommonProps {
   children: ReactNode;
   /** aria-label for the dialog. */
   label?: string;
+  /** Draw it over the whole phone shell, not only the page it opens from. */
+  overShell?: boolean;
   /** After the exit animation has finished and the sheet has unmounted. */
   onExited?: () => void;
 }
@@ -61,6 +66,11 @@ type SizingProps =
     };
 
 type Props = CommonProps & SizingProps;
+
+/** The phone shell's root, for sheets opened inside one of its pages. The
+ *  pages stop at the status bar, so a sheet drawn there dims only the page and
+ *  leaves a bright strip above it. Used by sheets marked `overShell`. */
+export const SheetHost = createContext<HTMLElement | null>(null);
 
 export function MobileSheet(props: Props) {
   const { theme, open, onClose, children, label, onExited } = props;
@@ -95,8 +105,9 @@ export function MobileSheet(props: Props) {
     onExitedRef.current?.();
   }, []);
 
+  const host = useContext(SheetHost);
   if (!mounted) return null;
-  return (
+  const frame = (
     <SheetFrame
       theme={theme}
       open={open}
@@ -108,6 +119,7 @@ export function MobileSheet(props: Props) {
       {open ? children : lastChildrenRef.current}
     </SheetFrame>
   );
+  return props.overShell && host ? createPortal(frame, host) : frame;
 }
 
 function SheetFrame({

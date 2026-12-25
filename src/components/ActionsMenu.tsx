@@ -112,6 +112,7 @@ export function ActionsMenu<Id extends string>({
   if (presentation === "auto" && layout === "mobile") {
     return (
       <MobileSheet
+        overShell
         theme={theme}
         open={open}
         onClose={onClose}
