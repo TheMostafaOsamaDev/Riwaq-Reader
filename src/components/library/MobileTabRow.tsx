@@ -27,7 +27,14 @@ export interface MobileTabRowProps {
  *
  *  Store tab from the desktop TABS list is intentionally skipped —
  *  Store toggling lives in the bottom nav (`globe` icon). */
-export function MobileTabRow({ theme, tab, setTab }: MobileTabRowProps) {
+export function MobileTabRow({
+  theme,
+  tab: current,
+  setTab,
+}: MobileTabRowProps) {
+  // The tapped pill at once; the list under it follows when it is ready.
+  const [tab, setTapped] = useState(current);
+  useEffect(() => setTapped(current), [current]);
   const { tr, dir } = useI18n();
   const rtl = dir === "rtl";
   const items = useMemo<typeof TABS>(
@@ -183,7 +190,10 @@ export function MobileTabRow({ theme, tab, setTab }: MobileTabRowProps) {
                 if (el) pillRefs.current.set(key, el);
                 else pillRefs.current.delete(key);
               }}
-              onClick={() => setTab(key)}
+              onClick={() => {
+                setTapped(key);
+                setTab(key);
+              }}
               style={{
                 flexShrink: 0,
                 position: "relative",

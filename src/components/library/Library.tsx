@@ -17,6 +17,7 @@
 
 import {
   type ReactNode,
+  startTransition,
   Suspense,
   useCallback,
   useEffect,
@@ -483,7 +484,8 @@ export function Library({
         goStorePage();
         return;
       }
-      setFilter(next);
+      // Interruptible: redrawing a big library must not hold up the pills.
+      startTransition(() => setFilter(next));
       if (view.kind !== "shelf" || profilePage || settingsTab)
         goLibrary({ kind: "shelf" });
     },

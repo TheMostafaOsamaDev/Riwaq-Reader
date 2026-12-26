@@ -2,7 +2,9 @@ import {
   type CSSProperties,
   type ReactNode,
   type Ref,
+  useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import { Icon } from "../Icon";
@@ -27,7 +29,8 @@ import {
   indicatorBaseStyle,
   useSlidingIndicator,
 } from "../../hooks/useSlidingIndicator";
-import { useReducedMotion } from "../../styles/motion";
+import { EASE, MOTION, useReducedMotion } from "../../styles/motion";
+import { afterNextPaint } from "../../lib/afterNextPaint";
 import { ACCENT, Z_LOCAL } from "../../styles/tokens";
 import { profile } from "../../profile/profileStore";
 import { ProfilePicture } from "../profile/ProfilePicture";
@@ -212,19 +215,56 @@ function useQueuedCount(enabled = true): number {
   return n;
 }
 
+/** The longest the bar shows a tap the app has not followed. */
+const TAP_HOLD_MS = 1000;
+
+/** The tab to show as chosen: the tapped one at once, before its page exists.
+ *  Building a page can take a phone a tenth of a second or more, and the bar
+ *  used to sit still until that was over. */
+function useTappedTab(current: NavKey) {
+  const [tapped, setTapped] = useState<NavKey | null>(null);
+  const callOff = useRef<(() => void) | null>(null);
+  // Arrived, or it never will (Back already took the reader elsewhere).
+  useEffect(() => {
+    if (tapped === null) return;
+    if (tapped === current) {
+      setTapped(null);
+      return;
+    }
+    const t = window.setTimeout(() => setTapped(null), TAP_HOLD_MS);
+    return () => window.clearTimeout(t);
+  }, [tapped, current]);
+  const tap = useCallback((k: NavKey, go: () => void) => {
+    // A second tap before the first has been followed replaces it.
+    callOff.current?.();
+    setTapped(k);
+    callOff.current = afterNextPaint(() => {
+      callOff.current = null;
+      go();
+    });
+  }, []);
+  return { shown: tapped ?? current, tap };
+}
+
+function go(p: MobileBottomNavProps, k: NavKey) {
+  if (k === "library") p.onGoLibrary();
+  // Not the classic globe's toggle: tapping the tab you are on stays.
+  else if (k === "store") {
+    if (p.current !== "store") p.onSetStore();
+  } else if (k === "downloads") p.onOpenQueue();
+  else p.onOpenProfile();
+}
+
 /** What the bar needs to know and do, the same for every style. */
 function useHomeBarNav(p: MobileBottomNavProps) {
   const updateDot = useAndroidUpdateSelect((s) => attentionDot(flowInput(s)));
   const queued = useQueuedCount();
-  const isActive = (k: NavKey) => p.current === k;
-  const act = (k: NavKey) => {
-    if (k === "library") p.onGoLibrary();
-    // Not the classic globe's toggle: tapping the tab you are on stays.
-    else if (k === "store") {
-      if (p.current !== "store") p.onSetStore();
-    } else if (k === "downloads") p.onOpenQueue();
-    else p.onOpenProfile();
-  };
+  const { shown, tap } = useTappedTab(p.current);
+  const isActive = (k: NavKey) => shown === k;
+  // The tap runs after a paint, by when the props may be newer.
+  const latest = useRef(p);
+  latest.current = p;
+  const act = (k: NavKey) => tap(k, () => go(latest.current, k));
   const { tr } = useI18n();
   /** The button's accessible name; Profile says when an update waits. */
   const aria = (k: NavKey) =>
@@ -548,6 +588,65 @@ function RaisedNav(p: MobileBottomNavProps) {
   );
 }
 
+/** One half of the switch, drawn twice: in its resting colour, and over it in
+ *  its chosen one, which fades in and out. Opacity and not `color`: a colour
+ *  is repainted by the page's own thread, so it waited for the page being
+ *  opened while the thumb, on the compositor, was already across. The curve
+ *  and length are the thumb's. */
+function SwitchHalf({
+  k,
+  chosen,
+  rest,
+  ink,
+}: {
+  k: "library" | "store";
+  chosen: boolean;
+  /** Colour when not chosen, and when chosen. */
+  rest: string;
+  ink: string;
+}) {
+  const { tr } = useI18n();
+  const reduced = useReducedMotion();
+  const layer = (on: boolean) => (
+    <span
+      data-ink
+      aria-hidden
+      style={{
+        gridArea: "1 / 1",
+        minWidth: 0,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 7,
+        color: on ? ink : rest,
+        fontWeight: on ? 500 : 400,
+        opacity: on === chosen ? 1 : 0,
+        transition: reduced
+          ? "none"
+          : `opacity ${MOTION.fast}ms ${EASE.settle}`,
+        willChange: "opacity",
+      }}
+    >
+      <Icon name={NAV_ICON[k]} size={17} />
+      <span
+        style={{
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+        }}
+      >
+        {tr(NAV_LABEL[k])}
+      </span>
+    </span>
+  );
+  return (
+    <>
+      {layer(false)}
+      {layer(true)}
+    </>
+  );
+}
+
 /** Your books or books to get: one big two-way switch, with Downloads and
  *  Profile either side. The thumb glides across. Import lives in the header.
  *
@@ -560,7 +659,6 @@ function RaisedNav(p: MobileBottomNavProps) {
  *  the home the thumb points at. */
 function SwitchNav(p: MobileBottomNavProps) {
   const { theme } = p;
-  const { tr } = useI18n();
   const nav = useHomeBarNav(p);
   const reduced = useReducedMotion();
   // The thumb follows the home tab that is current, and otherwise holds the
@@ -670,6 +768,7 @@ function SwitchNav(p: MobileBottomNavProps) {
               ref={slide.register(k)}
               type="button"
               onClick={() => nav.act(k)}
+              aria-label={nav.aria(k)}
               aria-current={current ? "page" : undefined}
               style={{
                 position: "relative",
@@ -678,33 +777,20 @@ function SwitchNav(p: MobileBottomNavProps) {
                 border: "none",
                 borderRadius: 22,
                 background: "transparent",
-                color: selected
-                  ? homeIsCurrent
-                    ? theme.bg
-                    : theme.ink
-                  : theme.chromeInk,
-                transition: inkTransition,
                 fontFamily: "inherit",
                 fontSize: 13.5,
-                fontWeight: selected ? 500 : 400,
                 cursor: "pointer",
-                display: "flex",
+                display: "grid",
                 alignItems: "center",
-                justifyContent: "center",
-                gap: 7,
                 minWidth: 0,
               }}
             >
-              <Icon name={NAV_ICON[k]} size={17} />
-              <span
-                style={{
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {tr(NAV_LABEL[k])}
-              </span>
+              <SwitchHalf
+                k={k}
+                chosen={selected}
+                rest={theme.chromeInk}
+                ink={homeIsCurrent ? theme.bg : theme.ink}
+              />
             </button>
           );
         })}

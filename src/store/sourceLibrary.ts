@@ -31,10 +31,9 @@ import {
   readTextFile,
   remove,
   writeFile,
-  writeTextFile,
 } from "@tauri-apps/plugin-fs";
 import { appDataDir, join } from "@tauri-apps/api/path";
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import type {
   SourceChapter,
   SourceLine,
@@ -42,7 +41,8 @@ import type {
   SourceNovelMeta,
   SourceVolume,
 } from "../sources/types";
-import { ROOT } from "./paths";
+import { writeText } from "../lib/writeText";
+import { ROOT, STAGING } from "./paths";
 import { migrateLegacyRoot } from "./legacyRoot";
 
 const BASE = BaseDirectory.AppData;
@@ -293,9 +293,7 @@ async function writeSnapshotFromSourceNovelImpl(
     fetchedAt: Date.now(),
   };
 
-  await writeTextFile(snapshotPath(entryId), JSON.stringify(snapshot), {
-    baseDir: BASE,
-  });
+  await writeText(snapshotPath(entryId), JSON.stringify(snapshot));
   return snapshot;
 }
 
@@ -392,9 +390,7 @@ async function setVolumeChaptersImpl(
   // Update chapterCount to reflect what we actually got back —
   // useful when the upstream count was stale.
   vol.chapterCount = chapters.length;
-  await writeTextFile(snapshotPath(entryId), JSON.stringify(snap), {
-    baseDir: BASE,
-  });
+  await writeText(snapshotPath(entryId), JSON.stringify(snap));
   return snap;
 }
 
@@ -439,18 +435,23 @@ async function patchChapterImpl(
     if (changed) break;
   }
   if (!changed) return snap;
-  await writeTextFile(snapshotPath(entryId), JSON.stringify(snap), {
-    baseDir: BASE,
-  });
+  await writeText(snapshotPath(entryId), JSON.stringify(snap));
   return snap;
 }
 
+/** Done in Rust: a long novel's listing is large, and this runs for every
+ *  chapter of a download. */
 export async function markChapterDownloaded(
   entryId: string,
   chapterId: number,
-  ts: number = Date.now(),
-): Promise<SourceSnapshot | null> {
-  return patchChapter(entryId, chapterId, () => ({ downloadedAt: ts }));
+): Promise<void> {
+  await withEntryLock(entryId, () =>
+    invoke("mark_chapter_downloaded", {
+      path: snapshotPath(entryId),
+      chapterId,
+      at: Date.now(),
+    }),
+  );
 }
 
 export async function markChapterRead(
@@ -552,9 +553,7 @@ async function deleteChapterDownloadsImpl(
     return { removed, snapshot: snap };
   }
 
-  await writeTextFile(snapshotPath(entryId), JSON.stringify(snap), {
-    baseDir: BASE,
-  });
+  await writeText(snapshotPath(entryId), JSON.stringify(snap));
   return { removed, snapshot: snap };
 }
 
@@ -596,6 +595,41 @@ export async function readChapterContent(
   }
 }
 
+/** A chapter's image, as bytes or as a file already fetched to staging. */
+export type ChapterImageFile = { basename: string } & (
+  | { bytes: Uint8Array }
+  | { staged: string }
+);
+
+const stagedImagesDir = (entryId: string, chapterId: number) =>
+  `${STAGING}/chapter-${entryId}-${chapterId}`;
+
+/** Fetch an image to staging, not to the chapter's own directory: a cancelled
+ *  chapter must leave nothing there. Returns the file's path. */
+export async function stageChapterImage(
+  entryId: string,
+  chapterId: number,
+  basename: string,
+  url: string,
+): Promise<string> {
+  const path = `${stagedImagesDir(entryId, chapterId)}/${basename}`;
+  await invoke("save_url", { url, path });
+  return path;
+}
+
+export async function discardStagedImages(
+  entryId: string,
+  chapterId: number,
+): Promise<void> {
+  try {
+    await invoke("delete_staged", {
+      path: stagedImagesDir(entryId, chapterId),
+    });
+  } catch {
+    // The launch sweep takes it.
+  }
+}
+
 /** Write a chapter's downloaded content + inline image files in one
  *  call. The `lines` argument is in its persisted form already —
  *  image lines must reference local basenames, not remote URLs.
@@ -605,7 +639,7 @@ export async function writeChapterContent(
   entryId: string,
   chapterId: number,
   lines: SourceLine[],
-  imageFiles: Array<{ basename: string; bytes: Uint8Array }>,
+  imageFiles: ChapterImageFile[],
 ): Promise<void> {
   await migrateLegacyRoot();
   const dir = chapterDir(entryId, chapterId);
@@ -613,7 +647,10 @@ export async function writeChapterContent(
     await mkdir(dir, { baseDir: BASE, recursive: true });
   }
   for (const img of imageFiles) {
-    await writeFile(`${dir}/${img.basename}`, img.bytes, { baseDir: BASE });
+    const to = `${dir}/${img.basename}`;
+    if ("staged" in img)
+      await invoke("rename_staged", { from: img.staged, to });
+    else await writeFile(to, img.bytes, { baseDir: BASE });
   }
   const payload: PersistedChapterContent = {
     version: 1,
@@ -621,12 +658,9 @@ export async function writeChapterContent(
     lines,
     fetchedAt: Date.now(),
   };
-  await writeTextFile(
+  await writeText(
     chapterContentPath(entryId, chapterId),
     JSON.stringify(payload),
-    {
-      baseDir: BASE,
-    },
   );
 }
 

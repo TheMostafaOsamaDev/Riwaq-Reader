@@ -6,8 +6,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 
 /**
@@ -23,6 +26,10 @@ import androidx.core.app.NotificationCompat
  * itself rather than lingering as a zombie holding a wake lock and a
  * stale notification. START_NOT_STICKY additionally means the system
  * won't pointlessly restart us after a memory-kill with no work to do.
+ *
+ * Starting and stopping follow the same handshake as [UpdateService], and for
+ * the same reason: a download that ends at once used to stop the service
+ * before it had gone foreground, which Android answers by killing the app.
  */
 class TaskService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
@@ -31,9 +38,24 @@ class TaskService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         DownloadNotifier.ensureChannelPublic(this)
-        startInForeground(NOTIF_ID, buildPlaceholderNotification())
-        acquireWakeLock()
+        // Always first: the platform demands it of every
+        // startForegroundService, even one we are about to stop.
+        val shown = startInForeground(NOTIF_ID, buildPlaceholderNotification())
+        val keep = synchronized(lock) {
+            val keep = shown && !stopRequested
+            stopRequested = false
+            phase = if (keep) Phase.FOREGROUND else Phase.NONE
+            keep
+        }
+        if (keep) holdWakeLock() else stopSelf(startId)
+        onChange?.invoke()
         return START_NOT_STICKY
+    }
+
+    /** Android 15 allows this kind of service six hours a day away from the
+     *  app, and kills an app that does not stop when told. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopSelf()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -45,6 +67,8 @@ class TaskService : Service() {
     }
 
     override fun onDestroy() {
+        synchronized(lock) { if (phase == Phase.FOREGROUND) phase = Phase.NONE }
+        onChange?.invoke()
         releaseWakeLock()
         // REMOVE, not DETACH: the terminal "all done" summary is a
         // separate notification id (1002), so removing 1001 here just
@@ -55,13 +79,19 @@ class TaskService : Service() {
         super.onDestroy()
     }
 
-    private fun startInForeground(id: Int, notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(id, notification)
+    /** False when Android refuses, as it does once the day's hours are used. */
+    private fun startInForeground(id: Int, notification: Notification): Boolean =
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                startForeground(id, notification)
+            }
+            true
+        } catch (e: IllegalStateException) {
+            Log.w("riwaq", "download service refused", e)
+            false
         }
-    }
 
     private fun buildPlaceholderNotification(): Notification =
         NotificationCompat.Builder(this, CHANNEL_ID)
@@ -72,36 +102,65 @@ class TaskService : Service() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
 
-    private fun acquireWakeLock() {
-        if (wakeLock?.isHeld == true) return
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "riwaq:tasks").apply {
-            setReferenceCounted(false)
-            acquire(30 * 60 * 1000L) // 30-min safety cap
-        }
+    private val handler = Handler(Looper.getMainLooper())
+
+    /** The lock lapses by itself, in case nothing ever releases it; while the
+     *  service runs it is renewed, so a long queue outlasts the cap. */
+    private fun holdWakeLock() {
+        val lock = wakeLock ?: (getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "riwaq:tasks")
+            .apply { setReferenceCounted(false) }
+            .also { wakeLock = it }
+        lock.acquire(WAKE_LOCK_MS)
+        handler.removeCallbacksAndMessages(null)
+        handler.postDelayed({ holdWakeLock() }, WAKE_LOCK_MS / 2)
     }
 
     private fun releaseWakeLock() {
+        handler.removeCallbacksAndMessages(null)
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
     }
 
+    private enum class Phase { NONE, STARTING, FOREGROUND }
+
     companion object {
+        private const val WAKE_LOCK_MS = 30 * 60 * 1000L
+
+        private val lock = Any()
+        private var phase = Phase.NONE
+        private var stopRequested = false
+
+        /** Whether work is being kept going. */
+        val running: Boolean
+            get() = synchronized(lock) { phase == Phase.FOREGROUND }
+
+        /** Told on the main thread when [running] may have changed. */
+        var onChange: (() -> Unit)? = null
+
         const val CHANNEL_ID = "riwaq-downloads"
         const val NOTIF_ID = 1001
 
         @JvmStatic
-        fun start(ctx: Context) {
+        fun start(ctx: Context): Unit = synchronized(lock) {
+            stopRequested = false
+            if (phase != Phase.NONE) return
             val intent = Intent(ctx, TaskService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                ctx.startForegroundService(intent)
-            } else {
-                ctx.startService(intent)
+            phase = Phase.STARTING
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    ctx.startForegroundService(intent)
+                } else {
+                    ctx.startService(intent)
+                }
+            } catch (e: Exception) {
+                phase = Phase.NONE
+                throw e
             }
         }
 
         @JvmStatic
-        fun stop(ctx: Context) {
+        fun stop(ctx: Context): Unit = synchronized(lock) {
             // stopService on a non-running service is a safe no-op, so
             // this is fine to call defensively (double-stop, or a stop
             // issued when no start ever happened). Never route a stop
@@ -111,7 +170,13 @@ class TaskService : Service() {
             // time limit — and onStartCommand has no such call for a
             // stop request, which throws
             // ForegroundServiceDidNotStartInTimeException on API 26+.
-            ctx.stopService(Intent(ctx, TaskService::class.java))
+            // One that is still starting stops itself in onStartCommand.
+            if (phase == Phase.STARTING) {
+                stopRequested = true
+            } else {
+                phase = Phase.NONE
+                ctx.stopService(Intent(ctx, TaskService::class.java))
+            }
             // Defensive fallback: if the stop is dropped or onDestroy's
             // teardown gets interrupted before stopForeground() runs,
             // this ensures the ongoing "Downloading…" notification can't

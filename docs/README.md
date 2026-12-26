@@ -4,6 +4,7 @@ This folder tracks the implementation of the **Riwaq** e-book reader, rebuilt fr
 
 ## Files
 
+- [`PERFORMANCE.md`](./PERFORMANCE.md) — how the Android app's speed is measured, and results.
 - [`progress.md`](./progress.md) — running log of what was done, in order.
 - [`design-notes.md`](./design-notes.md) — design-system tokens, scope, and what was deliberately left out.
 - [`architecture.md`](./architecture.md) — project layout, module boundaries, data flow.

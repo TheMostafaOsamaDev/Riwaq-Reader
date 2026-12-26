@@ -61,6 +61,13 @@ function render(style: HomeBarStyle, tab: LibraryTab = "all") {
   return fns;
 }
 
+/** Tap, and let the page open: that waits until the bar has been drawn. */
+const tap = (el: HTMLElement | null | undefined) =>
+  act(async () => {
+    el?.click();
+    await new Promise((r) => setTimeout(r, 60));
+  });
+
 const named = (name: string) =>
   [...host.querySelectorAll("button")].find(
     (b) =>
@@ -79,21 +86,21 @@ describe("the home bar styles", () => {
 
   it.each(HOME_BAR_STYLES)(
     "%s goes to the library, the store, downloads and the profile",
-    (style) => {
+    async (style) => {
       const fns = render(style, "store");
-      act(() => named(en["sidebar.library"])?.click());
+      await tap(named(en["sidebar.library"]));
       expect(fns.onGoLibrary).toHaveBeenCalledTimes(1);
-      act(() => named(en["sidebar.downloads"])?.click());
+      await tap(named(en["sidebar.downloads"]));
       expect(fns.onOpenQueue).toHaveBeenCalledTimes(1);
-      act(() => named(en["sidebar.profile"])?.click());
+      await tap(named(en["sidebar.profile"]));
       expect(fns.onOpenProfile).toHaveBeenCalledTimes(1);
       // Already on the Store: tapping it again must not toggle back out, the
       // way the classic bar's globe does.
-      act(() => named(en["sidebar.store"])?.click());
+      await tap(named(en["sidebar.store"]));
       expect(fns.onSetStore).not.toHaveBeenCalled();
 
       const fresh = render(style, "all");
-      act(() => named(en["sidebar.store"])?.click());
+      await tap(named(en["sidebar.store"]));
       expect(fresh.onSetStore).toHaveBeenCalledTimes(1);
     },
   );
@@ -126,5 +133,41 @@ describe("the home bar styles", () => {
       Number.parseFloat(name(en["sidebar.store"])?.style.maxWidth ?? "1"),
     ).toBe(0);
     expect(name(en["sidebar.store"])?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it.each(HOME_BAR_STYLES)(
+    "%s shows the tapped tab before it opens",
+    (style) => {
+      const fns = render(style, "all");
+      act(() => named(en["sidebar.store"])?.click());
+      expect(named(en["sidebar.store"])?.getAttribute("aria-current")).toBe(
+        "page",
+      );
+      expect(named(en["sidebar.library"])?.hasAttribute("aria-current")).toBe(
+        false,
+      );
+      expect(fns.onSetStore).not.toHaveBeenCalled();
+    },
+  );
+
+  it("a quick second tap replaces the first", async () => {
+    const fns = render("switch", "all");
+    act(() => named(en["sidebar.store"])?.click());
+    await tap(named(en["sidebar.downloads"]));
+    expect(fns.onSetStore).not.toHaveBeenCalled();
+    expect(fns.onOpenQueue).toHaveBeenCalledTimes(1);
+  });
+
+  it("the switch's label changes colour by opacity, with the thumb", () => {
+    render("switch", "all");
+    const layers = (label: string) =>
+      [
+        ...(named(label)?.querySelectorAll<HTMLElement>("[data-ink]") ?? []),
+      ].map((el) => el.style.opacity);
+    expect(layers(en["sidebar.library"])).toEqual(["0", "1"]);
+    expect(layers(en["sidebar.store"])).toEqual(["1", "0"]);
+    act(() => named(en["sidebar.store"])?.click());
+    expect(layers(en["sidebar.library"])).toEqual(["1", "0"]);
+    expect(layers(en["sidebar.store"])).toEqual(["0", "1"]);
   });
 });

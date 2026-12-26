@@ -19,6 +19,7 @@ afterEach(() => {
 });
 
 let seq = 0;
+let keep: string | undefined;
 const show = (
   key: string,
   group: string,
@@ -34,6 +35,7 @@ const show = (
         move={move}
         seq={++seq}
         background="#fff"
+        keep={keep}
       >
         <p>{key}</p>
       </PageSwap>,
@@ -76,4 +78,32 @@ it("lands at rest with only the new page, frames or no frames", () => {
   act(() => vi.advanceTimersByTime(1000));
   expect(host.textContent).toBe("store");
   expect(slot("store").style.transform).toBe("");
+});
+
+it("holds on to the kept page, the same one, out of sight", () => {
+  keep = "library";
+  show("library", "library", "none");
+  const library = slot("library");
+  // Each way the order of the keys can fall, and two pages deep.
+  for (const other of ["store", "downloads"]) {
+    show(other, other, "push");
+    // Seen leaving, the first time; already away, the second.
+    expect(library.style.visibility).toBe(other === "store" ? "" : "hidden");
+    act(() => vi.advanceTimersByTime(1000));
+    expect(library.style.visibility).toBe("hidden");
+    expect(library.hasAttribute("inert")).toBe(true);
+    expect(library.getAttribute("aria-hidden")).toBe("true");
+  }
+  expect(host.querySelectorAll("p").length).toBe(2);
+  const moved = vi.spyOn(Node.prototype, "insertBefore");
+  show("library", "library", "push");
+  expect(moved.mock.calls.some(([n]) => n === library)).toBe(false);
+  moved.mockRestore();
+  act(() => vi.advanceTimersByTime(1000));
+  expect(slot("library")).toBe(library);
+  expect(library.style.visibility).toBe("");
+  expect(library.hasAttribute("inert")).toBe(false);
+  expect(library.hasAttribute("aria-hidden")).toBe(false);
+  expect(host.textContent).toBe("library");
+  keep = undefined;
 });

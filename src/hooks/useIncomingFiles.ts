@@ -8,6 +8,7 @@
 // sets a static field rather than emitting. Draining is idempotent, so
 // overlapping triggers are harmless.
 
+import { onScreen } from "../lib/onScreen";
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -61,7 +62,7 @@ export function useIncomingFiles(): void {
     });
 
     const onVisible = () => {
-      if (document.visibilityState === "visible") void drainOnce();
+      if (onScreen()) void drainOnce();
     };
     document.addEventListener("visibilitychange", onVisible);
 

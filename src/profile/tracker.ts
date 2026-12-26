@@ -2,6 +2,7 @@
 // what read aloud is doing. A reader says what it shows with useReadingTarget;
 // App starts the tracker once.
 
+import { onScreen } from "../lib/onScreen";
 import { useEffect, useRef } from "react";
 import { deferPastPageLoad } from "../lib/deferPastPageLoad";
 import {
@@ -74,7 +75,7 @@ export function startReadingTracker(): () => void {
       isHeard(s) && s.bookId ? { id: s.bookId, title: s.bookTitle } : null;
     const credit = clock.tick(Date.now(), {
       target,
-      visible: document.visibilityState === "visible",
+      visible: onScreen(),
       listening,
       lastInput,
     });
@@ -97,7 +98,7 @@ export function startReadingTracker(): () => void {
     lastInput = Date.now();
   };
   const onVisibility = () => {
-    if (document.visibilityState === "visible") lastInput = Date.now();
+    if (onScreen()) lastInput = Date.now();
     tick();
     // Android may end the app any time after it is hidden.
     if (document.visibilityState === "hidden") void flushActivity();

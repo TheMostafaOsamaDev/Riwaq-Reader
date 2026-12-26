@@ -185,9 +185,12 @@ export function MobileLibrary({
   const [homeTab, setHomeTab] = useState<"library" | "store">(
     pageGroup === "store" ? "store" : "library",
   );
-  useEffect(() => {
-    if (pageGroup === "library" || pageGroup === "store") setHomeTab(pageGroup);
-  }, [pageGroup]);
+  // While rendering, not in an effect, which drew the whole shell twice.
+  if (
+    (pageGroup === "library" || pageGroup === "store") &&
+    pageGroup !== homeTab
+  )
+    setHomeTab(pageGroup);
 
   const [shell, setShell] = useState<HTMLDivElement | null>(null);
 
@@ -239,6 +242,7 @@ export function MobileLibrary({
           move={nav.move}
           seq={nav.seq}
           background={theme.bg}
+          keep="library"
         >
           {settingsTab ? (
             settingsTab

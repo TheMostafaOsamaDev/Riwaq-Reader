@@ -1,3 +1,4 @@
+import { onScreen } from "../lib/onScreen";
 import { useEffect } from "react";
 
 /**
@@ -45,7 +46,7 @@ export function useWakeLock(active: boolean): void {
     void req();
 
     const onVis = () => {
-      if (document.visibilityState === "visible" && !cancelled) void req();
+      if (onScreen() && !cancelled) void req();
     };
     document.addEventListener("visibilitychange", onVis);
 

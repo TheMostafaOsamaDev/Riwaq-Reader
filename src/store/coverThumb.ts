@@ -108,8 +108,6 @@ export async function encodeThumb(
   }
 }
 
-/** Shared by both public entry points below so a book's directory is only
- *  ever looked up once per call, whichever one the caller used. */
 async function writeThumbInDir(
   dir: string,
   bytes: Uint8Array,
@@ -125,21 +123,10 @@ async function writeThumbInDir(
   }
 }
 
-/** Write `cover-thumb.<ext>` for a book from cover bytes the caller already
- *  holds. Returns the thumbnail's filename, or null if the environment can't
- *  encode or the image won't decode — in which case the UI falls back to the
- *  original. Never throws: a missing thumbnail is a slow cover, not a failed
- *  import. */
-export async function writeCoverThumbFromBytes(
-  bookId: string,
-  bytes: Uint8Array,
-): Promise<string | null> {
-  return writeThumbInDir(bookDir(bookId), bytes);
-}
-
-/** Derive `cover-thumb.<ext>` for a book from its stored cover file. For
- *  callers that still hold the bytes, `writeCoverThumbFromBytes` skips the
- *  read. */
+/** Derive `cover-thumb.<ext>` for a book from its stored cover file. Returns
+ *  the thumbnail's filename, or null if the environment can't encode or the
+ *  image won't decode — in which case the UI falls back to the original.
+ *  Never throws: a missing thumbnail is a slow cover, not a failed import. */
 export async function writeCoverThumb(
   bookId: string,
   coverFile: string,

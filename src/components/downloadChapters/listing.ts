@@ -6,7 +6,7 @@
 import { loadNovel } from "../../sources/sessionCache";
 import type { Source, SourceNovel, SourceVolume } from "../../sources/types";
 import { addNovelToLibrary, findSourceEntry } from "../../store/library";
-import { enqueueLibraryAdd } from "../../store/downloadQueue";
+import { fetchMissingCover } from "../../store/novelCover";
 import {
   readSnapshot,
   setVolumeChapters,
@@ -136,14 +136,7 @@ export async function ensureInLibrary(
   const { novel } = listing;
   if (!novel) throw new Error("No chapter listing");
   const entry = await addNovelToLibrary(sourceId, novelUrl, novel);
-  if (novel.coverUrl && !entry.coverFile)
-    enqueueLibraryAdd({
-      libraryEntryId: entry.id,
-      novelTitle: novel.title,
-      sourceId,
-      novelUrl,
-      coverUrl: novel.coverUrl,
-    });
+  fetchMissingCover(entry, novel);
   const snapshot = await readSnapshot(entry.id);
   if (!snapshot) throw new Error("No chapter listing");
   return { entryId: entry.id, snapshot };

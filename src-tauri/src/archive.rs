@@ -115,7 +115,7 @@ fn app_data<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
 /// Resolve `rel` under the app-data dir. Rejects absolute paths, drive
 /// prefixes and any `..` segment, so a malformed book can't write outside
 /// the app's own storage.
-fn resolve<R: Runtime>(app: &AppHandle<R>, rel: &str) -> Result<PathBuf, String> {
+pub(crate) fn resolve<R: Runtime>(app: &AppHandle<R>, rel: &str) -> Result<PathBuf, String> {
     let root = app_data(app)?;
     let candidate = Path::new(rel);
     for part in candidate.components() {
@@ -142,7 +142,7 @@ fn safe_entry_name(name: &str) -> Option<&str> {
     Some(name)
 }
 
-fn ensure_parent(path: &Path) -> Result<(), String> {
+pub(crate) fn ensure_parent(path: &Path) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("mkdir {}: {e}", parent.display()))?;
     }

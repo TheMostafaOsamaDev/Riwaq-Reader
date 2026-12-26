@@ -21,6 +21,7 @@ import android.util.Log
 import android.view.ActionMode
 import android.view.Gravity
 import android.view.PixelCopy
+import android.view.View
 import android.view.Window
 import android.webkit.JavascriptInterface
 import androidx.activity.enableEdgeToEdge
@@ -133,16 +134,55 @@ class MainActivity : TauriActivity() {
      *  Not called on a cold start, which has the launch window instead. */
     override fun onRestart() {
         super.onRestart()
+        started = true
+        syncPageAwake()
         coverReturn()
     }
 
     override fun onStop() {
         super.onStop()
+        started = false
+        mainHandler.postDelayed({ syncPageAwake() }, AWAKE_DELAY_MS)
         uncoverReturn()
         // A moment later: the page says whether its picture may be kept as
         // it is hidden, on a thread of its own.
         val picture = leftPicture ?: return
         mainHandler.postDelayed({ storePicture(picture) }, STORE_DELAY_MS)
+    }
+
+    /** The page, for [syncPageAwake]. */
+    private var page: android.webkit.WebView? = null
+
+    /** Between onStart and onStop. */
+    private var started = true
+
+    /** Whether the page runs as if on screen while the app is not. */
+    @Volatile
+    private var pageAwake = false
+
+    /**
+     * Keeps downloads going with the app away. They run in the page, and
+     * Chromium slows a hidden page's timers to one a second, then after five
+     * minutes stops the page altogether, whatever service keeps the process
+     * alive. So while there is work (and only then) the page is told it is in
+     * view. It is hidden for a moment first, which is when it saves; and
+     * `RiwaqLaunch.away` lets it tell this from being looked at.
+     */
+    private fun syncPageAwake() {
+        val view = page ?: return
+        val awake = !started && TaskService.running
+        if (awake == pageAwake) return
+        if (awake) {
+            pageAwake = true
+            view.onResume()
+            view.dispatchWindowVisibilityChanged(View.VISIBLE)
+        } else {
+            // Hidden also on the way back in, so that the page still hears of
+            // the return: Android shows it again a moment later.
+            view.dispatchWindowVisibilityChanged(View.GONE)
+            view.onPause()
+            pageAwake = false
+        }
     }
 
     /** The left picture on disk, for when Android ends the app before it is
@@ -418,6 +458,8 @@ class MainActivity : TauriActivity() {
      *  render (data-boot-wait in index.html) and opaque from then on. */
     override fun onWebViewCreate(webView: android.webkit.WebView) {
         super.onWebViewCreate(webView)
+        page = webView
+        TaskService.onChange = { syncPageAwake() }
         webView.setBackgroundColor(Color.TRANSPARENT)
         // The app's own type sizes, not the system font scale. A WebView
         // multiplies every font by Settings > Font size by default, so at
@@ -451,6 +493,10 @@ class MainActivity : TauriActivity() {
         @JavascriptInterface
         fun restored(): Boolean = restored
 
+        /** Whether the page only seems to be in view: see syncPageAwake. */
+        @JavascriptInterface
+        fun away(): Boolean = pageAwake
+
         @JavascriptInterface
         fun keepPicture(keep: Boolean) {
             pictureUsable = keep
@@ -460,6 +506,8 @@ class MainActivity : TauriActivity() {
     private var speech: SpeechBridge? = null
 
     override fun onDestroy() {
+        TaskService.onChange = null
+        page = null
         stopService(android.content.Intent(this, ReadAloudService::class.java))
         speech?.shutdown()
         speech = null
@@ -592,6 +640,8 @@ class MainActivity : TauriActivity() {
          *  first. Longer than index.html waits for a render (15s). */
         private const val RESTORE_COVER_MS = 16000L
 
+        /** Long enough for the page to be told it is hidden, and to save. */
+        private const val AWAKE_DELAY_MS = 3000L
         private const val STORE_DELAY_MS = 300L
 
         /** The mark's size on the launch window, in dp. */

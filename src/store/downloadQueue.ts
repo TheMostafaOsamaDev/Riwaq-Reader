@@ -45,18 +45,22 @@ import {
   exists,
   mkdir,
   readTextFile,
-  writeTextFile,
 } from "@tauri-apps/plugin-fs";
 import {
+  discardStagedImages,
   markChapterDownloaded,
   readSnapshot,
+  stageChapterImage,
   writeChapterContent,
+  type ChapterImageFile,
   type SourceSnapshot,
 } from "./sourceLibrary";
 import { createHost } from "../sources/host";
 import { ROOT } from "./paths";
 import { migrateLegacyRoot } from "./legacyRoot";
-import { getSource } from "../sources/registry";
+import { ensureExtensions, getSource } from "../sources/registry";
+import { sleep } from "../lib/sleep";
+import { writeText } from "../lib/writeText";
 import type { SourceChapter, SourceLine } from "../sources/types";
 
 const BASE = BaseDirectory.AppData;
@@ -255,12 +259,13 @@ function meteredHold(): boolean {
   return false;
 }
 
-/** Debounce window for disk writes. Each emit() queues a save; if
- *  another emit lands within this window, the previous save is
- *  cancelled and the latest state wins. Avoids hammering the FS
- *  during a multi-step run. */
-const PERSIST_DEBOUNCE_MS = 250;
+/** How long a change waits to be saved, so several share one write. The file
+ *  holds every job, so while downloads run it is written far less often: all
+ *  a lost write costs is a finished chapter offered again as interrupted. */
+const PERSIST_MS = 250;
+const PERSIST_BUSY_MS = 3000;
 let pendingPersistTimer: ReturnType<typeof setTimeout> | null = null;
+let persistDueAt = 0;
 /** Bumped each time we kick off a save so a stale debounced
  *  callback doesn't overwrite a newer state if writes serialize
  *  out of order. */
@@ -274,9 +279,20 @@ let pendingEmit = false;
 let pendingPersist = false;
 let pendingEvict = false;
 
-/** Tell every listener. `save: false` is for a chapter's progress ticks,
- *  which a restart throws away anyway: writing the whole queue for each one
- *  was most of a long burst's disk traffic. */
+/** The least time between two redraws that only move a progress bar. */
+const PROGRESS_MS = 200;
+let progressTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** A running job got further. Every listener walks the whole queue, so these
+ *  are gathered; and a restart throws them away, so none are saved. */
+function emitProgress() {
+  progressTimer ??= setTimeout(() => {
+    progressTimer = null;
+    emit(false);
+  }, PROGRESS_MS);
+}
+
+/** Tell every listener, and save unless `save` is false. */
 function emit(save = true) {
   pendingEmit = true;
   if (save) pendingPersist = true;
@@ -290,6 +306,10 @@ function flush() {
   }
   if (!pendingEmit) return;
   pendingEmit = false;
+  if (progressTimer !== null) {
+    clearTimeout(progressTimer);
+    progressTimer = null;
+  }
   const save = pendingPersist;
   pendingPersist = false;
   for (const l of listeners) l(state);
@@ -310,11 +330,27 @@ export function batch<T>(fn: () => T): T {
 
 function schedulePersist() {
   if (!persistLoaded) return; // never overwrite the disk before load
+  const due = Date.now() + (runningCount > 0 ? PERSIST_BUSY_MS : PERSIST_MS);
+  if (pendingPersistTimer) {
+    if (persistDueAt <= due) return;
+    clearTimeout(pendingPersistTimer);
+  }
+  persistDueAt = due;
+  pendingPersistTimer = setTimeout(persistNow, due - Date.now());
+}
+
+function persistNow() {
   if (pendingPersistTimer) clearTimeout(pendingPersistTimer);
-  pendingPersistTimer = setTimeout(() => {
-    pendingPersistTimer = null;
-    void persist();
-  }, PERSIST_DEBOUNCE_MS);
+  pendingPersistTimer = null;
+  void persist();
+}
+
+// Android may end the app any time after it is hidden.
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && pendingPersistTimer)
+      persistNow();
+  });
 }
 
 async function persist(): Promise<void> {
@@ -338,7 +374,7 @@ async function persist(): Promise<void> {
       await mkdir(ROOT, { baseDir: BASE, recursive: true });
     }
     if (mySeq !== persistSequence) return; // a newer save started
-    await writeTextFile(QUEUE_FILE, text, { baseDir: BASE });
+    await writeText(QUEUE_FILE, text);
   } catch (e) {
     // Persistence failure shouldn't crash the queue — the user
     // just loses crash-recovery for the current job set.
@@ -678,10 +714,7 @@ export function __resetQueueForTests(opts?: {
   nextDispatchAt = 0;
   concurrency = 2;
   wifiOnly = false;
-  if (pumpTimer) {
-    clearTimeout(pumpTimer);
-    pumpTimer = null;
-  }
+  wake++;
 }
 
 export function subscribe(listener: Listener): () => void {
@@ -754,13 +787,9 @@ let rateLimitCooldownMs = 15_000;
  *  keeps pump() fully synchronous. */
 let nextDispatchAt = 0;
 
-/** The single coalesced timer that re-runs pump() when dispatch is held for
- *  spacing or a cooldown. At most one outstanding at a time. */
-let pumpTimer: ReturnType<typeof setTimeout> | null = null;
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+/** Which wait may re-run pump() when dispatch is held for spacing or a
+ *  cooldown. Raising it calls off the one under way. */
+let wake = 0;
 
 /** A failure worth an automatic retry: a server-side 5xx, a 408 (request
  *  timeout) or 429 (rate-limited), or a connection-level error (timeout,
@@ -816,10 +845,7 @@ export function setWifiOnlyDownloads(on: boolean): void {
 function pump() {
   // Any synchronous progress here supersedes a pending timer; a fresh one is
   // re-armed below if we still need to wait.
-  if (pumpTimer) {
-    clearTimeout(pumpTimer);
-    pumpTimer = null;
-  }
+  const mine = ++wake;
   while (runningCount < concurrency) {
     const job = state.jobs.find((j) => j.status === "queued");
     if (!job) return;
@@ -833,10 +859,9 @@ function pump() {
     // pump keeps its original synchronous behaviour.
     const now = Date.now();
     if (now < nextDispatchAt) {
-      pumpTimer = setTimeout(() => {
-        pumpTimer = null;
-        pump();
-      }, nextDispatchAt - now);
+      void sleep(nextDispatchAt - now).then(() => {
+        if (mine === wake) pump();
+      });
       return;
     }
     nextDispatchAt = now + requestSpacingMs;
@@ -988,7 +1013,7 @@ async function runChapterJob(job: ChapterDownloadJob): Promise<void> {
     if (typeof p === "number") {
       job.progress = p;
       job.updatedAt = Date.now();
-      emit(false);
+      emitProgress();
     }
   });
 }
@@ -1013,7 +1038,7 @@ async function runConversionJob(job: ConversionJob): Promise<void> {
         job.phase = phase;
       }
       job.updatedAt = Date.now();
-      emit();
+      emitProgress();
     },
   );
 }
@@ -1028,7 +1053,7 @@ async function runLibraryAddJob(job: LibraryAddJob): Promise<void> {
   job.progress = 0.15;
   job.updatedAt = Date.now();
   emit();
-  await saveNovelCover(job.libraryEntryId, job.sourceId, job.coverUrl);
+  await saveNovelCover(job.libraryEntryId, job.coverUrl);
 }
 
 class CancelledError extends Error {
@@ -1068,6 +1093,8 @@ export async function downloadChapter(
   if (!chapter) {
     throw new Error(`Chapter ${chapterId} isn't in this novel's listing.`);
   }
+  // A retry on the Downloads page can be the first thing to need them.
+  await ensureExtensions();
   const source = getSource(snap.sourceId);
   if (!source) {
     throw new Error(
@@ -1100,62 +1127,80 @@ export async function downloadChapter(
   }
 
   const host = createHost(snap.sourceId);
-  const imageFiles: Array<{ basename: string; bytes: Uint8Array }> = [];
+  const imageFiles: ChapterImageFile[] = [];
   const urlToBasename = new Map<string, string>();
-  for (let i = 0; i < imageUrls.length; i++) {
-    const url = imageUrls[i];
-    const idx = String(i + 1).padStart(3, "0");
-    try {
-      // Source-resolved images (e.g. extracted from a PDF) come back as
-      // bytes; everything else is a real URL the host fetches.
-      const resolved = await source.resolveImage?.(url);
-      const bytes = resolved ? resolved.bytes : await host.fetchBytes(url);
-      const ext = resolved ? resolved.extension : extensionFromImageUrl(url);
-      const basename = `img-${idx}.${ext}`;
-      urlToBasename.set(url, basename);
-      imageFiles.push({ basename, bytes });
-    } catch (e) {
-      host.log(
-        "warn",
-        `chapter ${chapterId}: image fetch failed (${url}): ${
-          e instanceof Error ? e.message : String(e)
-        }`,
-      );
-      // Skip this image — the line keeps its original URL so the
-      // reader can still try to fetch it on display.
+  try {
+    for (let i = 0; i < imageUrls.length; i++) {
+      const url = imageUrls[i];
+      const idx = String(i + 1).padStart(3, "0");
+      try {
+        // Source-resolved images (e.g. extracted from a PDF) come back as
+        // bytes; everything else is a real URL, which goes to disk without
+        // passing through the page.
+        const resolved = await source.resolveImage?.(url);
+        const ext = resolved ? resolved.extension : extensionFromImageUrl(url);
+        const basename = `img-${idx}.${ext}`;
+        imageFiles.push(
+          resolved
+            ? { basename, bytes: resolved.bytes }
+            : {
+                basename,
+                staged: await stageChapterImage(
+                  libraryEntryId,
+                  chapterId,
+                  basename,
+                  url,
+                ),
+              },
+        );
+        urlToBasename.set(url, basename);
+      } catch (e) {
+        host.log(
+          "warn",
+          `chapter ${chapterId}: image fetch failed (${url}): ${
+            e instanceof Error ? e.message : String(e)
+          }`,
+        );
+        // Skip this image — the line keeps its original URL so the
+        // reader can still try to fetch it on display.
+      }
+      onProgress?.(0.35 + 0.55 * ((i + 1) / Math.max(1, imageUrls.length)));
     }
-    onProgress?.(0.35 + 0.55 * ((i + 1) / Math.max(1, imageUrls.length)));
+
+    // Rewrite image lines to local basenames where we have one.
+    const rewritten: SourceLine[] = lines.map((ln) => {
+      if (ln.type !== "image") return ln;
+      const local = urlToBasename.get(ln.content);
+      return local ? { type: "image", content: local } : ln;
+    });
+
+    // Last cooperative cancellation check before anything is persisted.
+    //
+    // The mechanism, because the line below does not look like one:
+    // runChapterJob's onProgress throws CancelledError when the job has
+    // been cancelled, so `onProgress?.(0.9)` IS the poll. It is not a
+    // progress report that happens to sit here, and removing it as a
+    // redundant tick reopens the race it closes.
+    //
+    // The poll right after writeChapterContent guards
+    // markChapterDownloaded. This one is narrower: it stops
+    // writeChapterContent itself from recreating content.json and the
+    // image files once cancellation is already known, which would
+    // otherwise leave orphaned files behind in a chapter directory a
+    // concurrent delete just removed — files on disk with the flag
+    // clear, which nothing would ever reclaim.
+    //
+    // Both polls are covered in downloadQueue.test.ts.
+    onProgress?.(0.9);
+    await writeChapterContent(libraryEntryId, chapterId, rewritten, imageFiles);
+    onProgress?.(0.95);
+    await markChapterDownloaded(libraryEntryId, chapterId);
+    onProgress?.(1);
+  } finally {
+    // Whatever a failure or a cancel left behind.
+    if (imageFiles.some((f) => "staged" in f))
+      await discardStagedImages(libraryEntryId, chapterId);
   }
-
-  // Rewrite image lines to local basenames where we have one.
-  const rewritten: SourceLine[] = lines.map((ln) => {
-    if (ln.type !== "image") return ln;
-    const local = urlToBasename.get(ln.content);
-    return local ? { type: "image", content: local } : ln;
-  });
-
-  // Last cooperative cancellation check before anything is persisted.
-  //
-  // The mechanism, because the line below does not look like one:
-  // runChapterJob's onProgress throws CancelledError when the job has
-  // been cancelled, so `onProgress?.(0.9)` IS the poll. It is not a
-  // progress report that happens to sit here, and removing it as a
-  // redundant tick reopens the race it closes.
-  //
-  // The poll right after writeChapterContent guards
-  // markChapterDownloaded. This one is narrower: it stops
-  // writeChapterContent itself from recreating content.json and the
-  // image files once cancellation is already known, which would
-  // otherwise leave orphaned files behind in a chapter directory a
-  // concurrent delete just removed — files on disk with the flag
-  // clear, which nothing would ever reclaim.
-  //
-  // Both polls are covered in downloadQueue.test.ts.
-  onProgress?.(0.9);
-  await writeChapterContent(libraryEntryId, chapterId, rewritten, imageFiles);
-  onProgress?.(0.95);
-  await markChapterDownloaded(libraryEntryId, chapterId);
-  onProgress?.(1);
 }
 
 function findChapterInSnapshot(snapshot: SourceSnapshot, chapterId: number) {

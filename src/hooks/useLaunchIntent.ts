@@ -8,6 +8,7 @@
 // Today the only intent we handle is `riwaq.open=queue` →
 // openDownloadQueue() via uiIntents.
 
+import { onScreen } from "../lib/onScreen";
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { openDownloadQueue } from "../store/uiIntents";
@@ -31,7 +32,7 @@ export function useLaunchIntent(): void {
     // (singleTask re-delivery on Android), the static field gets a
     // fresh value. Re-drain on visibility change.
     const onVisible = () => {
-      if (document.visibilityState === "visible") void drainOnce();
+      if (onScreen()) void drainOnce();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {

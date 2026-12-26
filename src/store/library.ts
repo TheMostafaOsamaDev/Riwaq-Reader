@@ -26,7 +26,7 @@ import {
 } from "@tauri-apps/plugin-fs";
 import { open } from "@tauri-apps/plugin-dialog";
 import { appDataDir, join } from "@tauri-apps/api/path";
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import type { FixedImportDraft } from "./fixedImportStage";
 import { draftDefaultCover } from "./draftDefaults";
 import {
@@ -44,6 +44,7 @@ import type { BookFormat } from "./bookFormat";
 import { parseEpubFromSource } from "../epub/parser";
 import { openNativeZip } from "../epub/zipSource";
 import { writeImageManifest } from "./epubImages";
+import { writeText } from "../lib/writeText";
 import { BOOKS, bookDir, INDEX, ROOT, STAGING } from "./paths";
 import { migrateLegacyRoot } from "./legacyRoot";
 // Re-exported because callers across the app import `bookDir` from here.
@@ -60,7 +61,7 @@ import {
 } from "./nativeStaging";
 import type { EpubBook } from "../epub/types";
 import { withIndexLock } from "./indexLock";
-import { writeCoverThumb, writeCoverThumbFromBytes } from "./coverThumb";
+import { writeCoverThumb } from "./coverThumb";
 import type { TocEntry } from "../types/reader";
 import { makeTr, type Locale } from "../i18n";
 import { findByHash, requiredFilesFor } from "./dedupe";
@@ -296,7 +297,7 @@ async function readIndex(): Promise<LibraryFile> {
 
 async function writeIndex(idx: LibraryFile) {
   await ensureRoot();
-  await writeTextFile(INDEX, JSON.stringify(idx, null, 2), { baseDir: BASE });
+  await writeText(INDEX, JSON.stringify(idx, null, 2));
 }
 
 async function readBookJson(id: string): Promise<EpubBook> {
@@ -409,7 +410,7 @@ function withStateLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
 
 async function writeState(state: BookState) {
   const path = `${bookDir(state.bookId)}/state.json`;
-  await writeTextFile(path, JSON.stringify(state, null, 2), { baseDir: BASE });
+  await writeText(path, JSON.stringify(state, null, 2));
 }
 
 // ── public API ────────────────────────────────────────────────────────────
@@ -1221,7 +1222,6 @@ export async function addNovelToLibrary(
  */
 export async function saveNovelCover(
   entryId: string,
-  sourceId: string,
   coverUrl: string,
 ): Promise<void> {
   // Cheap common-case bail: skip the fetch entirely when the book was
@@ -1233,17 +1233,14 @@ export async function saveNovelCover(
   const preflightIdx = await readIndex();
   if (!preflightIdx.books.some((b) => b.id === entryId)) return;
 
-  const { createHost } = await import("../sources/host");
-  const bytes = await createHost(sourceId).fetchBytes(coverUrl);
-
-  const dir = bookDir(entryId);
-  if (!(await exists(dir, { baseDir: BASE }))) {
-    await mkdir(dir, { baseDir: BASE, recursive: true });
-  }
+  // Straight to disk: some sites serve covers of many megabytes, and passing
+  // those through the page freezes a phone (src-tauri/src/downloads.rs).
   const coverFile = `cover.${extensionFromCoverUrl(coverUrl)}`;
-  await writeFile(`${dir}/${coverFile}`, bytes, { baseDir: BASE });
-  // Same bytes, no read-back.
-  const thumbFile = await writeCoverThumbFromBytes(entryId, bytes);
+  await invoke("save_url", {
+    url: coverUrl,
+    path: `${bookDir(entryId)}/${coverFile}`,
+  });
+  const thumbFile = await writeCoverThumb(entryId, coverFile);
 
   await withIndexLock(async () => {
     const idx = await readIndex();
