@@ -4,7 +4,7 @@
 // resume without refetching anything.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-let coverCalls: { entryId: string; sourceId: string; coverUrl: string }[] = [];
+let coverCalls: { entryId: string; coverUrl: string }[] = [];
 let coverShouldFail = false;
 
 vi.mock("@tauri-apps/plugin-fs", () => ({
@@ -25,19 +25,20 @@ vi.mock("./sessionExpiry", () => ({
   resetSessionExpiredNotices: () => {},
 }));
 vi.mock("../sources/host", () => ({ createHost: () => ({}) }));
-vi.mock("../sources/registry", () => ({ getSource: () => null }));
+vi.mock("../sources/registry", () => ({
+  ensureExtensions: async () => {},
+  getSource: () => null,
+}));
 vi.mock("./sourceLibrary", () => ({
+  discardStagedImages: async () => {},
+  stageChapterImage: async () => "staged",
   readSnapshot: async () => null,
   writeChapterContent: async () => {},
   markChapterDownloaded: async () => {},
 }));
 vi.mock("./library", () => ({
-  saveNovelCover: async (
-    entryId: string,
-    sourceId: string,
-    coverUrl: string,
-  ) => {
-    coverCalls.push({ entryId, sourceId, coverUrl });
+  saveNovelCover: async (entryId: string, coverUrl: string) => {
+    coverCalls.push({ entryId, coverUrl });
     if (coverShouldFail) throw new Error("HTTP 403 for cover");
   },
 }));
@@ -96,7 +97,6 @@ describe("library-add jobs", () => {
     expect(coverCalls).toEqual([
       {
         entryId: "entry-1",
-        sourceId: "kolnovel",
         coverUrl: "https://kolnovel.test/cover.webp",
       },
     ]);

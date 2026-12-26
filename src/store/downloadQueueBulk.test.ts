@@ -25,6 +25,7 @@ vi.mock("./sessionExpiry", () => ({
 }));
 vi.mock("../sources/host", () => ({ createHost: () => ({ log: () => {} }) }));
 vi.mock("../sources/registry", () => ({
+  ensureExtensions: async () => {},
   getSource: () => ({
     getChapterContent: async () => {
       if (hold) await hold;
@@ -33,6 +34,8 @@ vi.mock("../sources/registry", () => ({
   }),
 }));
 vi.mock("./sourceLibrary", () => ({
+  discardStagedImages: async () => {},
+  stageChapterImage: async () => "staged",
   readSnapshot: async () => ({
     sourceId: "s",
     title: "Novel",

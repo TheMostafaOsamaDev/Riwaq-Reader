@@ -9,6 +9,7 @@
 // once the reader has pushed past a resistance threshold (so a stray notch
 // can't flip by accident). A thin floating scrollbar fades in while scrolling.
 
+import { onScreen } from "../../lib/onScreen";
 import {
   forwardRef,
   useCallback,
@@ -1087,7 +1088,7 @@ export const FixedPageViewer = forwardRef<
   // as a blank sheet otherwise, and stayed one.
   useEffect(() => {
     const check = () => {
-      if (document.visibilityState !== "visible") return;
+      if (!onScreen()) return;
       if (!source.heal?.()) return;
       renderedScale.current.clear();
       setHealNonce((n) => n + 1);

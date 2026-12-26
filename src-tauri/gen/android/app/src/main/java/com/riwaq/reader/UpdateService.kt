@@ -69,6 +69,11 @@ class UpdateService : Service() {
         return START_NOT_STICKY
     }
 
+    /** As TaskService: Android 15 kills an app that ignores this. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopSelf()
+    }
+
     override fun onDestroy() {
         // Also covers the system tearing a running service down.
         synchronized(lock) { if (phase == Phase.FOREGROUND) phase = Phase.NONE }

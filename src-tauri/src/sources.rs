@@ -137,6 +137,14 @@ pub async fn source_fetch_bytes(
     url: String,
     options: Option<FetchOptions>,
 ) -> Result<Response, String> {
+    Ok(Response::new(fetch_capped(&url, options).await?))
+}
+
+/// The bytes at a URL. Any answer but a success is an error.
+pub(crate) async fn fetch_capped(
+    url: &str,
+    options: Option<FetchOptions>,
+) -> Result<Vec<u8>, String> {
     let opts = options.unwrap_or(FetchOptions {
         method: None,
         headers: None,
@@ -146,7 +154,7 @@ pub async fn source_fetch_bytes(
     let method = opts.method.as_deref().unwrap_or("GET").to_uppercase();
     let parsed_method = reqwest::Method::from_bytes(method.as_bytes())
         .map_err(|e| format!("Invalid method '{method}': {e}"))?;
-    let mut req = client.request(parsed_method, &url);
+    let mut req = client.request(parsed_method, url);
     if let Some(hdrs) = opts.headers {
         for (k, v) in hdrs {
             req = req.header(k, v);
@@ -157,7 +165,7 @@ pub async fn source_fetch_bytes(
     if !status.is_success() {
         return Err(format!("HTTP {status} for {url}"));
     }
-    Ok(Response::new(read_capped(resp, &url).await?))
+    read_capped(resp, url).await
 }
 
 /// Hard ceiling on one fetched body.

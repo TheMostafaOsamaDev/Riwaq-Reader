@@ -52,21 +52,16 @@ vi.mock("@tauri-apps/api/path", () => ({
 }));
 vi.mock("@tauri-apps/api/core", () => ({
   convertFileSrc: (p: string) => `asset://${p}`,
-  invoke: async () => null,
+  invoke: async (cmd: string, args: { url: string; path: string }) => {
+    if (cmd === "save_url") files[args.path] = await fetchCover(args.url);
+  },
 }));
 vi.mock("./legacyRoot", () => ({ migrateLegacyRoot: async () => {} }));
 
-// `saveNovelCover` reaches the network through `createHost(sourceId)
-// .fetchBytes(url)`, loaded via a dynamic import so the queue doesn't pay
-// for the sources registry on every startup. `fetchBytesMock` is
-// reconfigured per test (resolve with bytes, or reject) the same way
+// The fetch and the write are one Rust command (`save_url`), which writes
+// nothing when the fetch fails. Reconfigured per test, the way
 // libraryAddJob.test.ts's `coverShouldFail` flag drives its stub.
-let fetchBytesMock: (url: string) => Promise<Uint8Array>;
-vi.mock("../sources/host", () => ({
-  createHost: (_sourceId: string) => ({
-    fetchBytes: (url: string) => fetchBytesMock(url),
-  }),
-}));
+let fetchCover: (url: string) => Promise<Uint8Array>;
 
 import { saveNovelCover, type BookIndexEntry } from "./library";
 import { bookDir, INDEX } from "./paths";
@@ -108,20 +103,16 @@ function readIndexBooks(): BookIndexEntry[] {
 }
 
 beforeEach(() => {
-  fetchBytesMock = async () => new Uint8Array([1, 2, 3]);
+  fetchCover = async () => new Uint8Array([1, 2, 3]);
 });
 
 describe("saveNovelCover", () => {
   it("writes the fetched bytes to cover.<ext>, derived from the URL", async () => {
     seed();
     const bytes = new Uint8Array([9, 8, 7, 6]);
-    fetchBytesMock = async () => bytes;
+    fetchCover = async () => bytes;
 
-    await saveNovelCover(
-      ID,
-      SOURCE_ID,
-      "https://kolnovel.test/covers/art.png?w=200",
-    );
+    await saveNovelCover(ID, "https://kolnovel.test/covers/art.png?w=200");
 
     expect(files[`${bookDir(ID)}/cover.png`]).toEqual(bytes);
   });
@@ -131,7 +122,7 @@ describe("saveNovelCover", () => {
     vi.useFakeTimers();
     vi.setSystemTime(1_700_000_000_000);
     try {
-      await saveNovelCover(ID, SOURCE_ID, "https://kolnovel.test/cover.jpg");
+      await saveNovelCover(ID, "https://kolnovel.test/cover.jpg");
     } finally {
       vi.useRealTimers();
     }
@@ -153,7 +144,7 @@ describe("saveNovelCover", () => {
     // environment cannot exercise the thumbnail path — it is not a claim
     // that thumbnailing is broken.
     seed();
-    await saveNovelCover(ID, SOURCE_ID, "https://kolnovel.test/cover.jpg");
+    await saveNovelCover(ID, "https://kolnovel.test/cover.jpg");
     const [book] = readIndexBooks();
     expect(book.thumbFile).toBeUndefined();
   });
@@ -161,12 +152,12 @@ describe("saveNovelCover", () => {
   it("bails before fetching when the entry is no longer in the index", async () => {
     seedEmpty();
     let called = false;
-    fetchBytesMock = async () => {
+    fetchCover = async () => {
       called = true;
       return new Uint8Array([1]);
     };
 
-    await saveNovelCover(ID, SOURCE_ID, "https://kolnovel.test/cover.jpg");
+    await saveNovelCover(ID, "https://kolnovel.test/cover.jpg");
 
     expect(called).toBe(false);
     expect(files[`${bookDir(ID)}/cover.jpg`]).toBeUndefined();
@@ -174,12 +165,12 @@ describe("saveNovelCover", () => {
 
   it("propagates a failed fetch so the queue can mark the job errored", async () => {
     seed();
-    fetchBytesMock = async () => {
+    fetchCover = async () => {
       throw new Error("HTTP 403 for cover");
     };
 
     await expect(
-      saveNovelCover(ID, SOURCE_ID, "https://kolnovel.test/cover.jpg"),
+      saveNovelCover(ID, "https://kolnovel.test/cover.jpg"),
     ).rejects.toThrow("HTTP 403 for cover");
 
     // Nothing should have been written on a failed fetch.

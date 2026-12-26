@@ -68,6 +68,9 @@ export interface VolumesAccordionProps {
 /** The volume ⋯ menu's rows. */
 type VolumeMenuId = "delete-read" | "delete-all";
 
+/** How long a finished download waits to show its tick. */
+const FLAGS_MS = 1000;
+
 export function VolumesAccordion({
   theme,
   layout,
@@ -648,6 +651,8 @@ export function VolumesAccordion({
     if (!libraryEntryId) return;
     let lastTerminalUpdate = 0;
     let cancelled = false;
+    let off: (() => void) | undefined;
+    let flagsTimer: number | undefined;
     (async () => {
       const { subscribe, activeChapterSet, getState } = await import(
         "../../store/downloadQueue"
@@ -675,18 +680,22 @@ export function VolumesAccordion({
         }
         if (dirty) {
           lastTerminalUpdate = newest;
-          void refreshFlags();
+          // One read for the chapters that land close together: it is the
+          // whole novel's listing.
+          flagsTimer ??= window.setTimeout(() => {
+            flagsTimer = undefined;
+            void refreshFlags();
+          }, FLAGS_MS);
         }
       };
+      if (cancelled) return;
       apply();
-      const off = subscribe(apply);
-      // Capture the unsubscribe for cleanup. Wrap so cleanup runs
-      // even before the dynamic import resolved (cancelled-flag
-      // gate above).
-      return off;
+      off = subscribe(apply);
     })();
     return () => {
       cancelled = true;
+      off?.();
+      window.clearTimeout(flagsTimer);
     };
   }, [libraryEntryId, refreshFlags]);
 

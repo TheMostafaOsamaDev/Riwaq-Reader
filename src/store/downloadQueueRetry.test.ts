@@ -40,6 +40,7 @@ vi.mock("../sources/host", () => ({
   }),
 }));
 vi.mock("../sources/registry", () => ({
+  ensureExtensions: async () => {},
   getSource: () => ({
     getChapterContent: async () => {
       contentCalls++;
@@ -54,6 +55,8 @@ vi.mock("../sources/registry", () => ({
   }),
 }));
 vi.mock("./sourceLibrary", () => ({
+  discardStagedImages: async () => {},
+  stageChapterImage: async () => "staged",
   readSnapshot: async () => ({
     sourceId: "s1",
     title: "Novel",

@@ -255,6 +255,8 @@ export function NovelDetailView({
           novelUrl,
           novel,
         );
+        const { fetchMissingCover } = await import("../../store/novelCover");
+        fetchMissingCover(await getEntry(libraryEntryIdProp), novel);
         if (cancelled) return;
         setState({
           loading: false,
@@ -395,16 +397,8 @@ export function NovelDetailView({
       // The cover is the only part that needs the network, so it goes to
       // the queue: system notification, foreground service, cancel and
       // retry, all already built. Nothing here awaits it.
-      if (novel.coverUrl) {
-        const { enqueueLibraryAdd } = await import("../../store/downloadQueue");
-        enqueueLibraryAdd({
-          libraryEntryId: entry.id,
-          novelTitle: novel.title,
-          sourceId,
-          novelUrl,
-          coverUrl: novel.coverUrl,
-        });
-      }
+      const { fetchMissingCover } = await import("../../store/novelCover");
+      fetchMissingCover(entry, novel);
     } catch (e) {
       // eslint-disable-next-line no-console
       console.error("addNovelToLibrary failed:", e);

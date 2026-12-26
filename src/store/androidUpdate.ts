@@ -16,6 +16,7 @@
 // deletes the file and abandons any install session; it is not left for the
 // next launch's cleanup.
 
+import { onScreen } from "../lib/onScreen";
 import { invoke } from "@tauri-apps/api/core";
 import { fetchNotes } from "./fetchNotes";
 import type { ReleaseNotes } from "./releaseNotes";
@@ -222,9 +223,7 @@ export async function refresh(): Promise<void> {
 // ── polling ────────────────────────────────────────────────────────────────
 
 function visible(): boolean {
-  return (
-    typeof document === "undefined" || document.visibilityState === "visible"
-  );
+  return onScreen();
 }
 
 /** One poll at a time: the next is scheduled only once the previous read

@@ -35,8 +35,13 @@ vi.mock("./sessionExpiry", () => ({
   resetSessionExpiredNotices: () => {},
 }));
 vi.mock("../sources/host", () => ({ createHost: () => ({}) }));
-vi.mock("../sources/registry", () => ({ getSource: () => source }));
+vi.mock("../sources/registry", () => ({
+  ensureExtensions: async () => {},
+  getSource: () => source,
+}));
 vi.mock("./sourceLibrary", () => ({
+  discardStagedImages: async () => {},
+  stageChapterImage: async () => "staged",
   readSnapshot: async () => snapshot,
   writeChapterContent: async () => {
     writeCalls++;

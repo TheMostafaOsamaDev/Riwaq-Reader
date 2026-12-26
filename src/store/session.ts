@@ -17,6 +17,8 @@ declare global {
       /** Whether the page on screen will look the same when it comes back,
        *  so a picture of it can stand in until it is drawn. */
       keepPicture(keep: boolean): void;
+      /** The page is kept running with the app away. See lib/onScreen.ts. */
+      away?(): boolean;
     };
   }
 }

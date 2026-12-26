@@ -1,6 +1,7 @@
 mod android_update;
 mod archive;
 mod display_name;
+mod downloads;
 mod legacy_identity;
 mod notify;
 mod opened;
@@ -124,6 +125,10 @@ pub fn run() {
             notify::consume_open_uri,
             notify::start_task_service,
             notify::stop_task_service,
+            downloads::write_text,
+            downloads::save_url,
+            downloads::mark_chapter_downloaded,
+            downloads::wait_ms,
             archive::stage_import_file,
             archive::cancel_stage,
             archive::zip_entries,
