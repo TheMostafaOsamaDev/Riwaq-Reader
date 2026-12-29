@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
-import { coverFor, flyOpen } from "./bookFlight";
+import { coverFor } from "./bookFlight";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -15,11 +15,10 @@ function cover(key: string, x: number, y: number, w: number): HTMLElement {
   return el;
 }
 
-it("takes the cover that was tapped when a book is shown twice", () => {
+it("takes the larger cover when a book is shown twice", () => {
   const hero = cover("a", 10, 10, 120);
-  const card = cover("a", 10, 400, 80);
-  expect(coverFor("a", { x: 50, y: 450 })).toBe(card);
-  expect(coverFor("a", null)).toBe(hero);
+  cover("a", 10, 400, 80);
+  expect(coverFor("a")).toBe(hero);
 });
 
 it("ignores other books, covers off screen, and a page on its way out", () => {
@@ -29,11 +28,5 @@ it("ignores other books, covers off screen, and a page on its way out", () => {
   gone.setAttribute("aria-hidden", "true");
   document.body.append(gone);
   gone.append(cover("a", 10, 10, 100));
-  expect(coverFor("a", null)).toBeNull();
-});
-
-it("a book nobody just tapped opens the plain way", () => {
-  cover("a", 10, 10, 100);
-  expect(flyOpen("a", "#fff")).toBeNull();
-  expect(document.body.children.length).toBe(1);
+  expect(coverFor("a")).toBeNull();
 });

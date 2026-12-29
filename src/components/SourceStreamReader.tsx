@@ -82,7 +82,7 @@ import {
   sanitizeReaderTheme,
   type ReaderThemeSelection,
 } from "../styles/readerThemes";
-import { LoadingRing, usePresence } from "./LoadingRing";
+import { LoadingRing } from "./LoadingRing";
 import { migrateStorageKey } from "../lib/legacyStorage";
 import { chapterOverlay } from "./sourceChapterStatus";
 import { log as devLog } from "../lib/devLog";
@@ -96,7 +96,6 @@ import { ReadAloudLayer } from "../readAloud/ReadAloudLayer";
 import { goSettingsCategory } from "../store/navigation";
 
 interface Props {
-  theme: Theme;
   themeKey: ThemeKey;
   t: Tweaks;
   setTweak: <K extends keyof Tweaks>(k: K, v: Tweaks[K]) => void;
@@ -120,7 +119,6 @@ interface ChapterStub {
 }
 
 export function SourceStreamReader({
-  theme,
   themeKey,
   t,
   setTweak,
@@ -155,7 +153,13 @@ export function SourceStreamReader({
   // persisted per novel in this reader's own localStorage state (mirrors a
   // library book's BookState.readerTheme).
   const [readerThemeSel, setReaderThemeSel] = useState<ReaderThemeSelection>(
-    () => categoryDefault(themeKey),
+    // The saved one from the first frame, not once the novel has loaded:
+    // otherwise the page opens in the app's colours and then changes.
+    () => {
+      const key = streamStateKey(sourceId, novelUrl);
+      migrateStorageKey(key);
+      return readPersisted(key)?.readerTheme ?? categoryDefault(themeKey);
+    },
   );
   const { theme: readerTheme, themeKey: readerThemeKey } =
     resolveReaderTheme(readerThemeSel);
@@ -226,7 +230,7 @@ export function SourceStreamReader({
   const [activePanel, setActivePanel] = useState<ActivePanel>(null);
 
   const persistKey = useMemo(
-    () => `riwaq:stream-state:${sourceId}:${novelUrl}`,
+    () => streamStateKey(sourceId, novelUrl),
     [sourceId, novelUrl],
   );
 
@@ -832,21 +836,19 @@ export function SourceStreamReader({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // The loading ring for the whole novel, and for one chapter. Worked out
-  // before the early returns below (they are hooks), and kept mounted a
-  // moment after loading ends so each fades out over the page instead of
-  // vanishing — see LoadingRing.
+  // The loading ring for the whole novel, and for one chapter.
   const paneLoading = !loadError && (!book || !novel);
   const currentItems = book?.chapters[currentChapter]?.paragraphs ?? [];
   const overlay = chapterOverlay(
     currentChapter,
     currentItems.length,
+    // Spliced in, so an empty chapter is empty on the site too. By identity:
+    // a rebuilt spine starts empty again while the cache still has the text.
+    cacheRef.current.get(currentChapter) === currentItems,
     inFlight,
     chapterErrors,
   );
   const chapterLoading = !!book && !!novel && overlay.kind === "loading";
-  const paneRing = usePresence(paneLoading);
-  const chapterRing = usePresence(chapterLoading);
   const paneLabel =
     volumeProgress && volumeProgress.total > 1
       ? tr("stream.loadingVolumes", {
@@ -854,20 +856,16 @@ export function SourceStreamReader({
           total: volumeProgress.total,
         })
       : tr("stream.loadingNovel");
-  // One element in the same place in both returns below (keyed, first child
-  // of a fragment), so it is the SAME ring that fades out once the reader is
-  // there — a new one mounted already "leaving" would just disappear.
-  const paneRingEl = paneRing.render ? (
+  const paneRingEl = paneLoading ? (
     <LoadingRing
       key="pane-ring"
-      theme={theme}
+      theme={readerTheme}
       label={paneLabel}
-      leaving={paneRing.leaving}
       surface={{
         position: "fixed",
         inset: 0,
         zIndex: Z.menu,
-        background: theme.bg,
+        background: readerTheme.bg,
       }}
     />
   ) : null;
@@ -875,7 +873,11 @@ export function SourceStreamReader({
   // ── render ──────────────────────────────────────────────────────────────
   if (loadError) {
     return (
-      <FullPaneError theme={theme} message={loadError} onClose={onClose} />
+      <FullPaneError
+        theme={readerTheme}
+        message={loadError}
+        onClose={onClose}
+      />
     );
   }
   if (!book || !novel) {
@@ -907,7 +909,7 @@ export function SourceStreamReader({
           position: "fixed",
           inset: 0,
           zIndex: Z.menu,
-          background: theme.bg,
+          background: readerTheme.bg,
         }}
       >
         {layout === "mobile" ? (
@@ -969,17 +971,16 @@ export function SourceStreamReader({
           onManageVoices={manageVoices}
         />
 
-        {chapterRing.render && (
+        {chapterLoading && (
           <LoadingRing
-            theme={theme}
+            theme={readerTheme}
             title={book.chapters[currentChapter]?.title}
             label={tr("stream.loadingChapter")}
-            leaving={chapterRing.leaving}
             surface={{
               position: "absolute",
               inset: 0,
               zIndex: Z_LOCAL.base,
-              background: theme.bg,
+              background: readerTheme.bg,
               pointerEvents: "none",
             }}
           />
@@ -991,7 +992,7 @@ export function SourceStreamReader({
         />
         {overlay.kind === "error" && (
           <ChapterErrorOverlay
-            theme={theme}
+            theme={readerTheme}
             message={overlay.message}
             onRetry={() => {
               cacheRef.current.delete(currentChapter);
@@ -1291,6 +1292,10 @@ interface PersistedState {
   /** This novel's reader theme. Absent on older saves → the reader seeds one
    *  from the app appearance on open. */
   readerTheme?: ReaderThemeSelection;
+}
+
+function streamStateKey(sourceId: string, novelUrl: string): string {
+  return `riwaq:stream-state:${sourceId}:${novelUrl}`;
 }
 
 function readPersisted(key: string): PersistedState | null {

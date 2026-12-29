@@ -99,8 +99,9 @@ describe("the Android launch window behind it", () => {
     expect(KOTLIN).toContain("webView.setBackgroundColor(Color.TRANSPARENT)");
   });
 
-  it("picks its mark from the stashed theme, not from luminance", () => {
-    expect(KOTLIN).toContain("putBoolean(KEY_LAUNCH_DARK, lightIcons)");
-    expect(KOTLIN).toContain("launchIsDark(background)");
+  it("draws the whole app icon, whatever the theme", () => {
+    // A bare phoenix chosen by theme came up cream on a white page.
+    expect(KOTLIN).toContain("R.drawable.boot_icon");
+    expect(KOTLIN).not.toContain("boot_mark");
   });
 });

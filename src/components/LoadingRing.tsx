@@ -6,9 +6,8 @@
 //   - Nothing shows for the first DELAY_MS. Most opens finish inside that,
 //     and a ring that flashes for a frame reads as a glitch, not as progress.
 //   - Then it fades in over FADE_IN_MS.
-//   - When loading ends, the caller keeps it mounted for EXIT_MS with
-//     `leaving` set (see usePresence): the ring and its surface fade out
-//     together, so the page underneath dissolves in rather than cutting.
+//   - When loading ends it is simply gone, and the page is there. Opening a
+//     book plays no animation.
 //
 // The ring's content is invisible before the delay by design; it is an
 // indicator, not content, so a webview that never runs the fade leaves a
@@ -23,13 +22,11 @@ import { useReducedMotion } from "../styles/motion";
 
 export const DELAY_MS = 150;
 const FADE_IN_MS = 120;
-export const EXIT_MS = 140;
 
 export function LoadingRing({
   theme,
   title,
   label,
-  leaving = false,
   surface,
   delayMs = DELAY_MS,
 }: {
@@ -38,9 +35,6 @@ export function LoadingRing({
   title?: string;
   /** The short line under it: "Opening…", "Loading chapter…". */
   label: string;
-  /** Loading has finished: fade out (with the surface) and let the caller
-   *  unmount after EXIT_MS. */
-  leaving?: boolean;
   /** The surface the ring sits on — position, inset, background, layer.
    *  It is there from the first frame (it may be covering a swap of views
    *  underneath); only the ring itself waits for the delay. */
@@ -55,20 +49,16 @@ export function LoadingRing({
     return () => window.clearTimeout(t);
   }, [delayMs]);
 
-  const ringVisible = shown && !leaving;
   return (
     <div
       role="status"
       aria-live="polite"
-      aria-busy={!leaving}
+      aria-busy
       style={{
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         ...surface,
-        opacity: leaving ? 0 : 1,
-        transition: reduced ? "none" : `opacity ${EXIT_MS}ms ease-in`,
-        pointerEvents: leaving ? "none" : surface.pointerEvents,
       }}
     >
       <div
@@ -78,7 +68,7 @@ export function LoadingRing({
           gap: 12,
           padding: "0 32px 64px",
           maxWidth: "100%",
-          opacity: ringVisible ? 1 : 0,
+          opacity: shown ? 1 : 0,
           transition: reduced ? "none" : `opacity ${FADE_IN_MS}ms ease-out`,
           color: theme.ink,
           textAlign: "center",
@@ -118,30 +108,4 @@ export function LoadingRing({
       </div>
     </div>
   );
-}
-
-/** Keep something mounted for `exitMs` after `active` goes false, with
- *  `leaving` set for that time, so it can fade out instead of vanishing. */
-export function usePresence(
-  active: boolean,
-  exitMs: number = EXIT_MS,
-): { render: boolean; leaving: boolean } {
-  const reduced = useReducedMotion();
-  const [lingering, setLingering] = useState(false);
-  useEffect(() => {
-    if (active) {
-      setLingering(true);
-      return;
-    }
-    if (reduced) {
-      setLingering(false);
-      return;
-    }
-    const t = window.setTimeout(() => setLingering(false), exitMs);
-    return () => window.clearTimeout(t);
-  }, [active, exitMs, reduced]);
-  return {
-    render: active || lingering,
-    leaving: !active && lingering,
-  };
 }

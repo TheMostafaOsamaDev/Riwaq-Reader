@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { act, useState } from "react";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { THEMES } from "../styles/tokens";
-import { DELAY_MS, EXIT_MS, LoadingRing, usePresence } from "./LoadingRing";
+import { DELAY_MS, LoadingRing } from "./LoadingRing";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -56,26 +56,5 @@ describe("LoadingRing", () => {
     );
     expect(host.textContent).toContain("القس المجنون");
     expect(host.textContent).toContain("Opening…");
-  });
-});
-
-describe("usePresence", () => {
-  function Probe() {
-    const [on, setOn] = useState(true);
-    const p = usePresence(on);
-    return (
-      <button type="button" onClick={() => setOn(false)}>
-        {p.render ? (p.leaving ? "leaving" : "here") : "gone"}
-      </button>
-    );
-  }
-
-  it("lingers, leaving, for the exit time before it goes", () => {
-    act(() => root.render(<Probe />));
-    expect(host.textContent).toBe("here");
-    act(() => (host.querySelector("button") as HTMLButtonElement).click());
-    expect(host.textContent).toBe("leaving");
-    act(() => vi.advanceTimersByTime(EXIT_MS + 5));
-    expect(host.textContent).toBe("gone");
   });
 });

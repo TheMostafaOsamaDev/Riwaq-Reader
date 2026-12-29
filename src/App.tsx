@@ -34,7 +34,7 @@ import { Library } from "./components/library/Library";
 import { Lightbox } from "./components/Lightbox";
 import { MobileReader } from "./components/MobileReader";
 import { LazyViewFallback } from "./components/LazyViewFallback";
-import { DELAY_MS, LoadingRing, usePresence } from "./components/LoadingRing";
+import { LoadingRing } from "./components/LoadingRing";
 import { ReaderErrorBoundary } from "./components/ReaderErrorBoundary";
 import { ReaderFallback } from "./components/ReaderFallback";
 import { SettingsPage } from "./components/SettingsPage";
@@ -56,7 +56,6 @@ import { startReadingTracker, useReadingTarget } from "./profile/tracker";
 import { close as closeLightbox, useLightbox } from "./store/lightbox";
 import {
   useNav,
-  getState,
   goReader,
   goSettings,
   goSettingsCategory,
@@ -66,7 +65,7 @@ import {
 import { readAloud, stopReadAloud } from "./readAloud/controller";
 import { EdgeConsentDialog } from "./readAloud/EdgeConsentDialog";
 import { startMediaControls } from "./readAloud/mediaControls";
-import { type Flight, FLIGHT_MS, flyClose, flyOpen } from "./lib/bookFlight";
+import { flyClose } from "./lib/bookFlight";
 import { showFirstFrame } from "./lib/bootReveal";
 import { wasRestored } from "./store/session";
 import { ReadAloudLayer } from "./readAloud/ReadAloudLayer";
@@ -293,25 +292,6 @@ function App() {
   const [loading, setLoading] = useState(false);
   /** The title of the book being opened, for the loading ring. */
   const [loadingTitle, setLoadingTitle] = useState<string | undefined>();
-  // Kept a moment after the book is ready, so the ring dissolves over the
-  // reader instead of cutting to it (LoadingRing).
-  const openingRing = usePresence(loading);
-  // The book growing out of its cover, while it does (lib/bookFlight). Its
-  // paper is then the surface the ring sits on and the swap happens under.
-  const flight = useRef<Flight | null>(null);
-  const [flying, setFlying] = useState(false);
-  const paperRef = useRef("");
-  const takeOff = (key: string, paper: string) => {
-    flight.current?.lift();
-    flight.current = flyOpen(key, paper);
-    setFlying(flight.current !== null);
-    return flight.current;
-  };
-  const touchDown = () => {
-    flight.current?.lift();
-    flight.current = null;
-    setFlying(false);
-  };
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadedFixed, setLoadedFixed] = useState<LoadedFixed | null>(null);
@@ -338,15 +318,8 @@ function App() {
   // novel detail page. Rendered as an overlay so the Library (with the open
   // novel detail) stays mounted underneath; Back closes it and returns there.
   const openStream = useCallback(
-    async (sourceId: string, novelUrl: string, chapterId?: number) => {
-      const up = takeOff(novelUrl, paperRef.current);
-      await up?.landed;
+    (sourceId: string, novelUrl: string, chapterId?: number) => {
       openOverlay({ kind: "stream", sourceId, novelUrl, chapterId });
-      if (up) {
-        window.setTimeout(() => {
-          if (flight.current === up) touchDown();
-        }, 60);
-      }
     },
     [],
   );
@@ -444,7 +417,6 @@ function App() {
   const themePref = t.theme;
   const themeKey = resolveTheme(themePref, prefersDark);
   const theme = THEMES[themeKey];
-  paperRef.current = theme.bg;
 
   // ── reader theme (per book, independent of the app appearance above) ──
   // Each open book carries its own reader theme in BookState. Absent (a book
@@ -740,9 +712,6 @@ function App() {
   const openBook = useCallback(
     async (id: string) => {
       cancelReveal.current?.();
-      if (getState().snapshot.base.screen !== "reader") {
-        takeOff(id, paperRef.current);
-      }
       setLoading(true);
       setLoadingTitle(undefined);
       setError(null);
@@ -816,8 +785,6 @@ function App() {
         }
         const epub = isFixed ? null : await loadBook(id);
         await marked;
-        // Nothing changes underneath until the paper covers it.
-        await flight.current?.landed;
         if (flow) {
           setFlowDocxId(id);
           const { book, state } = flow;
@@ -859,7 +826,6 @@ function App() {
         const reveal = () => {
           cancelReveal.current?.();
           setLoading(false);
-          touchDown();
         };
         let frame = requestAnimationFrame(() => {
           frame = requestAnimationFrame(reveal);
@@ -873,7 +839,6 @@ function App() {
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
         setLoading(false);
-        touchDown();
       }
     },
     [tr],
@@ -1469,7 +1434,7 @@ function App() {
           onClose={closeWhatsNew}
           layout={isMobile ? "mobile" : "desktop"}
         />
-        {openingRing.render && (
+        {loading && (
           // Opaque from the first frame: it covers the library → reader
           // cross-fade underneath. The ring itself waits 150ms, so a quick
           // open shows nothing but the page.
@@ -1477,12 +1442,10 @@ function App() {
             theme={theme}
             title={loadingTitle}
             label={tr("app.loadingBook")}
-            leaving={openingRing.leaving}
-            delayMs={flying ? FLIGHT_MS + DELAY_MS : undefined}
             surface={{
               position: "absolute",
               inset: 0,
-              background: flying ? "transparent" : theme.bg,
+              background: theme.bg,
               zIndex: Z.floating,
             }}
           />
@@ -1522,15 +1485,16 @@ function App() {
             pointerEvents: streaming ? "auto" : "none",
           }}
         >
+          {/* Opening cuts straight to the page: a cross-fade showed the
+              library's text through the book's. */}
           <AnimatedSwap
-            instant={flying}
+            instant={streaming !== null}
             viewKey={streaming ? "stream" : "none"}
           >
             {streaming ? (
               <ReaderErrorBoundary theme={theme} onBack={closeStream}>
                 <Suspense fallback={<LazyViewFallback background={theme.bg} />}>
                   <SourceStreamReader
-                    theme={theme}
                     themeKey={themeKey}
                     onStatusBar={setStreamBar}
                     t={t}
