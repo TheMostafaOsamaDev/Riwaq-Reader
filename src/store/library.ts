@@ -21,8 +21,6 @@ import {
   readTextFile,
   remove,
   stat,
-  writeFile,
-  writeTextFile,
 } from "@tauri-apps/plugin-fs";
 import { open } from "@tauri-apps/plugin-dialog";
 import { appDataDir, join } from "@tauri-apps/api/path";
@@ -45,6 +43,7 @@ import { parseEpubFromSource } from "../epub/parser";
 import { openNativeZip } from "../epub/zipSource";
 import { writeImageManifest } from "./epubImages";
 import { readKept, writeKept } from "../lib/keptFile";
+import { writeText } from "../lib/writeText";
 import { BOOKS, bookDir, INDEX, ROOT, STAGING } from "./paths";
 import { migrateLegacyRoot } from "./legacyRoot";
 // Re-exported because callers across the app import `bookDir` from here.
@@ -56,6 +55,7 @@ import {
   renameStaged,
   stageImportFile,
   cancelStage,
+  writeBytes,
   writeBytesChunked,
   type StageProgress,
 } from "./nativeStaging";
@@ -1003,9 +1003,8 @@ async function commitEpubAt(
     });
 
     report?.phase("write");
-    await writeTextFile(`${dir}/book.json`, JSON.stringify(book), {
-      baseDir: BASE,
-    });
+    // The whole book's text: the fs plugin's write froze a phone for seconds.
+    await writeText(`${dir}/book.json`, JSON.stringify(book));
     await writeInitialState(id);
 
     // In-flow images stay in the archive. Record where each one lives and
@@ -1459,7 +1458,7 @@ export async function setCoverFromFile(
     const coverFile = `cover.${safeExt}`;
 
     const dir = bookDir(id);
-    await writeFile(`${dir}/${coverFile}`, bytes, { baseDir: BASE });
+    await writeBytes(`${dir}/${coverFile}`, bytes);
 
     const idx = await readIndex();
     const entry = idx.books.find((b) => b.id === id);
