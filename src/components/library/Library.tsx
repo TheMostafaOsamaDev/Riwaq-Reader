@@ -24,7 +24,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Toast, type ToastMessage } from "../Toast";
+import { showNotice } from "../../store/notices";
 import { EditBookModal } from "../EditBookModal";
 import { ContextMenu } from "../ContextMenu";
 import { ConfirmDialog } from "../ConfirmDialog";
@@ -215,6 +215,9 @@ function sameCovers(
 /** The shelves the Library last read this session — see `shelves` below. */
 let lastShelves: Shelf[] = [];
 
+/** An import's summary, and the shelf message that follows it. */
+const IMPORT_NOTICE = "library-import";
+
 export function Library({
   theme,
   themeKey,
@@ -274,23 +277,6 @@ export function Library({
   } | null>(null);
   // The import lock, while the details dialog holds it (see runImport).
   const dialogLockRef = useRef<(() => void) | null>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
-  const toastIdRef = useRef(0);
-  // Declared this early (rather than alongside the other toast-firing
-  // handlers further down) so shelf-membership handlers defined below —
-  // onRemoveBookFromShelf in particular — can call it without a
-  // used-before-declaration error.
-  const showToast = useCallback(
-    (
-      kind: ToastMessage["kind"],
-      text: string,
-      action?: ToastMessage["action"],
-    ) => {
-      toastIdRef.current += 1;
-      setToast({ id: toastIdRef.current, kind, text, action });
-    },
-    [],
-  );
 
   // The book-status FILTER (all/reading/finished/wishlist) is ephemeral UI
   // state — flipping a filter pill is not a navigation step, so it lives here
@@ -456,12 +442,18 @@ export function Library({
       // the book stays in the library either way.
       const shelfName = shelves.find((s) => s.id === shelfId)?.name ?? "";
       void doUnshelve(bookId, shelfId);
-      showToast("info", tr("shelves.removedToast", { shelf: shelfName }), {
-        label: tr("common.undo"),
-        onClick: () => void onAddBooksToShelf(shelfId, [bookId]),
+      showNotice({
+        tone: "removed",
+        title: tr("shelves.removedToast", { shelf: shelfName }),
+        actions: [
+          {
+            label: tr("common.undo"),
+            onClick: () => void onAddBooksToShelf(shelfId, [bookId]),
+          },
+        ],
       });
     },
-    [books, shelves, doUnshelve, onAddBooksToShelf, showToast, tr],
+    [books, shelves, doUnshelve, onAddBooksToShelf, tr],
   );
   // "Add to shelf" entry point (Task 12): opens the from-library/from-device
   // choice menu for a given shelf. addMenuShelf drives AddToShelfMenu;
@@ -552,7 +544,11 @@ export function Library({
     if (ids.length === 0) return;
     await onAddBooksToShelf(pending.shelfId, ids);
     const name = shelves.find((s) => s.id === pending.shelfId)?.name ?? "";
-    showToast("info", tr("shelves.addedToast", { n: ids.length, shelf: name }));
+    showNotice({
+      key: IMPORT_NOTICE,
+      tone: "success",
+      title: tr("shelves.addedToast", { n: ids.length, shelf: name }),
+    });
   };
 
   const summarizeImport = () => {
@@ -561,7 +557,7 @@ export function Library({
     const { imported, errors, reused } = importStats.current;
     reportAdded(imported);
     // One toast, not two. A duplicate-file notice and the import-result
-    // notice used to be two separate showToast calls with no await between
+    // notice used to be two separate messages with no await between
     // them — same synchronous continuation, so React batched both setState
     // calls and only the second ever painted. Any pick with both a new book
     // and a duplicate silently lost the duplicate notice. Building both
@@ -593,14 +589,15 @@ export function Library({
       );
     }
     if (parts.length > 0) {
-      showToast(
-        imported > 0 && errors.length > 0 ? "warn" : "info",
-        parts.join(" · "),
-      );
+      showNotice({
+        key: IMPORT_NOTICE,
+        tone: errors.length === 0 ? "success" : imported > 0 ? "warn" : "error",
+        title: parts.join(" · "),
+      });
     }
     // Fire-and-forget: a pending shelf assignment (device import started via
     // AddToShelfMenu) resolves after its own listBooks() round-trip, whose
-    // toast then supersedes whichever message was just shown above.
+    // notice then replaces whichever was just shown above (same key).
     void finishPendingShelfImport();
   };
 
@@ -628,7 +625,7 @@ export function Library({
       return false;
     }
     if (res.empty) {
-      showToast("warn", tr("status.emptyFolderImport"));
+      showNotice({ tone: "warn", title: tr("status.emptyFolderImport") });
       pendingShelfImportRef.current = null;
       return false;
     }
@@ -926,12 +923,12 @@ export function Library({
     try {
       await setBookFavorite(book.id, on);
       await refresh();
-      showToast(
-        "info",
-        tr(on ? "favorites.added" : "favorites.removed", {
+      showNotice({
+        tone: on ? "success" : "removed",
+        title: tr(on ? "favorites.added" : "favorites.removed", {
           title: book.title || tr("common.untitled"),
         }),
-      );
+      });
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       setError(errorLabel(message, tr));
@@ -1203,7 +1200,6 @@ export function Library({
   return (
     <>
       {layoutEl}
-      <Toast theme={theme} toast={toast} onDismiss={() => setToast(null)} />
       {currentDraft && (
         <ImportDetailsDialog
           theme={theme}
@@ -1403,10 +1399,10 @@ export function Library({
               setPickerShelf(null);
               await onAddBooksToShelf(shelfId, ids);
               const name = shelves.find((s) => s.id === shelfId)?.name ?? "";
-              showToast(
-                "info",
-                tr("shelves.addedToast", { n: ids.length, shelf: name }),
-              );
+              showNotice({
+                tone: "success",
+                title: tr("shelves.addedToast", { n: ids.length, shelf: name }),
+              });
             }}
             onClose={() => setPickerShelf(null)}
           />

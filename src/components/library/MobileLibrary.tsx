@@ -719,6 +719,7 @@ export function MobileLibrary({
         {!sourceDetailView && (
           <div
             className={glassBottom.className}
+            data-notice-avoid
             style={{
               position: "absolute",
               left: 0,

@@ -79,6 +79,7 @@ export function UpdateBanner({
       <div
         role="status"
         aria-live="polite"
+        data-notice-avoid
         style={{
           position: "absolute",
           insetInlineStart: 16,

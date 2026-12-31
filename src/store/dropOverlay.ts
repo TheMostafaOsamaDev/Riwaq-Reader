@@ -3,8 +3,8 @@
 // Written by useFileDrop (desktop drag-and-drop). A module-scoped store
 // rather than that hook's own state so the overlay, mounted at the app root,
 // can render it. Files arriving through "Open with" or the Android share sheet
-// don't come through here: the background importer's toast acknowledges
-// those (components/BackgroundImportToast.tsx).
+// don't come through here: the background importer's notice acknowledges
+// those (components/notices/BackgroundImportNotice.tsx).
 
 import { useSyncExternalStore } from "react";
 

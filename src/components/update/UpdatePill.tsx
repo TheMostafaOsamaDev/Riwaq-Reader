@@ -115,6 +115,7 @@ export function UpdatePill({
       onClick={() => openSheet(SHEET_FOR[pill.kind])}
       className="riwaq-update-pill"
       data-layout={layout}
+      data-notice-avoid
       // The button is the 44px tap area and draws nothing; the visible pill
       // is the face inside it, which also carries the focus ring
       // (global.css .riwaq-update-pill).
