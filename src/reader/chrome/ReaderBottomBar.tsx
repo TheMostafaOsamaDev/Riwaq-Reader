@@ -128,6 +128,7 @@ function SolidBar({
       className={glass.className}
       aria-hidden={hidden}
       data-reader-bar={style}
+      data-notice-avoid
       // Right where a thumb starts an upward flick — see the top bar.
       data-pan-zone
       style={{
@@ -305,6 +306,7 @@ function FloatingBar({
       ref={rootRef}
       aria-hidden={hidden}
       data-reader-bar={style}
+      data-notice-avoid
       style={{
         ...frame,
         // The strip itself is see-through and lets taps reach the page; only

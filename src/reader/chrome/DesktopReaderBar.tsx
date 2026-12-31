@@ -79,6 +79,7 @@ export function DesktopReaderBar(props: DesktopReaderBarProps) {
     >
       <div
         className={floating ? undefined : glass.className}
+        data-notice-avoid
         style={{
           ...(floating ? null : glass.style),
           ...inner,

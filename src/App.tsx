@@ -27,7 +27,8 @@ import { useDropOverlayState } from "./store/dropOverlay";
 import { DesktopReader } from "./components/DesktopReader";
 import { DropOverlay } from "./components/DropOverlay";
 import { ImportProgress } from "./components/ImportProgress";
-import { BackgroundImportToast } from "./components/BackgroundImportToast";
+import { BackgroundImportNotice } from "./components/notices/BackgroundImportNotice";
+import { NoticeHost } from "./components/notices/NoticeHost";
 import { ImportSheet } from "./components/importSheet/ImportSheet";
 import { Library } from "./components/library/Library";
 import { Lightbox } from "./components/Lightbox";
@@ -118,7 +119,7 @@ import { detectLocale, DIR_FOR, makeTr } from "./i18n";
 import { useUpdateCheck } from "./hooks/useUpdateCheck";
 import { DesktopUpdateLayer } from "./components/update/DesktopUpdateLayer";
 import { ManualUpdateBanner, UpdatePill } from "./components/update/UpdatePill";
-import { UpdateSheet, UpdateToasts } from "./components/update/UpdateSheet";
+import { UpdateNotices, UpdateSheet } from "./components/update/UpdateSheet";
 import {
   configure as configureAndroidUpdate,
   loadChannel as loadAndroidChannel,
@@ -1373,10 +1374,7 @@ function App() {
                 />
               )}
             <UpdateSheet theme={theme} themeKey={themeKey} />
-            <UpdateToasts
-              theme={theme}
-              layout={isMobile ? "mobile" : "desktop"}
-            />
+            <UpdateNotices />
             {/* Install source unknown: the release-page link, as before. */}
             {update.info && (
               <ManualUpdateBanner
@@ -1685,10 +1683,12 @@ function App() {
         <EdgeConsentDialog theme={theme} />
         {/* Status for a book opened from outside (Open with, share, drop),
             on whatever screen is up — the import runs in the background. */}
-        <BackgroundImportToast
-          theme={theme}
+        <BackgroundImportNotice onOpenBook={(id) => void openBook(id)} />
+        {/* Every passing message, from any screen (store/notices.ts). In a
+            book it wears the book's theme, which can differ from the app's. */}
+        <NoticeHost
+          theme={readerForeground ? readerTheme : theme}
           layout={isMobile ? "mobile" : "desktop"}
-          onOpenBook={(id) => void openBook(id)}
         />
         {/* Adding books on the phone. Here rather than in the library, so the
             run's sheet outlives it. */}

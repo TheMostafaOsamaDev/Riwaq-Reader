@@ -1,9 +1,9 @@
 // Which result offers what. The card's copy and actions are decided by one
 // pure function; these pin down the rules a user would notice breaking.
 import { describe, expect, it, vi } from "vitest";
-import { makeTr } from "../i18n";
-import type { BackgroundImportResult } from "../store/backgroundImport";
-import { describe as describeView } from "./BackgroundImportToast";
+import { makeTr } from "../../i18n";
+import type { BackgroundImportResult } from "../../store/backgroundImport";
+import { describe as describeView } from "./BackgroundImportNotice";
 
 function helpers() {
   return {
@@ -26,7 +26,7 @@ const result = (r: Partial<BackgroundImportResult>) => ({
 const labels = (c: ReturnType<typeof describeView>) =>
   c.actions.map((a) => a.label);
 
-describe("BackgroundImportToast — what each result offers", () => {
+describe("BackgroundImportNotice — what each result offers", () => {
   it("an opened new book offers only Edit details, and goes on its own", () => {
     const c = describeView(
       result({ added: [{ id: "b", title: "Book" }], opened: "b" }),

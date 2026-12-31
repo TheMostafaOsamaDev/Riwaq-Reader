@@ -21,14 +21,10 @@ import { RELEASES_PAGE_URL } from "../../store/updates";
 import { THEMES } from "../../styles/tokens";
 import { MobileBottomNav } from "../library/MobileBottomNav";
 import { SettingsUpdateCard } from "./SettingsUpdateCard";
-import {
-  PILL_BOTTOM_PX,
-  PILL_FACE_BOTTOM_PX,
-  PILL_FACE_HEIGHT,
-  UPDATE_TOAST_BOTTOM,
-} from "./parts";
+import { PILL_BOTTOM_PX, PILL_FACE_BOTTOM_PX, PILL_FACE_HEIGHT } from "./parts";
 import { ManualUpdateBanner, UpdatePill } from "./UpdatePill";
-import { UpdateSheet, UpdateToasts } from "./UpdateSheet";
+import { NoticeHost } from "../notices/NoticeHost";
+import { UpdateNotices, UpdateSheet } from "./UpdateSheet";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -361,9 +357,6 @@ describe("UpdatePill", () => {
     expect(PILL_FACE_BOTTOM_PX).toBe(
       PILL_BOTTOM_PX + (44 - PILL_FACE_HEIGHT) / 2,
     );
-    expect(UPDATE_TOAST_BOTTOM).toBe(
-      `calc(${PILL_FACE_BOTTOM_PX}px + var(--safe-bottom))`,
-    );
   });
 
   it("is absent when the offered APK could not be verified (no checksum, no offer)", async () => {
@@ -385,10 +378,15 @@ describe("UpdatePill", () => {
   });
 });
 
-describe("UpdateToasts", () => {
+describe("UpdateNotices", () => {
   it("Later shows the Settings toast; Skip offers Undo", async () => {
     await setup();
-    await render(<UpdateToasts theme={THEMES.sepia} />);
+    await render(
+      <>
+        <UpdateNotices />
+        <NoticeHost theme={THEMES.sepia} layout="mobile" />
+      </>,
+    );
     await act(async () => store.later());
     expect(text()).toContain("It'll wait for you in Settings → About.");
     expect(button("Show")).toBeTruthy();
@@ -402,7 +400,12 @@ describe("UpdateToasts", () => {
 
   it("a second Later restarts the toast's timer", async () => {
     await setup();
-    await render(<UpdateToasts theme={THEMES.sepia} />);
+    await render(
+      <>
+        <UpdateNotices />
+        <NoticeHost theme={THEMES.sepia} layout="mobile" />
+      </>,
+    );
     vi.useFakeTimers();
     try {
       const later = "It'll wait for you in Settings → About.";
@@ -412,7 +415,7 @@ describe("UpdateToasts", () => {
       await act(async () => store.later());
       await act(async () => vi.advanceTimersByTime(4000));
       expect(text()).toContain(later);
-      await act(async () => vi.advanceTimersByTime(2500));
+      await act(async () => vi.advanceTimersByTime(3500));
       expect(text()).not.toContain(later);
     } finally {
       vi.useRealTimers();

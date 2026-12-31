@@ -411,6 +411,7 @@ function Dock({
       <div
         ref={barRef}
         data-read-aloud-bar
+        data-notice-avoid
         aria-hidden={away}
         className={glass.className}
         style={{
@@ -758,6 +759,7 @@ function Folded({
   return (
     <button
       type="button"
+      data-notice-avoid={show ? "" : undefined}
       aria-hidden={!show}
       tabIndex={show ? 0 : -1}
       onClick={toggleReadAloud}

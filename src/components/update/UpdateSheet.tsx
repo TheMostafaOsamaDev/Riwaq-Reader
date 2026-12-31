@@ -44,8 +44,7 @@ import {
   mb,
   NotesLoading,
   ProgressBar,
-  UPDATE_TOAST_BOTTOM,
-  UpdateToast,
+  useUpdateNotice,
   VISUALLY_HIDDEN,
 } from "./parts";
 
@@ -584,27 +583,16 @@ export function UpdateSheet({
   );
 }
 
-/** "Later" and "Skip" confirmations. Lifted over the phone's bottom bar. */
-export function UpdateToasts({
-  theme,
-  layout = "mobile",
-}: {
-  theme: Theme;
-  /** "mobile" lifts the toast over MobileBottomNav; "desktop" keeps the
-   *  ordinary toast position. */
-  layout?: "mobile" | "desktop";
-}) {
+/** The "Later" and "Skip" confirmations. Draws nothing itself. */
+export function UpdateNotices() {
   const s = useAndroidUpdate();
-  return (
-    <UpdateToast
-      theme={theme}
-      kind={s.toast}
-      seq={s.toastSeq}
-      version={s.offer?.version ?? ""}
-      onShow={showNotes}
-      onUndo={undoSkip}
-      onDismiss={dismissToast}
-      bottom={layout === "mobile" ? UPDATE_TOAST_BOTTOM : undefined}
-    />
-  );
+  useUpdateNotice({
+    kind: s.toast,
+    seq: s.toastSeq,
+    version: s.offer?.version ?? "",
+    onShow: showNotes,
+    onUndo: undoSkip,
+    onDismiss: dismissToast,
+  });
+  return null;
 }

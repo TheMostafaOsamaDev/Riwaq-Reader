@@ -723,6 +723,32 @@ function toHex(rgb: [number, number, number]): string {
   return `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, "0")).join("")}`;
 }
 
+/** `a` and `b` mixed, `share` (0..1) of it `a`. Worked out here rather than by
+ *  CSS color-mix(), which older Android WebViews don't have. */
+export function mixHex(a: string, b: string, share: number): string {
+  const x = parseHexColor(a);
+  const y = parseHexColor(b);
+  if (!x || !y) return a;
+  return toHex(
+    x.map((c, i) => c * share + y[i] * (1 - share)) as [number, number, number],
+  );
+}
+
+function luminance(hex: string): number {
+  const [r, g, b] = (parseHexColor(hex) ?? [0, 0, 0]).map((c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast between two hex colours, 1 to 21. */
+export function contrastRatio(a: string, b: string): number {
+  const x = luminance(a);
+  const y = luminance(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
 /** Move a colour `amount` (0..1) of the way toward black (negative) or white. */
 export function shade(hex: string, amount: number): string {
   const rgb = parseHexColor(hex);
