@@ -14,12 +14,8 @@
 // pathologically slow (every byte becomes a JSON array element). Canvas is
 // already present in both WKWebView and the Android WebView.
 
-import {
-  BaseDirectory,
-  exists,
-  readFile,
-  writeFile,
-} from "@tauri-apps/plugin-fs";
+import { BaseDirectory, exists, readFile } from "@tauri-apps/plugin-fs";
+import { writeBytes } from "./nativeStaging";
 import { bookDir } from "./paths";
 
 const BASE = BaseDirectory.AppData;
@@ -116,7 +112,7 @@ async function writeThumbInDir(
     const thumb = await encodeThumb(bytes);
     if (!thumb) return null;
     const name = `${THUMB_STEM}.${thumb.ext}`;
-    await writeFile(`${dir}/${name}`, thumb.bytes, { baseDir: BASE });
+    await writeBytes(`${dir}/${name}`, thumb.bytes);
     return name;
   } catch {
     return null;

@@ -17,13 +17,9 @@
 // That is the whole migration story.
 
 import { invoke } from "@tauri-apps/api/core";
-import {
-  BaseDirectory,
-  exists,
-  readTextFile,
-  writeTextFile,
-} from "@tauri-apps/plugin-fs";
+import { BaseDirectory, exists, readTextFile } from "@tauri-apps/plugin-fs";
 import type { EpubImageRef } from "../epub/types";
+import { writeText } from "../lib/writeText";
 import { bookDir } from "./paths";
 
 const BASE = BaseDirectory.AppData;
@@ -55,10 +51,9 @@ export async function writeImageManifest(
   const entries: Record<string, string> = {};
   for (const img of images) entries[img.href] = img.entry;
   const manifest: ImageManifest = { version: 1, entries };
-  await writeTextFile(
+  await writeText(
     `${bookDir(bookId)}/${IMAGE_MANIFEST}`,
     JSON.stringify(manifest),
-    { baseDir: BASE },
   );
   manifests.set(bookId, manifest);
 }

@@ -22,6 +22,8 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { BaseDirectory, writeFile } from "@tauri-apps/plugin-fs";
+import { onAndroid } from "../lib/writeText";
 import type { BookFormat } from "./bookFormat";
 
 /**
@@ -106,6 +108,16 @@ export async function cancelStage(token: string): Promise<void> {
   } catch {
     // The caller checks its own signal once the copy returns.
   }
+}
+
+/** Write a file made in the page (a cover, a Word picture) by whichever way is
+ *  cheap here: see the top of this file for why Android has its own. */
+export async function writeBytes(
+  path: string,
+  bytes: Uint8Array,
+): Promise<void> {
+  if (onAndroid()) await writeBytesChunked(path, bytes);
+  else await writeFile(path, bytes, { baseDir: BaseDirectory.AppData });
 }
 
 /** Base64-encode a slice without spreading it all onto the argument stack. */

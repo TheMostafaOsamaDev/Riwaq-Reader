@@ -2,14 +2,17 @@ import { invoke } from "@tauri-apps/api/core";
 import { BaseDirectory, writeTextFile } from "@tauri-apps/plugin-fs";
 import { platform } from "@tauri-apps/plugin-os";
 
-/** False in tests, which stand in for the fs plugin. */
-export function inApp(): boolean {
+/** Null in tests, which stand in for the fs plugin. */
+function os(): string | null {
   try {
-    return !!platform();
+    return platform();
   } catch {
-    return false;
+    return null;
   }
 }
+
+export const inApp = (): boolean => !!os();
+export const onAndroid = (): boolean => os() === "android";
 
 /** Write a text file under app-data, whole or not at all. The fs plugin's own
  *  write empties the file first, so an app that ends part-way leaves half of
