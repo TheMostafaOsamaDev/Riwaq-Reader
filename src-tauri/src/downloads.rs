@@ -26,6 +26,34 @@ fn write_whole(dest: &Path, bytes: &[u8]) -> Result<(), String> {
     fs::rename(&part, dest).map_err(|e| format!("replace {}: {e}", dest.display()))
 }
 
+/// `write_whole` for what a reader cannot get back. The file is on the disk
+/// before it takes the old one's place, so a phone that loses power does not
+/// come back to an empty one, and the old one stays beside it as `.bak`. A
+/// damaged file never replaces a good backup.
+fn write_kept_file(dest: &Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    ensure_parent(dest)?;
+    let beside = |end: &str| {
+        let mut name = dest.as_os_str().to_owned();
+        name.push(end);
+        std::path::PathBuf::from(name)
+    };
+    let part = beside(".part");
+    let fail = |what: &str, e: std::io::Error| format!("{what} {}: {e}", dest.display());
+    let mut file = fs::File::create(&part).map_err(|e| fail("write", e))?;
+    file.write_all(bytes)
+        .and_then(|()| file.sync_all())
+        .map_err(|e| fail("write", e))?;
+    drop(file);
+    if let Ok(old) = fs::read(dest) {
+        // Best effort: a backup that cannot be made must not stop the save.
+        if serde_json::from_slice::<serde::de::IgnoredAny>(&old).is_ok() {
+            let _ = write_whole(&beside(".bak"), &old);
+        }
+    }
+    fs::rename(&part, dest).map_err(|e| fail("replace", e))
+}
+
 async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
@@ -44,6 +72,17 @@ pub async fn write_text<R: Runtime>(
 ) -> Result<(), String> {
     let dest = resolve(&app, &path)?;
     blocking(move || write_whole(&dest, text.as_bytes())).await
+}
+
+/// Write one of the reader's own files. See src/lib/keptFile.ts.
+#[tauri::command]
+pub async fn write_kept<R: Runtime>(
+    app: AppHandle<R>,
+    path: String,
+    text: String,
+) -> Result<(), String> {
+    let dest = resolve(&app, &path)?;
+    blocking(move || write_kept_file(&dest, text.as_bytes())).await
 }
 
 /// Fetch a URL straight into a file under app-data.
@@ -134,6 +173,24 @@ mod tests {
         write_whole(&file, b"second").unwrap();
         assert_eq!(fs::read(&file).unwrap(), b"second");
         assert_eq!(fs::read_dir(file.parent().unwrap()).unwrap().count(), 1);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn keeps_the_last_good_file_and_never_a_damaged_one() {
+        let dir = std::env::temp_dir().join(format!("riwaq-kept-{}", uuid::Uuid::new_v4()));
+        let file = dir.join("library.json");
+        let bak = dir.join("library.json.bak");
+        write_kept_file(&file, b"[1]").unwrap();
+        assert!(!bak.exists());
+        write_kept_file(&file, b"[2]").unwrap();
+        assert_eq!(fs::read(&bak).unwrap(), b"[1]");
+        // Cut short by something else: the backup outlives the next save.
+        fs::write(&file, b"[2").unwrap();
+        write_kept_file(&file, b"[3]").unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"[3]");
+        assert_eq!(fs::read(&bak).unwrap(), b"[1]");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
         fs::remove_dir_all(&dir).unwrap();
     }
 }
