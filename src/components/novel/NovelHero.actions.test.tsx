@@ -54,7 +54,6 @@ function render(
       <I18nProvider locale={locale}>
         <NovelHero
           theme={THEMES.dark}
-          novelUrl="https://example.test/novel"
           layout="mobile"
           novel={NOVEL}
           sourceName="Source"

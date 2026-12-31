@@ -3,7 +3,6 @@ import {
   lazy,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -65,7 +64,6 @@ import {
 import { readAloud, stopReadAloud } from "./readAloud/controller";
 import { EdgeConsentDialog } from "./readAloud/EdgeConsentDialog";
 import { startMediaControls } from "./readAloud/mediaControls";
-import { flyClose } from "./lib/bookFlight";
 import { showFirstFrame } from "./lib/bootReveal";
 import { wasRestored } from "./store/session";
 import { ReadAloudLayer } from "./readAloud/ReadAloudLayer";
@@ -900,30 +898,6 @@ function App() {
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Going back out of a book closes it into its cover, on whichever page that
-  // was. Before paint, so the page is never seen changing first.
-  const openKey = readerBookId ?? streaming?.novelUrl ?? null;
-  const leaving = useRef<{ key: string; paper: string } | null>(null);
-  useLayoutEffect(() => {
-    const was = leaving.current;
-    if (
-      was &&
-      openKey === null &&
-      nav.move === "pop" &&
-      base.screen !== "settings"
-    ) {
-      void flyClose(was.key, was.paper);
-    }
-  }, [openKey]);
-  useLayoutEffect(() => {
-    leaving.current = openKey
-      ? {
-          key: openKey,
-          paper: streaming ? (streamBar?.bg ?? theme.bg) : readerTheme.bg,
-        }
-      : null;
-  });
 
   // Back out of the reader by popping history — returns to wherever the book
   // was opened from (shelf, search, a novel detail…). The reader-location
