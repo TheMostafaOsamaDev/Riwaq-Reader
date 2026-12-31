@@ -23,6 +23,7 @@ vi.mock("@tauri-apps/plugin-fs", () => ({
     files[p] = d;
   },
   rename: async (from: string, to: string) => {
+    if (!(from in files)) throw new Error("ENOENT");
     files[to] = files[from];
     delete files[from];
   },
@@ -127,6 +128,20 @@ describe.each(CASES)("%s", (_, path, good, save) => {
     expect(set()).toHaveLength(1);
     expect(files[set()[0]]).toBe(cut);
   });
+});
+
+it("sets a damaged library aside once when two places read it", async () => {
+  files[INDEX] = library.slice(0, -4);
+  const [, , added] = await Promise.all([
+    getEntry("a"),
+    getEntry("b"),
+    appendIndexEntry(entry("new")),
+  ]);
+  expect(added.id).toBe("new");
+  expect((await getEntry("new"))?.id).toBe("new");
+  expect(Object.keys(files).filter((p) => p.includes("damaged"))).toHaveLength(
+    1,
+  );
 });
 
 it("does not seed new shelves over ones that only the backup has", async () => {

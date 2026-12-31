@@ -33,9 +33,30 @@ function parsed<T>(text: string, parse: (raw: unknown) => T | null): T | null {
   }
 }
 
+/** Reads and writes of one file take turns. Two reads at launch would both
+ *  find a damaged file and both set it aside: the second failed, or took away
+ *  the good file saved in between. */
+const turns = new Map<string, Promise<unknown>>();
+function inTurn<T>(path: string, fn: () => Promise<T>): Promise<T> {
+  const run = (turns.get(path) ?? Promise.resolve()).then(fn);
+  const tail = run.catch(() => undefined);
+  turns.set(path, tail);
+  void tail.then(() => {
+    if (turns.get(path) === tail) turns.delete(path);
+  });
+  return run;
+}
+
 /** The content, or null when there is none yet. `parse` returns null for
  *  JSON that is not this file. Rejects when the file could not be read. */
-export async function readKept<T>(
+export function readKept<T>(
+  path: string,
+  parse: (raw: unknown) => T | null,
+): Promise<T | null> {
+  return inTurn(path, () => readNow(path, parse));
+}
+
+async function readNow<T>(
   path: string,
   parse: (raw: unknown) => T | null,
 ): Promise<T | null> {
@@ -64,8 +85,10 @@ export async function readKept<T>(
 }
 
 /** Replace the file whole, keeping the last good one as its backup. */
-export async function writeKept(path: string, value: unknown): Promise<void> {
+export function writeKept(path: string, value: unknown): Promise<void> {
   const text = JSON.stringify(value, null, 2);
-  if (inApp()) await invoke("write_kept", { path, text });
-  else await writeTextFile(path, text, { baseDir: BASE });
+  return inTurn(path, async () => {
+    if (inApp()) await invoke("write_kept", { path, text });
+    else await writeTextFile(path, text, { baseDir: BASE });
+  });
 }
