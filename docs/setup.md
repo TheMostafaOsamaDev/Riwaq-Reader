@@ -60,16 +60,18 @@ Riwaq isn't signed with an Apple Developer ID.
 
 ## Icons
 
+Every icon is drawn from `src-tauri/icons/source/phoenix.svg`. After changing it:
+
 ```bash
-pnpm tauri icon path/to/icon-1024.png
-./scripts/round-app-icons.sh
-./scripts/android-launcher-icon.sh
+python3 scripts/app-icons.py
 ```
 
-Always run both scripts as well. The first rounds the corners of the Linux,
-Windows and old-Android icons, which are shown exactly as drawn. The second gives
-the Android icon its padding: [here is why](./ANDROID.md#launcher-icon). Both draw
-from `src-tauri/icons/source/app-icon-light.png`.
+It needs `rsvg-convert` (`librsvg2-bin` on Debian, `librsvg` elsewhere) and
+Pillow. It also writes the README icons, the store icons and the paths the app
+draws its logo from.
+
+Don't run `pnpm tauri icon`: it draws the same full square for every platform.
+The script's header says what each one needs.
 
 ## Problems
 

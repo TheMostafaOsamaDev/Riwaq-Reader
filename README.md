@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="docs/assets/app-icon.webp" width="96" alt="Riwaq"/>
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/assets/app-icon-dark.webp"/>
+<img src="docs/assets/app-icon.webp" width="128" alt="Riwaq"/>
+</picture>
 
 # رواق · Riwaq
 

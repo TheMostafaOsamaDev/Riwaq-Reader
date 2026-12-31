@@ -159,17 +159,9 @@ cream, `values/ic_launcher_background.xml`) and a foreground layer
 only shows the central 72dp and only guarantees the middle 66dp circle — the rest
 is headroom for the mask shape and for parallax.
 
-`pnpm tauri icon` scales the source across the whole 108dp canvas, which leaves no
-headroom at all, so every mask clips the phoenix's wingtips. After running it,
-rebuild the foreground with its own padding:
-
-```bash
-./scripts/android-launcher-icon.sh
-```
-
-The script needs ImageMagick (`brew install imagemagick`). The legacy pre-API-26
-`ic_launcher.png` is drawn unmasked, so `./scripts/round-app-icons.sh` rounds it
-together with the desktop icons.
+`scripts/app-icons.py` draws the foreground with that headroom, along with the
+pre-API-26 `ic_launcher.png` and the status bar icon. See
+[Icons](./setup.md#icons).
 
 ## Permissions
 

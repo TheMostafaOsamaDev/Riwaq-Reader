@@ -18,7 +18,7 @@ describe("the in-app phoenix", () => {
     ["body", PHOENIX_BODY],
     ["gold", PHOENIX_GOLD],
   ])("%s is one well-formed path", (_name, d) => {
-    expect(d).toMatch(/^(M\d+ \d+l[-\d. ]+z)+$/);
+    expect(d).toMatch(/^(M[\d. ]+[LC][\d. LC]+Z)+$/);
   });
 });
 
