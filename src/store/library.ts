@@ -39,7 +39,7 @@ import {
   sanitizeReaderTheme,
 } from "../styles/readerThemes";
 import type { BookFormat } from "./bookFormat";
-import { parseEpubFromSource } from "../epub/parser";
+import { parseEpubFromSource, readEpubCover } from "../epub/parser";
 import { openNativeZip } from "../epub/zipSource";
 import { writeImageManifest } from "./epubImages";
 import { readKept, writeKept } from "../lib/keptFile";
@@ -1363,49 +1363,53 @@ export async function readImageFile(): Promise<{
 }
 
 /**
- * Re-parse the book's stored EPUB and extract a cover. Used to backfill
- * covers on books that were imported by an older parser version that missed
- * them. Silent no-op if the EPUB wasn't saved (pre-0.2 books).
+ * Look in the book's stored EPUB for a cover. Used to backfill covers on
+ * books that were imported by an older parser version that missed them.
+ * Silent no-op if the EPUB wasn't saved (pre-0.2 books).
  *
- * Reads through the native zip source rather than pulling the archive into
- * memory — `backfillMissingCovers` calls this for every cover-less book after
- * each `listBooks()`, so on a shelf holding a few large books the old
- * read-it-all approach cost hundreds of MB per library render.
+ * `backfillMissingCovers` calls this for every cover-less book at each launch,
+ * and opening a book waits for the index lock. So the looking is done outside
+ * it, and reads no chapters: it used to parse the whole book while holding the
+ * lock, and a long novel kept every book from opening until it was done.
  *
  * Returns the updated index entry, or null if nothing could be done.
  */
-export async function rescanCover(id: string): Promise<BookIndexEntry | null> {
-  return withIndexLock(async () => {
-    const dir = bookDir(id);
-    const epubPath = `${dir}/book.epub`;
-    if (!(await exists(epubPath, { baseDir: BASE }))) return null;
+export async function rescanCover(
+  id: string,
+  /** For the backfill: leave a cover the reader has picked meanwhile. */
+  onlyIfMissing = false,
+): Promise<BookIndexEntry | null> {
+  const dir = bookDir(id);
+  const epubPath = `${dir}/book.epub`;
+  if (!(await exists(epubPath, { baseDir: BASE }))) return null;
 
-    const src = await openNativeZip(epubPath, newStagingToken());
-    let coverFile: string;
-    try {
-      const { cover } = await parseEpubFromSource(src, id);
-      if (!cover) return null;
-      coverFile = `cover.${cover.extension}`;
+  const src = await openNativeZip(epubPath, newStagingToken());
+  try {
+    const cover = await readEpubCover(src);
+    if (!cover) return null;
+    const coverFile = `cover.${cover.extension}`;
+
+    return await withIndexLock(async () => {
+      const idx = await readIndex();
+      // Before anything is written: the book may have been deleted meanwhile.
+      const entry = idx.books.find((b) => b.id === id);
+      if (!entry || (onlyIfMissing && entry.coverFile)) return null;
       const [ok] = await src.extract([
         { entry: cover.entry, dest: `${dir}/${coverFile}` },
       ]);
       if (!ok) return null;
-    } finally {
-      src.dispose();
-    }
-
-    const idx = await readIndex();
-    const entry = idx.books.find((b) => b.id === id);
-    if (!entry) return null;
-    await discardSupersededCover(id, entry.coverFile, coverFile);
-    entry.coverFile = coverFile;
-    entry.thumbFile = (await writeCoverThumb(id, coverFile)) ?? undefined;
-    // Bump addedAt-cachebust-friend so the webview re-fetches. We keep the
-    // original addedAt for sorting, but append a coverBust tag in the URL.
-    (entry as BookIndexEntry & { coverBust?: number }).coverBust = Date.now();
-    await writeIndex(idx);
-    return entry;
-  });
+      await discardSupersededCover(id, entry.coverFile, coverFile);
+      entry.coverFile = coverFile;
+      entry.thumbFile = (await writeCoverThumb(id, coverFile)) ?? undefined;
+      // Bump addedAt-cachebust-friend so the webview re-fetches. We keep the
+      // original addedAt for sorting, but append a coverBust tag in the URL.
+      (entry as BookIndexEntry & { coverBust?: number }).coverBust = Date.now();
+      await writeIndex(idx);
+      return entry;
+    });
+  } finally {
+    src.dispose();
+  }
 }
 
 /** Remove a cover file the book has stopped pointing at.
@@ -1488,7 +1492,7 @@ async function backfillMissingCovers(entries: BookIndexEntry[]): Promise<void> {
     if (coverSought.has(entry.id)) continue;
     coverSought.add(entry.id);
     try {
-      await rescanCover(entry.id);
+      await rescanCover(entry.id, true);
     } catch {
       // best-effort — one bad book shouldn't block the rest
     }
