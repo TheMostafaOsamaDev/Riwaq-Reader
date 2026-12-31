@@ -1,128 +1,62 @@
-# Offline novels + download queue
+# Offline novels and the download queue
 
-How a source-backed library entry stores its data on disk, what's
-available offline, and how chapter downloads are queued and tracked.
+## What is saved
 
-## Storage layout
-
-For each source-backed library entry (`kind: "source"`):
+A novel in the library is an entry with `kind: "source"`:
 
 ```
-$APPDATA/riwaq/books/<entry-id>/
-├── source.json                  novel metadata + volume index + per-
-│                                chapter flags (downloadedAt, readAt)
-├── cover.<ext>                  downloaded cover (asset:// URL via
-│                                coverSrcFor / convertFileSrc)
-├── state.json                   reading position + highlights (shared
-│                                with EPUB entries)
-└── chapters/                    one folder per downloaded chapter;
-    └── 00001/                   absent folder = not yet downloaded
-        ├── content.json         { id, lines, fetchedAt }
-        ├── img-001.<ext>        inline images, referenced from
-        ├── img-002.<ext>        content.json by basename
-        └── …
+riwaq/books/<entry-id>/
+├── source.json               details, volumes, chapter list, and marks per chapter
+├── cover.<ext>
+├── state.json                highlights
+└── chapters/<chapter-id>/    only for downloaded chapters
+    ├── content.json          the text, with pictures named by file
+    └── img-001.<ext>
 ```
 
-`source.json` is the canonical chapter LISTING; `chapters/<id>/content.json`
-holds the body of one chapter. The listing is small (a few KB even
-for novels with thousands of chapters) and is always available
-offline once `Add to library` lands. Chapter bodies are downloaded
-on demand.
-
-Chapter content's image lines store **basenames** (e.g.
-`"img-001.webp"`), not absolute paths. The reader resolves them to
-`asset://` URLs at render time via
-`chapterImageSrc(entryId, chapterId, basename)`. That keeps the
-persisted shape device-independent and survives Tauri's per-OS
-AppData differences.
-
-## What's offline-available
-
-|  | Without downloading any chapter | After downloading chapters |
+| | Not downloaded | Downloaded |
 |---|---|---|
-| Library card (cover, title, author) | ✓ | ✓ |
-| Novel detail page (synopsis, meta, volumes accordion, chapter titles) | ✓ | ✓ |
-| Chapter content (text) | — (streams from source if online) | ✓ |
-| Inline images in chapters | — | ✓ |
-| Read-state dimming | ✓ (flag travels in source.json) | ✓ |
-| Chapter search (when source supports it) | only when online | only when online |
+| Library card, novel page, chapter list, read marks | works offline | works offline |
+| Chapter text and pictures | needs the network | works offline |
+| Searching inside the novel | needs the network | needs the network |
 
-The reader (`SourceStreamReader`) is **local-first**: if a chapter
-has been downloaded, it reads from `chapters/<id>/content.json`.
-Otherwise it falls back to `source.getChapterContent(url)` — the
-chapter is still readable as long as the user is online.
+- The reader looks for a downloaded chapter first and then asks the site.
+- `content.json` stores a picture's file name, never a full path, because the
+  data folder differs between systems.
+- Refreshing a novel keeps its download and read marks by matching chapter URLs.
+  Chapter ids can change between visits.
 
-## Per-chapter download flow
+## The queue
 
-```
-NovelDetailView's volumes accordion
-  └─ ChapterDownloadButton (icon at end of each chapter row)
-        click → downloadQueue.enqueue({ entryId, chapterId, … })
-        click on a queued job → downloadQueue.cancel(jobId)
+`src/store/downloadQueue.ts` runs three kinds of job: chapter downloads, "Save as
+offline book", and fetching the cover of a newly added novel.
 
-downloadQueue (module-scoped, 2 workers)
-  └─ worker picks the next queued job
-        ├─ downloadChapter(entryId, chapterId)
-        │     ├─ readSnapshot(entryId)             # find the URL
-        │     ├─ source.getChapterContent(stub)    # fetch lines
-        │     ├─ host.fetchBytes(imgUrl) × N       # download images
-        │     ├─ rewrite image lines → basenames
-        │     ├─ writeChapterContent(entryId, id, lines, imgFiles)
-        │     └─ markChapterDownloaded(entryId, id)
-        └─ job.status = "done"
+Downloading a chapter:
 
-DownloadQueueView (library header → download icon)
-  └─ subscribes to the queue; shows active + recent jobs with
-     progress bars and cancel buttons.
-```
+1. The extension returns the chapter's lines.
+2. Rust saves each picture straight to disk.
+3. The text is written, and then the chapter is marked in `source.json`.
 
-The queue keeps **only one** in-flight or queued entry per
-(entryId, chapterId) — clicking the download icon twice doesn't
-enqueue twice. Re-downloads (e.g., a completed job that the user
-wants to refresh) get a new job; the old terminal entry stays in
-the "Recent" section until it ages out (50-job cap).
+How it behaves:
 
-## Read-state dimming
+- Two downloads run at once by default. Settings allows one to five.
+- A failed download is tried up to three times if the error looks temporary.
+- The same chapter is never queued twice.
+- Cancelling a running job lets its current request finish and drops the result.
+- The queue is saved to `downloadQueue.json`. After a restart, unfinished jobs
+  become **interrupted** and wait for Retry, so that a launch never starts a lot
+  of downloads by itself.
+- Changing many jobs at once goes through `batch()`, to redraw only once.
 
-A chapter is marked **read** when one of these happens in the
-reader for a library-backed novel:
+## In the background
 
-- The user navigates **away from** the chapter (next or previous).
-- The user's scroll position lands on the **last paragraph**.
+On Android, `store/backgroundTasks.ts` keeps a foreground service running while
+there is work, and the page itself is kept awake
+([why](../PERFORMANCE.md)). Swiping the app away stops downloads. Android also
+allows about six hours a day of this in the background.
 
-Both call `markChapterRead(entryId, chapterId)`, which patches
-`source.json` (idempotent — a second mark is a no-op). The volumes
-accordion in `NovelDetailView` lowers opacity + greys the row when
-`readAt` is set.
+## Read marks
 
-Pure streaming sessions (Store-side detail view, no library entry)
-don't persist this — once the user adds the novel to their library,
-new reads start dimming. Older reads (before the entry existed)
-aren't backfilled.
-
-## "Download range" repurposed
-
-`DownloadRangeDialog` no longer builds a separate EPUB library entry
-from a chapter range. Instead it **enqueues** every chapter in the
-range into the existing source-backed entry's download queue.
-Already-downloaded chapters in the range are skipped automatically.
-
-The dialog reads the chapter listing from `source.json` first
-(offline), falling back to a `source.getNovel` fetch if the entry
-predates the snapshot-on-import path.
-
-## Migration
-
-Source-backed entries imported **before** this change have no
-`source.json` on disk — only the `BookIndexEntry` in `library.json`.
-When the user re-opens the detail view, `NovelDetailView` does a
-fresh `source.getNovel` and writes the snapshot. Subsequent opens
-are offline. The user doesn't see anything different beyond a brief
-fetch on the first reopen.
-
-`addNovelToLibrary` itself is now also "idempotent + refresh": if
-the entry already exists, the function refreshes its snapshot from
-the source (picking up newly published chapters) and reuses the
-existing id, cover, and per-chapter flags. The snapshot writer
-preserves `downloadedAt` / `readAt` by URL-matching against the
-prior snapshot, so a re-fetch doesn't wipe download or read state.
+A chapter is marked read when the reader leaves it or reaches its last paragraph.
+This is stored in `source.json`, so it starts only once the novel is in the
+library.

@@ -8,12 +8,11 @@
 // the DOM, and settles are handed to the compositor (see animate.ts). React
 // only mounts and unmounts the sheet.
 //
-// Behaviour is the spec's: docs/superpowers/specs/2026-11-04-native-feel-
-// sheets-design.md. Who owns a touch is gesture.ts; the numbers are
-// physics.ts; the DOM events are input.ts. The release velocity and the
-// coast after an "expand, then keep scrolling" swipe are the reader's own
-// (reader/scroll), so a list moved by the sheet decelerates exactly like the
-// native one beside it.
+// Behaviour is described in docs/features/bottom-sheets.md. Who owns a touch
+// is gesture.ts; the numbers are physics.ts; the DOM events are input.ts. The
+// release velocity and the coast after an "expand, then keep scrolling" swipe
+// are the reader's own (reader/scroll), so a list moved by the sheet
+// decelerates exactly like the native one beside it.
 
 import { canScrollY } from "../../lib/scrollable";
 import { stayedPut } from "../../reader/gestureAxis";

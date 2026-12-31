@@ -1,53 +1,36 @@
-# Store feature
+# The Store
 
-The **Store** is the in-app browser for source-backed novel sites. It
-lets the user browse a site's homepage, search it, read a novel's
-detail page, stream chapters inline, or import a chapter range as an
-EPUB into the library.
+The Store browses novel websites. People can search one site or all of them, read
+a chapter online, or add a novel to the library and download it.
+
+Riwaq contains no code for any particular site. Each site is an **extension**,
+kept in [Riwaq-Extensions](https://github.com/TheMostafaOsamaDev/Riwaq-Extensions)
+and installed by the user. Fix a broken site there; it needs no app release.
+
+- [`extensions.md`](./extensions.md): the Source interface, installing and loading
+  extensions, how they reach the network
+- [`offline-and-queue.md`](./offline-and-queue.md): what is saved for a novel, the
+  download queue, read marks
 
 ## Where things live
 
-```
-src/
-├── components/
-│   ├── Store.tsx                  # tab shell — switches Sources / Source-home / Detail / Reader
-│   ├── SourcesListView.tsx        # one card per installed source
-│   ├── SourceHomeView.tsx         # one source's homepage + search (type, Enter, results grid)
-│   ├── searchPaging.ts            # search-result pagination: merge/dedupe cards, pick which body to show
-│   ├── novel/                     # one novel — NovelHero, NovelAbout, ChapterSearch,
-│   │                              #   VolumesAccordion, ChapterRow
-│   ├── SourceStreamReader.tsx     # streaming inline reader (no import needed)
-│   ├── NovelCard.tsx              # cover-art card with thumbnail/full fallback
-│   └── DownloadRangeDialog.tsx    # "download chapters X to Y" picker
-├── sources/
-│   ├── types.ts                   # Source interface + shared shapes
-│   ├── host.ts                    # SourceHost bridge to the Rust scraper
-│   ├── registry.ts                # static registry of built-in extensions
-│   ├── importer.ts                # scrape → EPUB → library pipeline
-│   ├── images.ts                  # thumbnail derivation + missing-cover detection
-│   └── extensions/
-│       ├── kolnovel.ts            # kolnovel.com (free.kolnovel.com redirects here)
-│       ├── kolnovel-pro.ts        # kolnovel.com "Pro" — HTML-first chapters, PDF fallback
-│       ├── kolnovel-theme.ts      # DOM parsers shared by kolnovel.ts and kolnovel-pro.ts
-│       └── cenele.ts              # cenele.com (فضاء الروايات)
-└── src-tauri/src/sources.rs       # source_fetch / source_fetch_bytes /
-                                   # source_render_and_extract Tauri commands
-```
+| Path | What |
+|---|---|
+| `src/components/Store.tsx` | The Store's pages |
+| `src/components/ExtensionsView.tsx`, `extensions/` | The extensions manager and repositories |
+| `src/components/SourceHomeView.tsx` | One site: its home page and search |
+| `src/components/search/`, `src/sources/globalSearch.ts` | Searching every site at once |
+| `src/components/novel/` | A novel's page: details, volumes, chapters |
+| `src/components/SourceStreamReader.tsx` | Reading chapters, online or downloaded |
+| `src/components/downloads/`, `downloadChapters/` | The downloads page and the chapter picker |
+| `src/extensions/` | Repositories, install, storage, loading |
+| `src/sources/` | The interface, the registry, and the host given to extensions |
+| `src/store/sourceLibrary.ts` | A saved novel on disk |
+| `src/store/downloadQueue.ts` | The queue |
+| `src-tauri/src/sources.rs`, `downloads.rs` | Requests and saving pictures |
 
-## Files in this folder
+Home pages and novels are kept in memory for five minutes
+(`sources/sessionCache.ts`), so going back doesn't load the site again.
 
-- [`sources.md`](./sources.md) — how the Source interface works,
-  including the required `search` method and the optional capability
-  (`searchChapters`), and how the store UI adapts to which ones a
-  source declares.
-- [`offline-and-queue.md`](./offline-and-queue.md) — how source-backed
-  library entries persist their snapshot, what's offline-available,
-  the per-chapter download flow, the download queue, and read-state
-  dimming.
-- [`importer.md`](./importer.md) — the original scrape → EPUB pipeline
-  (now legacy; new downloads go through the queue, not this).
-- [`kolnovel.md`](./kolnovel.md) — selector + behavior notes for the
-  KolNovel extension.
-- [`cenele.md`](./cenele.md) — selector + behavior notes for the Cenele
-  extension, including AJAX flows, nonce extraction, and the anti-
-  piracy decoy stripping in chapter bodies.
+"Save as offline book" (`store/storeConversion.ts`) turns a saved novel into one
+EPUB, or one per volume.

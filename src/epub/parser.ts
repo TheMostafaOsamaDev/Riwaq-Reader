@@ -69,13 +69,7 @@ export async function parseEpubFromSource(
   id: string,
   opts: ParseOptions = {},
 ): Promise<ParsedEpub> {
-  const opfPath = await readOpfPath(src);
-  const opfText = await readZipText(src, opfPath);
-
-  const opf = new DOMParser().parseFromString(opfText, "application/xml");
-  throwIfParserError(opf, "OPF");
-
-  const basePath = dirname(opfPath);
+  const { opf, basePath } = await readOpf(src);
 
   // Empty (not "Untitled"/"Unknown author") — a blank title/author persists
   // as "" so the display-time fallback (`common.untitled`/
@@ -184,12 +178,31 @@ export async function parseEpubFromSource(
   };
 }
 
+/** Only the cover, for a book already in the library: no chapter is read, so
+ *  a 2000-chapter novel costs what a short one does. */
+export async function readEpubCover(
+  src: ZipSource,
+): Promise<EpubCoverRef | undefined> {
+  const { opf, basePath } = await readOpf(src);
+  return readCover(src, basePath, opf, buildManifest(opf));
+}
+
 // ── internals ──────────────────────────────────────────────────────────────
 
 interface ManifestItem {
   href: string;
   mediaType: string;
   properties: string;
+}
+
+async function readOpf(
+  src: ZipSource,
+): Promise<{ opf: Document; basePath: string }> {
+  const opfPath = await readOpfPath(src);
+  const opfText = await readZipText(src, opfPath);
+  const opf = new DOMParser().parseFromString(opfText, "application/xml");
+  throwIfParserError(opf, "OPF");
+  return { opf, basePath: dirname(opfPath) };
 }
 
 async function readOpfPath(src: ZipSource): Promise<string> {

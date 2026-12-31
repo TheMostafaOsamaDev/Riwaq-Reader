@@ -21,8 +21,6 @@ import {
   readTextFile,
   remove,
   stat,
-  writeFile,
-  writeTextFile,
 } from "@tauri-apps/plugin-fs";
 import { open } from "@tauri-apps/plugin-dialog";
 import { appDataDir, join } from "@tauri-apps/api/path";
@@ -41,9 +39,10 @@ import {
   sanitizeReaderTheme,
 } from "../styles/readerThemes";
 import type { BookFormat } from "./bookFormat";
-import { parseEpubFromSource } from "../epub/parser";
+import { parseEpubFromSource, readEpubCover } from "../epub/parser";
 import { openNativeZip } from "../epub/zipSource";
 import { writeImageManifest } from "./epubImages";
+import { readKept, writeKept } from "../lib/keptFile";
 import { writeText } from "../lib/writeText";
 import { BOOKS, bookDir, INDEX, ROOT, STAGING } from "./paths";
 import { migrateLegacyRoot } from "./legacyRoot";
@@ -56,6 +55,7 @@ import {
   renameStaged,
   stageImportFile,
   cancelStage,
+  writeBytes,
   writeBytesChunked,
   type StageProgress,
 } from "./nativeStaging";
@@ -281,23 +281,16 @@ export function ensureRoot(): Promise<void> {
 
 async function readIndex(): Promise<LibraryFile> {
   await ensureRoot();
-  if (!(await exists(INDEX, { baseDir: BASE }))) {
-    return { version: 1, books: [] };
-  }
-  try {
-    const raw = await readTextFile(INDEX, { baseDir: BASE });
-    const parsed = JSON.parse(raw);
-    if (parsed && Array.isArray(parsed.books))
-      return { version: 1, books: parsed.books };
-    return { version: 1, books: [] };
-  } catch {
-    return { version: 1, books: [] };
-  }
+  const books = await readKept(INDEX, (raw) => {
+    const list = (raw as LibraryFile | null)?.books;
+    return Array.isArray(list) ? list : null;
+  });
+  return { version: 1, books: books ?? [] };
 }
 
 async function writeIndex(idx: LibraryFile) {
   await ensureRoot();
-  await writeText(INDEX, JSON.stringify(idx, null, 2));
+  await writeKept(INDEX, idx);
 }
 
 async function readBookJson(id: string): Promise<EpubBook> {
@@ -316,8 +309,10 @@ async function readBookJson(id: string): Promise<EpubBook> {
  * at all. If you add a field to `BookState`, add it here too.
  */
 async function readState(id: string): Promise<BookState> {
-  const path = `${bookDir(id)}/state.json`;
-  if (!(await exists(path, { baseDir: BASE }))) {
+  const parsed = await readKept<any>(`${bookDir(id)}/state.json`, (raw) =>
+    raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null,
+  );
+  if (!parsed) {
     return {
       bookId: id,
       currentChapter: 0,
@@ -326,63 +321,51 @@ async function readState(id: string): Promise<BookState> {
       highlights: [],
     };
   }
-  try {
-    const raw = await readTextFile(path, { baseDir: BASE });
-    const parsed = JSON.parse(raw);
-    return {
-      bookId: id,
-      currentChapter:
-        typeof parsed.currentChapter === "number" ? parsed.currentChapter : 0,
-      paragraphIndex:
-        typeof parsed.paragraphIndex === "number" ? parsed.paragraphIndex : 0,
-      paragraphOffset:
-        typeof parsed.paragraphOffset === "number" ? parsed.paragraphOffset : 0,
-      currentPage:
-        typeof parsed.currentPage === "number" ? parsed.currentPage : undefined,
-      pageOffset:
-        typeof parsed.pageOffset === "number" ? parsed.pageOffset : undefined,
-      fixedAnchor:
-        parsed.fixedAnchor && typeof parsed.fixedAnchor.blockId === "string"
-          ? {
-              blockId: parsed.fixedAnchor.blockId,
-              frac: Number(parsed.fixedAnchor.frac) || 0,
-            }
-          : undefined,
-      // Validated rather than copied: anything else on disk (an older
-      // format, a hand-edited file) reads as "no preference", which is the
-      // pages default.
-      readingMode:
-        parsed.readingMode === "flow" || parsed.readingMode === "pages"
-          ? parsed.readingMode
-          : undefined,
-      // Validated like the rest: a number in the range the zoom control can
-      // produce, or nothing.
-      fixedZoom:
-        typeof parsed.fixedZoom === "number" &&
-        parsed.fixedZoom >= ZOOM_MIN &&
-        parsed.fixedZoom <= ZOOM_MAX
-          ? parsed.fixedZoom
-          : undefined,
-      // Only a valid {category, theme} survives; anything else (older save,
-      // hand edit, a theme removed in a later build) reads as "no preference"
-      // so the reader seeds it from the app appearance on open. Absent stays
-      // absent — sanitizeReaderTheme would otherwise invent a default and make
-      // every pre-feature book look like it had explicitly chosen one.
-      readerTheme:
-        parsed.readerTheme && typeof parsed.readerTheme === "object"
-          ? sanitizeReaderTheme(parsed.readerTheme)
-          : undefined,
-      highlights: Array.isArray(parsed.highlights) ? parsed.highlights : [],
-    };
-  } catch {
-    return {
-      bookId: id,
-      currentChapter: 0,
-      paragraphIndex: 0,
-      paragraphOffset: 0,
-      highlights: [],
-    };
-  }
+  return {
+    bookId: id,
+    currentChapter:
+      typeof parsed.currentChapter === "number" ? parsed.currentChapter : 0,
+    paragraphIndex:
+      typeof parsed.paragraphIndex === "number" ? parsed.paragraphIndex : 0,
+    paragraphOffset:
+      typeof parsed.paragraphOffset === "number" ? parsed.paragraphOffset : 0,
+    currentPage:
+      typeof parsed.currentPage === "number" ? parsed.currentPage : undefined,
+    pageOffset:
+      typeof parsed.pageOffset === "number" ? parsed.pageOffset : undefined,
+    fixedAnchor:
+      parsed.fixedAnchor && typeof parsed.fixedAnchor.blockId === "string"
+        ? {
+            blockId: parsed.fixedAnchor.blockId,
+            frac: Number(parsed.fixedAnchor.frac) || 0,
+          }
+        : undefined,
+    // Validated rather than copied: anything else on disk (an older
+    // format, a hand-edited file) reads as "no preference", which is the
+    // pages default.
+    readingMode:
+      parsed.readingMode === "flow" || parsed.readingMode === "pages"
+        ? parsed.readingMode
+        : undefined,
+    // Validated like the rest: a number in the range the zoom control can
+    // produce, or nothing.
+    fixedZoom:
+      typeof parsed.fixedZoom === "number" &&
+      parsed.fixedZoom >= ZOOM_MIN &&
+      parsed.fixedZoom <= ZOOM_MAX
+        ? parsed.fixedZoom
+        : undefined,
+    // Only a valid {category, theme} survives; anything else (older save,
+    // hand edit, a theme removed in a later build) reads as "no preference"
+    // so the reader seeds it from the app appearance on open. Absent stays
+    // absent — sanitizeReaderTheme would otherwise invent a default and make
+    // every pre-feature book look like it had explicitly chosen one.
+    readerTheme:
+      parsed.readerTheme && typeof parsed.readerTheme === "object"
+        ? sanitizeReaderTheme(parsed.readerTheme)
+        : undefined,
+    highlights: Array.isArray(parsed.highlights) ? parsed.highlights : [],
+  };
 }
 
 /**
@@ -409,8 +392,7 @@ function withStateLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
 }
 
 async function writeState(state: BookState) {
-  const path = `${bookDir(state.bookId)}/state.json`;
-  await writeText(path, JSON.stringify(state, null, 2));
+  await writeKept(`${bookDir(state.bookId)}/state.json`, state);
 }
 
 // ── public API ────────────────────────────────────────────────────────────
@@ -1021,9 +1003,8 @@ async function commitEpubAt(
     });
 
     report?.phase("write");
-    await writeTextFile(`${dir}/book.json`, JSON.stringify(book), {
-      baseDir: BASE,
-    });
+    // The whole book's text: the fs plugin's write froze a phone for seconds.
+    await writeText(`${dir}/book.json`, JSON.stringify(book));
     await writeInitialState(id);
 
     // In-flow images stay in the archive. Record where each one lives and
@@ -1382,49 +1363,53 @@ export async function readImageFile(): Promise<{
 }
 
 /**
- * Re-parse the book's stored EPUB and extract a cover. Used to backfill
- * covers on books that were imported by an older parser version that missed
- * them. Silent no-op if the EPUB wasn't saved (pre-0.2 books).
+ * Look in the book's stored EPUB for a cover. Used to backfill covers on
+ * books that were imported by an older parser version that missed them.
+ * Silent no-op if the EPUB wasn't saved (pre-0.2 books).
  *
- * Reads through the native zip source rather than pulling the archive into
- * memory — `backfillMissingCovers` calls this for every cover-less book after
- * each `listBooks()`, so on a shelf holding a few large books the old
- * read-it-all approach cost hundreds of MB per library render.
+ * `backfillMissingCovers` calls this for every cover-less book at each launch,
+ * and opening a book waits for the index lock. So the looking is done outside
+ * it, and reads no chapters: it used to parse the whole book while holding the
+ * lock, and a long novel kept every book from opening until it was done.
  *
  * Returns the updated index entry, or null if nothing could be done.
  */
-export async function rescanCover(id: string): Promise<BookIndexEntry | null> {
-  return withIndexLock(async () => {
-    const dir = bookDir(id);
-    const epubPath = `${dir}/book.epub`;
-    if (!(await exists(epubPath, { baseDir: BASE }))) return null;
+export async function rescanCover(
+  id: string,
+  /** For the backfill: leave a cover the reader has picked meanwhile. */
+  onlyIfMissing = false,
+): Promise<BookIndexEntry | null> {
+  const dir = bookDir(id);
+  const epubPath = `${dir}/book.epub`;
+  if (!(await exists(epubPath, { baseDir: BASE }))) return null;
 
-    const src = await openNativeZip(epubPath, newStagingToken());
-    let coverFile: string;
-    try {
-      const { cover } = await parseEpubFromSource(src, id);
-      if (!cover) return null;
-      coverFile = `cover.${cover.extension}`;
+  const src = await openNativeZip(epubPath, newStagingToken());
+  try {
+    const cover = await readEpubCover(src);
+    if (!cover) return null;
+    const coverFile = `cover.${cover.extension}`;
+
+    return await withIndexLock(async () => {
+      const idx = await readIndex();
+      // Before anything is written: the book may have been deleted meanwhile.
+      const entry = idx.books.find((b) => b.id === id);
+      if (!entry || (onlyIfMissing && entry.coverFile)) return null;
       const [ok] = await src.extract([
         { entry: cover.entry, dest: `${dir}/${coverFile}` },
       ]);
       if (!ok) return null;
-    } finally {
-      src.dispose();
-    }
-
-    const idx = await readIndex();
-    const entry = idx.books.find((b) => b.id === id);
-    if (!entry) return null;
-    await discardSupersededCover(id, entry.coverFile, coverFile);
-    entry.coverFile = coverFile;
-    entry.thumbFile = (await writeCoverThumb(id, coverFile)) ?? undefined;
-    // Bump addedAt-cachebust-friend so the webview re-fetches. We keep the
-    // original addedAt for sorting, but append a coverBust tag in the URL.
-    (entry as BookIndexEntry & { coverBust?: number }).coverBust = Date.now();
-    await writeIndex(idx);
-    return entry;
-  });
+      await discardSupersededCover(id, entry.coverFile, coverFile);
+      entry.coverFile = coverFile;
+      entry.thumbFile = (await writeCoverThumb(id, coverFile)) ?? undefined;
+      // Bump addedAt-cachebust-friend so the webview re-fetches. We keep the
+      // original addedAt for sorting, but append a coverBust tag in the URL.
+      (entry as BookIndexEntry & { coverBust?: number }).coverBust = Date.now();
+      await writeIndex(idx);
+      return entry;
+    });
+  } finally {
+    src.dispose();
+  }
 }
 
 /** Remove a cover file the book has stopped pointing at.
@@ -1477,7 +1462,7 @@ export async function setCoverFromFile(
     const coverFile = `cover.${safeExt}`;
 
     const dir = bookDir(id);
-    await writeFile(`${dir}/${coverFile}`, bytes, { baseDir: BASE });
+    await writeBytes(`${dir}/${coverFile}`, bytes);
 
     const idx = await readIndex();
     const entry = idx.books.find((b) => b.id === id);
@@ -1507,7 +1492,7 @@ async function backfillMissingCovers(entries: BookIndexEntry[]): Promise<void> {
     if (coverSought.has(entry.id)) continue;
     coverSought.add(entry.id);
     try {
-      await rescanCover(entry.id);
+      await rescanCover(entry.id, true);
     } catch {
       // best-effort — one bad book shouldn't block the rest
     }

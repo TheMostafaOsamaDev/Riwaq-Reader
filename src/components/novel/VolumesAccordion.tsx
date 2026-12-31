@@ -9,7 +9,7 @@ import { useI18n } from "../../i18n/useI18n";
 import { Icon } from "../Icon";
 import { AnimatedDialog } from "../AnimatedDialog";
 import { ConfirmDialog } from "../ConfirmDialog";
-import { Toast, type ToastMessage } from "../Toast";
+import { showNotice } from "../../store/notices";
 import { ActionsMenu } from "../ActionsMenu";
 import {
   deleteChaptersWithQueue,
@@ -266,37 +266,13 @@ export function VolumesAccordion({
     onChapterFlagsChange(buildFlagMap(snap));
   }, [libraryEntryId, onChapterFlagsChange]);
 
-  // Toast + per-row delete plumbing. Reused by the bulk delete affordances
-  // (volume / read-downloads) landing in later tasks.
-  const [toast, setToast] = useState<ToastMessage | null>(null);
-  const toastIdRef = useRef(0);
-  const showToast = useCallback(
-    (
-      kind: ToastMessage["kind"],
-      text: string,
-      action?: ToastMessage["action"],
-    ) => {
-      toastIdRef.current += 1;
-      setToast({ id: toastIdRef.current, kind, text, action });
-    },
-    [],
-  );
-  // Stable, like closeVolumeMenu above and for the same reason. Toast's
-  // auto-dismiss effect lists onDismiss in its deps, so an inline arrow
-  // restarted the 3.5s timer on every parent re-render — and this
-  // component re-renders on every queue emission, roughly 25 per
-  // chapter (one per image). Deleting chapter 5 while chapter 7
-  // downloaded pinned the toast, and its stale "Re-download chapter 5"
-  // button, for the whole remaining download.
-  const dismissToast = useCallback(() => setToast(null), []);
-
   /** One row's delete, end to end: run it, refresh the flags, report
    *  what actually happened.
    *
    *  Every exit reports something. deleteChapterDownloads ends in a
    *  writeTextFile, which throws when the disk is full — the state a
    *  user deleting downloads is most likely to be in. Left uncaught
-   *  that was an unhandled rejection with no toast, no error, and a row
+   *  that was an unhandled rejection with no message, no error, and a row
    *  still showing a ✓ over content that is already gone. */
   const deleteOneChapter = useCallback(
     (chapterId: number) => {
@@ -314,40 +290,47 @@ export function VolumesAccordion({
           // "Deleted X" regardless of it means a chapter the snapshot
           // never listed reads as freed disk that was never freed.
           if (res.removed.length === 0) {
-            showToast("warn", tr("downloads.delete.nothingRemoved", { title }));
+            showNotice({
+              tone: "warn",
+              title: tr("downloads.delete.nothingRemoved", { title }),
+            });
             return;
           }
-          showToast(
-            "info",
-            tr(
+          showNotice({
+            tone: "removed",
+            title: tr(
               res.cancelledRunning.length > 0
                 ? "downloads.delete.deletedAndCancelled"
                 : "downloads.delete.deleted",
               { title },
             ),
-            {
-              label: tr("downloads.delete.redownload"),
-              onClick: () => {
-                void (async () => {
-                  const { enqueue } = await import("../../store/downloadQueue");
-                  if (!chapter) return;
-                  enqueue({
-                    libraryEntryId,
-                    chapterId,
-                    novelTitle: novel.title,
-                    chapterTitle: chapter.title,
-                  });
-                })();
+            actions: [
+              {
+                label: tr("downloads.delete.redownload"),
+                onClick: () => {
+                  void (async () => {
+                    const { enqueue } = await import(
+                      "../../store/downloadQueue"
+                    );
+                    if (!chapter) return;
+                    enqueue({
+                      libraryEntryId,
+                      chapterId,
+                      novelTitle: novel.title,
+                      chapterTitle: chapter.title,
+                    });
+                  })();
+                },
               },
-            },
-          );
+            ],
+          });
         } catch (e) {
-          showToast(
-            "error",
-            tr("downloads.delete.failed", {
+          showNotice({
+            tone: "error",
+            title: tr("downloads.delete.failed", {
               error: e instanceof Error ? e.message : String(e),
             }),
-          );
+          });
         } finally {
           // Either way: a throw can land after some directories were
           // already swept, so the rows have to be rebuilt from disk
@@ -356,7 +339,7 @@ export function VolumesAccordion({
         }
       })();
     },
-    [refreshFlags, showToast, tr, novel, libraryEntryId],
+    [refreshFlags, tr, novel, libraryEntryId],
   );
 
   // Volume-header overflow menu ("⋯"): delete read downloads / delete all
@@ -430,7 +413,7 @@ export function VolumesAccordion({
    *
    *  A 950-chapter volume is 950 sequential remove() IPC round-trips
    *  with the entry lock held — minutes on Android. Without this the
-   *  only feedback was a toast at the very end. */
+   *  only feedback was a message at the very end. */
   const [deleteProgress, setDeleteProgress] = useState<{
     done: number;
     total: number;
@@ -450,8 +433,7 @@ export function VolumesAccordion({
 
   // Selection state is declared here, ahead of runBulkDelete: runBulkDelete
   // calls exitSelection at the end, and a `const` arrow declared below it
-  // would be a used-before-declaration error. Library.tsx hoists showToast
-  // for the same reason.
+  // would be a used-before-declaration error.
   //
   // Selection lives in the parent, not in the rows: `ChapterRow` is
   // memoized because the parent re-renders on every download-queue tick,
@@ -521,27 +503,27 @@ export function VolumesAccordion({
           ids,
           (done, total) => setDeleteProgress({ done, total }),
         );
-        showToast(
-          "info",
-          tr(
+        showNotice({
+          tone: "removed",
+          title: tr(
             res.removed.length === 1
               ? "downloads.delete.deletedCountOne"
               : "downloads.delete.deletedCountOther",
             { n: res.removed.length },
           ),
-        );
+        });
         exitSelection();
       } catch (e) {
         // The selection deliberately survives a failure: it is the
         // user's only record of what they were trying to delete, and
         // rebuilding it by hand over a 950-row volume is worse than
-        // leaving the mode open behind an error toast.
-        showToast(
-          "error",
-          tr("downloads.delete.failed", {
+        // leaving the mode open behind an error notice.
+        showNotice({
+          tone: "error",
+          title: tr("downloads.delete.failed", {
             error: e instanceof Error ? e.message : String(e),
           }),
-        );
+        });
       } finally {
         deletingRef.current = false;
         setDeleting(false);
@@ -549,7 +531,7 @@ export function VolumesAccordion({
         void refreshFlags();
       }
     },
-    [libraryEntryId, refreshFlags, showToast, tr, exitSelection],
+    [libraryEntryId, refreshFlags, tr, exitSelection],
   );
 
   // Per-volume "download all" — enqueues every not-yet-downloaded chapter in
@@ -1386,7 +1368,6 @@ export function VolumesAccordion({
           />
         )}
       </AnimatedDialog>
-      <Toast theme={theme} toast={toast} onDismiss={dismissToast} />
     </div>
   );
 }

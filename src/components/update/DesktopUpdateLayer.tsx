@@ -32,7 +32,7 @@ import {
   IconBadge,
   ProgressBar,
   progressText,
-  UpdateToast,
+  useUpdateNotice,
   useDialogKeys,
 } from "./parts";
 import { dialogCard } from "../../styles/surfaces";
@@ -117,6 +117,14 @@ export function DesktopUpdateLayer({ theme }: { theme: Theme }) {
   const { tr, dir } = useI18n();
   const s = useDesktopUpdate();
   const v = s.offer?.version ?? "";
+  useUpdateNotice({
+    kind: s.toast,
+    seq: s.toastSeq,
+    version: v,
+    onShow: showNotes,
+    onUndo: undoSkip,
+    onDismiss: dismissToast,
+  });
   const manual = s.offer?.channel === "manual";
   const onClose = useCallback(() => closeDialog(), []);
 
@@ -277,15 +285,6 @@ export function DesktopUpdateLayer({ theme }: { theme: Theme }) {
           {tr("update.failDesktop")}
         </p>
       </Frame>
-      <UpdateToast
-        theme={theme}
-        kind={s.toast}
-        seq={s.toastSeq}
-        version={v}
-        onShow={showNotes}
-        onUndo={undoSkip}
-        onDismiss={dismissToast}
-      />
     </>
   );
 }

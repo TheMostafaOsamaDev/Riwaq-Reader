@@ -26,7 +26,6 @@ import android.view.Window
 import android.webkit.JavascriptInterface
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -382,23 +381,7 @@ class MainActivity : TauriActivity() {
             resources.getColor(R.color.riwaq_launch_bg, theme),
         )
 
-    /** Whether the reading theme is one of the dark pair, and so which phoenix
-     *  the launch window draws.
-     *
-     *  Read, not derived. `setBarAppearance` is handed the frontend's own
-     *  `isDarkTheme()` answer on every theme change and stashes it here, so
-     *  this is the theme the app will open in rather than a second opinion
-     *  about it.
-     *
-     *  Luminance is the fallback for a first-ever launch only, where nothing
-     *  has been stashed yet. */
-    private fun launchIsDark(background: Int): Boolean =
-        launchPrefs().getBoolean(
-            KEY_LAUNCH_DARK,
-            ColorUtils.calculateLuminance(background) < 0.5,
-        )
-
-    /** The launch window: the reading theme's colour with the phoenix centred
+    /** The launch window: the reading theme's colour with the app icon centred
      *  on it. index.html keeps the page see-through until the library is
      *  drawn, so this is what the screen shows until then.
      *
@@ -410,27 +393,26 @@ class MainActivity : TauriActivity() {
      *  is why it reads as "blank" rather than as a flash: what disappears is
      *  the icon.
      *
-     *  Drawing the mark here closes that, because this window is what fills
+     *  Drawing the icon here closes that, because this window is what fills
      *  the screen for exactly that stretch.
+     *
+     *  The whole icon, on its own cream tile, not the bare phoenix. That came
+     *  in cream and in ink, and the choice could disagree with the colour
+     *  behind it: over a light PDF page in a dark app the bars are the app's
+     *  and the colour is the page's, and the next start drew cream on white.
      *
      *  Falls back to the plain colour if the drawable cannot be loaded: a
      *  launch window is not worth risking a crash over. */
     private fun launchWindowDrawable(): Drawable {
         val background = launchBackgroundColor()
         return try {
-            val markRes =
-                if (launchIsDark(background)) {
-                    R.drawable.boot_mark_cream
-                } else {
-                    R.drawable.boot_mark_ink
-                }
-            val mark = resources.getDrawable(markRes, theme)
+            val icon = resources.getDrawable(R.drawable.boot_icon, theme)
             val density = resources.displayMetrics.density
-            LayerDrawable(arrayOf(ColorDrawable(background), mark)).apply {
+            LayerDrawable(arrayOf(ColorDrawable(background), icon)).apply {
                 setLayerSize(
                     1,
-                    (MARK_WIDTH_DP * density).toInt(),
-                    (MARK_HEIGHT_DP * density).toInt(),
+                    (ICON_DP * density).toInt(),
+                    (ICON_DP * density).toInt(),
                 )
                 setLayerGravity(1, Gravity.CENTER)
             }
@@ -442,7 +424,7 @@ class MainActivity : TauriActivity() {
 
     /** Repaint the window in the reading theme, so the frames between the
      *  splash screen and the webview's first paint are the app's own colour —
-     *  and now its own mark. */
+     *  and carry its icon. */
     private fun applyRememberedLaunchBackground() {
         window.setBackgroundDrawable(launchWindowDrawable())
     }
@@ -453,7 +435,7 @@ class MainActivity : TauriActivity() {
      *  colouring the window alone does nothing.
      *
      *  TRANSPARENT rather than the theme colour, now that the window below
-     *  carries the phoenix: an opaque webview would hide it for precisely the
+     *  carries the icon: an opaque webview would hide it for precisely the
      *  stretch it exists to cover. The page is see-through until its first
      *  render (data-boot-wait in index.html) and opaque from then on. */
     override fun onWebViewCreate(webView: android.webkit.WebView) {
@@ -628,7 +610,6 @@ class MainActivity : TauriActivity() {
          *  about the in-app theme, before any JS has run. */
         private const val LAUNCH_PREFS = "riwaq.launch"
         private const val KEY_LAUNCH_BACKGROUND = "windowBackground"
-        private const val KEY_LAUNCH_DARK = "windowIsDark"
 
         /** How long the left picture stays behind the WebView on a return.
          *  The page was back over it well inside 400ms in every measured
@@ -644,9 +625,8 @@ class MainActivity : TauriActivity() {
         private const val AWAKE_DELAY_MS = 3000L
         private const val STORE_DELAY_MS = 300L
 
-        /** The mark's size on the launch window, in dp. */
-        private const val MARK_WIDTH_DP = 104f
-        private const val MARK_HEIGHT_DP = 112f
+        /** The icon's size on the launch window, in dp. */
+        private const val ICON_DP = 112f
 
         /** Set the status- and navigation-bar icon appearance to match
          *  the in-app reading theme, which is independent of the OS
@@ -677,10 +657,6 @@ class MainActivity : TauriActivity() {
                 .getSharedPreferences(LAUNCH_PREFS, Context.MODE_PRIVATE)
                 .edit()
                 .putInt(KEY_LAUNCH_BACKGROUND, backgroundColor)
-                // `lightIcons` IS "this theme is dark" — light icons are what a
-                // dark background needs. Stashed so the next cold launch can
-                // pick the right phoenix without guessing from the colour.
-                .putBoolean(KEY_LAUNCH_DARK, lightIcons)
                 .apply()
 
             activity.runOnUiThread {

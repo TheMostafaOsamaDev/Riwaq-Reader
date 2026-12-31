@@ -5,14 +5,10 @@
 // books/<id>/ plus a book.json descriptor, an optional cover, and a library
 // index entry. Pages are rendered lazily at read time, never held in memory.
 
-import {
-  BaseDirectory,
-  mkdir,
-  writeFile,
-  writeTextFile,
-} from "@tauri-apps/plugin-fs";
+import { BaseDirectory, mkdir } from "@tauri-apps/plugin-fs";
 import type { TocEntry } from "../types/reader";
-import { renameStaged, writeBytesChunked } from "./nativeStaging";
+import { writeText } from "../lib/writeText";
+import { renameStaged, writeBytes, writeBytesChunked } from "./nativeStaging";
 import { writeCoverThumb } from "./coverThumb";
 import {
   appendIndexEntry,
@@ -78,9 +74,7 @@ export async function commitPdfBook(
     pageCount: opts.pageCount,
     outline: opts.outline,
   };
-  await writeTextFile(`${dir}/book.json`, JSON.stringify(book), {
-    baseDir: BASE,
-  });
+  await writeText(`${dir}/book.json`, JSON.stringify(book));
   await writeInitialState(id);
 
   return appendIndexEntry({
@@ -115,12 +109,12 @@ export async function commitDocxBook(opts: {
   const id = newFixedId("docx");
   const dir = bookDir(id);
   await mkdir(dir, { baseDir: BASE, recursive: true });
-  await writeTextFile(`${dir}/content.html`, opts.html, { baseDir: BASE });
+  await writeText(`${dir}/content.html`, opts.html);
 
   if (opts.images.length > 0) {
     await mkdir(`${dir}/images`, { baseDir: BASE, recursive: true });
     for (const img of opts.images) {
-      await writeFile(`${dir}/${img.href}`, img.bytes, { baseDir: BASE });
+      await writeBytes(`${dir}/${img.href}`, img.bytes);
     }
   }
 
@@ -134,9 +128,7 @@ export async function commitDocxBook(opts: {
     dir: opts.dir,
     outline: opts.outline,
   };
-  await writeTextFile(`${dir}/book.json`, JSON.stringify(book), {
-    baseDir: BASE,
-  });
+  await writeText(`${dir}/book.json`, JSON.stringify(book));
   await writeInitialState(id);
 
   return appendIndexEntry({
@@ -164,9 +156,7 @@ async function writeCover(
 ): Promise<{ coverFile?: string; thumbFile?: string }> {
   if (!cover) return {};
   const coverFile = `cover.${cover.ext}`;
-  await writeFile(`${bookDir(id)}/${coverFile}`, cover.bytes, {
-    baseDir: BASE,
-  });
+  await writeBytes(`${bookDir(id)}/${coverFile}`, cover.bytes);
   // Null when the webview can't encode WebP — coverSrcFor then falls back to
   // the original, exactly as for a book imported before thumbnails existed.
   const thumbFile = (await writeCoverThumb(id, coverFile)) ?? undefined;

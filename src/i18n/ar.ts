@@ -4,6 +4,7 @@ import type { Messages } from "./index";
 // is a compile-time error. Keep key order in sync with en.ts for readability.
 export const ar: Messages = {
   "common.close": "إغلاق",
+  "notice.more": "+{n} أخرى",
   "common.cancel": "إلغاء",
   "common.back": "رجوع",
   "common.retry": "إعادة المحاولة",

@@ -3,12 +3,8 @@
 // wrapper (load/seed/save + CRUD). Deleting a shelf also strips its id from
 // every book via library.removeShelfFromAllBooks.
 
-import {
-  BaseDirectory,
-  exists,
-  readTextFile,
-  writeTextFile,
-} from "@tauri-apps/plugin-fs";
+import { BaseDirectory, exists } from "@tauri-apps/plugin-fs";
+import { readKept, writeKept } from "../lib/keptFile";
 import { makeTr, type Locale } from "../i18n";
 import {
   appendShelf,
@@ -44,20 +40,16 @@ function makeShelfId(): string {
 }
 
 async function read(): Promise<Shelf[]> {
-  try {
-    const raw = await readTextFile(FILE, { baseDir: BASE });
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed?.shelves) ? (parsed.shelves as Shelf[]) : [];
-  } catch {
-    return [];
-  }
+  const shelves = await readKept(FILE, (raw) => {
+    const list = (raw as { shelves?: Shelf[] } | null)?.shelves;
+    return Array.isArray(list) ? list : null;
+  });
+  return shelves ?? [];
 }
 
 async function write(shelves: Shelf[]): Promise<void> {
   await ensureRoot();
-  await writeTextFile(FILE, JSON.stringify({ shelves }, null, 2), {
-    baseDir: BASE,
-  });
+  await writeKept(FILE, { shelves });
 }
 
 /** Load shelves. On the very first run (file absent) seed a "To read"
@@ -68,7 +60,10 @@ export async function listShelves(): Promise<Shelf[]> {
   // probe reports "no shelves file", which seeds the defaults and then
   // overwrites the real one the migration brings in.
   await migrateLegacyRoot();
-  if (!(await exists(FILE, { baseDir: BASE }))) {
+  const there =
+    (await exists(FILE, { baseDir: BASE })) ||
+    (await exists(`${FILE}.bak`, { baseDir: BASE }));
+  if (!there) {
     const tr = makeTr(currentUiLocale());
     const seeded = buildDefaultShelves(
       [tr("shelves.defaultToRead")],

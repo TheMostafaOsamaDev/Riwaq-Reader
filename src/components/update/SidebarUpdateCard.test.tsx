@@ -31,6 +31,7 @@ import { RELEASES_PAGE_URL } from "../../store/updates";
 import { THEMES } from "../../styles/tokens";
 import { LibrarySidebar } from "../LibrarySidebar";
 import { DesktopSettingsUpdateCard } from "./DesktopSettingsUpdateCard";
+import { NoticeHost } from "../notices/NoticeHost";
 import { DesktopUpdateLayer } from "./DesktopUpdateLayer";
 import { SidebarUpdateCard } from "./SidebarUpdateCard";
 
@@ -82,6 +83,7 @@ async function mount(locale: Locale = "en") {
         />
         <DesktopSettingsUpdateCard theme={theme} />
         <DesktopUpdateLayer theme={theme} />
+        <NoticeHost theme={theme} layout="desktop" />
       </I18nProvider>,
     );
   });

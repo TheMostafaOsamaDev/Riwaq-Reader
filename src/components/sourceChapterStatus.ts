@@ -22,6 +22,8 @@ export function chapterOverlay(
   currentChapter: number,
   /** How many content items the chapter on screen has. */
   itemCount: number,
+  /** Its content has arrived, even if there turned out to be none. */
+  loaded: boolean,
   /** Chapter indices with a fetch in flight. */
   inFlight: ReadonlySet<number>,
   /** Fetch failures, by chapter index. */
@@ -34,5 +36,8 @@ export function chapterOverlay(
   // An in-flight retry outranks the error it is retrying.
   if (inFlight.has(currentChapter)) return { kind: "loading" };
   if (error !== undefined) return { kind: "error", message: error };
-  return { kind: "none" };
+  // Not fetched yet, and the fetch has not started either: it starts from an
+  // effect, after the first paint. Saying "none" there showed the empty page
+  // for a moment, its end-of-chapter card right under the header.
+  return { kind: loaded ? "none" : "loading" };
 }

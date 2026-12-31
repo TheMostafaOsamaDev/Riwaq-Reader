@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="docs/assets/app-icon.webp" width="96" alt="Riwaq"/>
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/assets/app-icon-dark.webp"/>
+<img src="docs/assets/app-icon.webp" width="128" alt="Riwaq"/>
+</picture>
 
 # رواق · Riwaq
 
@@ -362,6 +365,7 @@ use `adb reverse tcp:1420 tcp:1420` on an emulator.
 [`CONTRIBUTING.md`](CONTRIBUTING.md) covers the conventions worth knowing before the first
 PR. More detail lives in [`docs/`](docs/): [`setup.md`](docs/setup.md) for toolchains and
 bundling, [`architecture.md`](docs/architecture.md) for module boundaries and data flow,
+[`design-system.md`](docs/design-system.md) for themes, fonts and motion,
 [`ANDROID.md`](docs/ANDROID.md) for the Android specifics,
 [`store-feature/`](docs/store-feature/README.md) for how source extensions work, and
 [`maintenance.md`](docs/maintenance.md) for the periodic housekeeping.

@@ -3,7 +3,6 @@ import {
   lazy,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -28,13 +27,14 @@ import { useDropOverlayState } from "./store/dropOverlay";
 import { DesktopReader } from "./components/DesktopReader";
 import { DropOverlay } from "./components/DropOverlay";
 import { ImportProgress } from "./components/ImportProgress";
-import { BackgroundImportToast } from "./components/BackgroundImportToast";
+import { BackgroundImportNotice } from "./components/notices/BackgroundImportNotice";
+import { NoticeHost } from "./components/notices/NoticeHost";
 import { ImportSheet } from "./components/importSheet/ImportSheet";
 import { Library } from "./components/library/Library";
 import { Lightbox } from "./components/Lightbox";
 import { MobileReader } from "./components/MobileReader";
 import { LazyViewFallback } from "./components/LazyViewFallback";
-import { DELAY_MS, LoadingRing, usePresence } from "./components/LoadingRing";
+import { LoadingRing } from "./components/LoadingRing";
 import { ReaderErrorBoundary } from "./components/ReaderErrorBoundary";
 import { ReaderFallback } from "./components/ReaderFallback";
 import { SettingsPage } from "./components/SettingsPage";
@@ -56,7 +56,6 @@ import { startReadingTracker, useReadingTarget } from "./profile/tracker";
 import { close as closeLightbox, useLightbox } from "./store/lightbox";
 import {
   useNav,
-  getState,
   goReader,
   goSettings,
   goSettingsCategory,
@@ -66,7 +65,6 @@ import {
 import { readAloud, stopReadAloud } from "./readAloud/controller";
 import { EdgeConsentDialog } from "./readAloud/EdgeConsentDialog";
 import { startMediaControls } from "./readAloud/mediaControls";
-import { type Flight, FLIGHT_MS, flyClose, flyOpen } from "./lib/bookFlight";
 import { showFirstFrame } from "./lib/bootReveal";
 import { wasRestored } from "./store/session";
 import { ReadAloudLayer } from "./readAloud/ReadAloudLayer";
@@ -95,6 +93,7 @@ import {
   type Highlight,
   type PdfHighlightAnchor,
 } from "./store/library";
+import { createPositionSaver } from "./store/positionSaver";
 import { MOTION, setReduceMotionOverride } from "./styles/motion";
 import { installOverlayScrollbar } from "./styles/overlayScrollbar";
 import type { HighlightColor } from "./styles/tokens";
@@ -120,7 +119,7 @@ import { detectLocale, DIR_FOR, makeTr } from "./i18n";
 import { useUpdateCheck } from "./hooks/useUpdateCheck";
 import { DesktopUpdateLayer } from "./components/update/DesktopUpdateLayer";
 import { ManualUpdateBanner, UpdatePill } from "./components/update/UpdatePill";
-import { UpdateSheet, UpdateToasts } from "./components/update/UpdateSheet";
+import { UpdateNotices, UpdateSheet } from "./components/update/UpdateSheet";
 import {
   configure as configureAndroidUpdate,
   loadChannel as loadAndroidChannel,
@@ -293,25 +292,6 @@ function App() {
   const [loading, setLoading] = useState(false);
   /** The title of the book being opened, for the loading ring. */
   const [loadingTitle, setLoadingTitle] = useState<string | undefined>();
-  // Kept a moment after the book is ready, so the ring dissolves over the
-  // reader instead of cutting to it (LoadingRing).
-  const openingRing = usePresence(loading);
-  // The book growing out of its cover, while it does (lib/bookFlight). Its
-  // paper is then the surface the ring sits on and the swap happens under.
-  const flight = useRef<Flight | null>(null);
-  const [flying, setFlying] = useState(false);
-  const paperRef = useRef("");
-  const takeOff = (key: string, paper: string) => {
-    flight.current?.lift();
-    flight.current = flyOpen(key, paper);
-    setFlying(flight.current !== null);
-    return flight.current;
-  };
-  const touchDown = () => {
-    flight.current?.lift();
-    flight.current = null;
-    setFlying(false);
-  };
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadedFixed, setLoadedFixed] = useState<LoadedFixed | null>(null);
@@ -338,15 +318,8 @@ function App() {
   // novel detail page. Rendered as an overlay so the Library (with the open
   // novel detail) stays mounted underneath; Back closes it and returns there.
   const openStream = useCallback(
-    async (sourceId: string, novelUrl: string, chapterId?: number) => {
-      const up = takeOff(novelUrl, paperRef.current);
-      await up?.landed;
+    (sourceId: string, novelUrl: string, chapterId?: number) => {
       openOverlay({ kind: "stream", sourceId, novelUrl, chapterId });
-      if (up) {
-        window.setTimeout(() => {
-          if (flight.current === up) touchDown();
-        }, 60);
-      }
     },
     [],
   );
@@ -444,7 +417,6 @@ function App() {
   const themePref = t.theme;
   const themeKey = resolveTheme(themePref, prefersDark);
   const theme = THEMES[themeKey];
-  paperRef.current = theme.bg;
 
   // ── reader theme (per book, independent of the app appearance above) ──
   // Each open book carries its own reader theme in BookState. Absent (a book
@@ -740,9 +712,6 @@ function App() {
   const openBook = useCallback(
     async (id: string) => {
       cancelReveal.current?.();
-      if (getState().snapshot.base.screen !== "reader") {
-        takeOff(id, paperRef.current);
-      }
       setLoading(true);
       setLoadingTitle(undefined);
       setError(null);
@@ -816,8 +785,6 @@ function App() {
         }
         const epub = isFixed ? null : await loadBook(id);
         await marked;
-        // Nothing changes underneath until the paper covers it.
-        await flight.current?.landed;
         if (flow) {
           setFlowDocxId(id);
           const { book, state } = flow;
@@ -859,7 +826,6 @@ function App() {
         const reveal = () => {
           cancelReveal.current?.();
           setLoading(false);
-          touchDown();
         };
         let frame = requestAnimationFrame(() => {
           frame = requestAnimationFrame(reveal);
@@ -873,7 +839,6 @@ function App() {
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
         setLoading(false);
-        touchDown();
       }
     },
     [tr],
@@ -936,66 +901,46 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Going back out of a book closes it into its cover, on whichever page that
-  // was. Before paint, so the page is never seen changing first.
-  const openKey = readerBookId ?? streaming?.novelUrl ?? null;
-  const leaving = useRef<{ key: string; paper: string } | null>(null);
-  useLayoutEffect(() => {
-    const was = leaving.current;
-    if (
-      was &&
-      openKey === null &&
-      nav.move === "pop" &&
-      base.screen !== "settings"
-    ) {
-      void flyClose(was.key, was.paper);
-    }
-  }, [openKey]);
-  useLayoutEffect(() => {
-    leaving.current = openKey
-      ? {
-          key: openKey,
-          paper: streaming ? (streamBar?.bg ?? theme.bg) : readerTheme.bg,
-        }
-      : null;
-  });
-
   // Back out of the reader by popping history — returns to wherever the book
   // was opened from (shelf, search, a novel detail…). The reader-location
   // effect above clears the loaded book once the base leaves the reader.
   const closeBook = useCallback(() => back(), []);
 
-  const changeChapter = useCallback((order: number) => {
-    setLoaded((prev) => {
-      if (!prev) return prev;
-      const clamped = Math.max(
-        0,
-        Math.min(prev.book.chapters.length - 1, order),
-      );
-      void updateReadingPosition(
-        prev.book.id,
-        clamped,
-        prev.book.chapters.length,
-      );
-      // New chapter starts at the top — clear any pending paragraph save
-      // and reset the resume hint so the reader scrolls to paragraph 0.
-      if (paragraphSaveTimer.current) {
-        clearTimeout(paragraphSaveTimer.current);
-        paragraphSaveTimer.current = null;
-      }
-      return {
-        ...prev,
-        currentChapter: clamped,
-        resumeParagraph: 0,
-        resumeOffset: 0,
-      };
-    });
-  }, []);
+  // Where the open book's reader is, written once scrolling has been still for
+  // 600ms, or at once when the reader is going away. Each position carries its
+  // own book, so closing the book doesn't drop the one still waiting.
+  const positionSaver = useMemo(
+    () => createPositionSaver(updateParagraphPosition, 600),
+    [],
+  );
 
-  // Debounce paragraph saves so we don't hammer disk on every scroll event.
-  const paragraphSaveTimer = useRef<number | null>(null);
-  /** The save that timer is holding. */
-  const pendingParagraphSave = useRef<(() => void) | null>(null);
+  const changeChapter = useCallback(
+    (order: number) => {
+      setLoaded((prev) => {
+        if (!prev) return prev;
+        const clamped = Math.max(
+          0,
+          Math.min(prev.book.chapters.length - 1, order),
+        );
+        void updateReadingPosition(
+          prev.book.id,
+          clamped,
+          prev.book.chapters.length,
+        );
+        // New chapter starts at the top — drop any pending paragraph save
+        // and reset the resume hint so the reader scrolls to paragraph 0.
+        positionSaver.cancel();
+        return {
+          ...prev,
+          currentChapter: clamped,
+          resumeParagraph: 0,
+          resumeOffset: 0,
+        };
+      });
+    },
+    [positionSaver],
+  );
+
   // Where the reader is right now, ahead of the debounced save. A layout flip
   // mounts a fresh reader, and it has to start here — see the reseed below.
   // Stamped with the book, chapter and jump it was reported under: opening a
@@ -1011,39 +956,23 @@ function App() {
   } | null>(null);
   const loadedRef = useRef(loaded);
   loadedRef.current = loaded;
-  const onParagraphChange = useCallback((idx: number, offset?: number) => {
-    const l = loadedRef.current;
-    if (l) {
-      livePara.current = {
-        bookId: l.book.id,
-        chapter: l.currentChapter,
-        jumpNonce: l.jumpNonce,
-        idx,
-        off: offset ?? 0,
-      };
-    }
-    if (paragraphSaveTimer.current) clearTimeout(paragraphSaveTimer.current);
-    const save = () => {
-      if (paragraphSaveTimer.current) clearTimeout(paragraphSaveTimer.current);
-      paragraphSaveTimer.current = null;
-      setLoaded((prev) => {
-        if (!prev) return prev;
-        const off = offset ?? 0;
-        if (
-          prev.state.paragraphIndex === idx &&
-          (prev.state.paragraphOffset ?? 0) === off
-        )
-          return prev;
-        void updateParagraphPosition(prev.book.id, idx, off);
-        return {
-          ...prev,
-          state: { ...prev.state, paragraphIndex: idx, paragraphOffset: off },
+  const onParagraphChange = useCallback(
+    (bookId: string, idx: number, offset = 0, final = false) => {
+      const l = loadedRef.current;
+      if (l?.book.id === bookId) {
+        livePara.current = {
+          bookId,
+          chapter: l.currentChapter,
+          jumpNonce: l.jumpNonce,
+          idx,
+          off: offset,
         };
-      });
-    };
-    pendingParagraphSave.current = save;
-    paragraphSaveTimer.current = window.setTimeout(save, 600);
-  }, []);
+      }
+      positionSaver.schedule(bookId, idx, offset);
+      if (final) positionSaver.flush();
+    },
+    [positionSaver],
+  );
 
   // Position reports are taken only from the reader of the CURRENT layout.
   // A layout flip crossfades the two readers, and the outgoing one stays
@@ -1054,30 +983,30 @@ function App() {
   // the flip's render is judged by the layout it lands in.
   const isMobileRef = useRef(isMobile);
   isMobileRef.current = isMobile;
-  const reportFrom = useMemo(
-    () => ({
-      mobile: (idx: number, offset?: number) => {
-        if (isMobileRef.current) onParagraphChange(idx, offset);
-      },
-      desktop: (idx: number, offset?: number) => {
-        if (!isMobileRef.current) onParagraphChange(idx, offset);
-      },
-    }),
-    [onParagraphChange],
-  );
+  const reportingBookId = loaded?.book.id;
+  const reportFrom = useMemo(() => {
+    const report =
+      (fromMobile: boolean) =>
+      (idx: number, offset?: number, final?: boolean) => {
+        if (!reportingBookId || isMobileRef.current !== fromMobile) return;
+        onParagraphChange(reportingBookId, idx, offset, final);
+      };
+    return { mobile: report(true), desktop: report(false) };
+  }, [onParagraphChange, reportingBookId]);
 
   useEffect(() => {
-    // Hidden, the app may be ended before the timer runs: save now.
+    // Hidden or closing, the app may be ended before the timer runs: save now.
     const onHide = () => {
-      if (document.visibilityState !== "hidden") return;
-      if (paragraphSaveTimer.current) pendingParagraphSave.current?.();
+      if (document.visibilityState === "hidden") positionSaver.flush();
     };
     document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", positionSaver.flush);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
-      if (paragraphSaveTimer.current) clearTimeout(paragraphSaveTimer.current);
+      window.removeEventListener("pagehide", positionSaver.flush);
+      positionSaver.flush();
     };
-  }, []);
+  }, [positionSaver]);
 
   // Debounced persistence of fixed-page (PDF/DOCX) reading position + progress.
   const pageSaveTimer = useRef<number | null>(null);
@@ -1348,10 +1277,7 @@ function App() {
         h.chapter,
         loaded.book.chapters.length,
       );
-      if (paragraphSaveTimer.current) {
-        clearTimeout(paragraphSaveTimer.current);
-        paragraphSaveTimer.current = null;
-      }
+      positionSaver.cancel();
       setLoaded((prev) =>
         prev
           ? {
@@ -1369,7 +1295,7 @@ function App() {
           : prev,
       );
     },
-    [loaded],
+    [loaded, positionSaver],
   );
 
   // Read aloud moves the reader to the paragraph being spoken: the same
@@ -1448,10 +1374,7 @@ function App() {
                 />
               )}
             <UpdateSheet theme={theme} themeKey={themeKey} />
-            <UpdateToasts
-              theme={theme}
-              layout={isMobile ? "mobile" : "desktop"}
-            />
+            <UpdateNotices />
             {/* Install source unknown: the release-page link, as before. */}
             {update.info && (
               <ManualUpdateBanner
@@ -1469,7 +1392,7 @@ function App() {
           onClose={closeWhatsNew}
           layout={isMobile ? "mobile" : "desktop"}
         />
-        {openingRing.render && (
+        {loading && (
           // Opaque from the first frame: it covers the library → reader
           // cross-fade underneath. The ring itself waits 150ms, so a quick
           // open shows nothing but the page.
@@ -1477,12 +1400,10 @@ function App() {
             theme={theme}
             title={loadingTitle}
             label={tr("app.loadingBook")}
-            leaving={openingRing.leaving}
-            delayMs={flying ? FLIGHT_MS + DELAY_MS : undefined}
             surface={{
               position: "absolute",
               inset: 0,
-              background: flying ? "transparent" : theme.bg,
+              background: theme.bg,
               zIndex: Z.floating,
             }}
           />
@@ -1522,15 +1443,16 @@ function App() {
             pointerEvents: streaming ? "auto" : "none",
           }}
         >
+          {/* Opening cuts straight to the page: a cross-fade showed the
+              library's text through the book's. */}
           <AnimatedSwap
-            instant={flying}
+            instant={streaming !== null}
             viewKey={streaming ? "stream" : "none"}
           >
             {streaming ? (
               <ReaderErrorBoundary theme={theme} onBack={closeStream}>
                 <Suspense fallback={<LazyViewFallback background={theme.bg} />}>
                   <SourceStreamReader
-                    theme={theme}
                     themeKey={themeKey}
                     onStatusBar={setStreamBar}
                     t={t}
@@ -1761,10 +1683,12 @@ function App() {
         <EdgeConsentDialog theme={theme} />
         {/* Status for a book opened from outside (Open with, share, drop),
             on whatever screen is up — the import runs in the background. */}
-        <BackgroundImportToast
-          theme={theme}
+        <BackgroundImportNotice onOpenBook={(id) => void openBook(id)} />
+        {/* Every passing message, from any screen (store/notices.ts). In a
+            book it wears the book's theme, which can differ from the app's. */}
+        <NoticeHost
+          theme={readerForeground ? readerTheme : theme}
           layout={isMobile ? "mobile" : "desktop"}
-          onOpenBook={(id) => void openBook(id)}
         />
         {/* Adding books on the phone. Here rather than in the library, so the
             run's sheet outlives it. */}

@@ -289,7 +289,6 @@ export function PillScrollArrow({
         opacity: visible ? 1 : 0,
         pointerEvents: visible ? "auto" : "none",
         transition: "opacity 180ms ease",
-        boxShadow: `0 1px 4px ${theme.bg}`,
         flexShrink: 0,
       }}
     >

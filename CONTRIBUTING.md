@@ -5,7 +5,9 @@ few conventions that are not obvious from reading the code.
 
 Toolchain setup (Rust, Android SDK, platform packages) lives in
 [`docs/setup.md`](docs/setup.md). Module boundaries and data flow live in
-[`docs/architecture.md`](docs/architecture.md).
+[`docs/architecture.md`](docs/architecture.md). Colours, fonts, motion and
+right-to-left are in [`docs/design-system.md`](docs/design-system.md), and
+everything else is listed in [`docs/README.md`](docs/README.md).
 
 ## Getting set up
 
@@ -25,15 +27,15 @@ CI pins.
 pnpm check
 ```
 
-That is format, lint, typecheck, build and tests — the same four things CI
-runs, in the same order, so a green `pnpm check` means a green PR. Individually:
+That runs format, lint, typecheck, build, tests and a check of the release
+notes. CI runs all but the last, plus `cargo check`. Individually:
 
 | Command | What it does |
 | --- | --- |
 | `pnpm format` | Rewrites files to the house style (Biome) |
 | `pnpm lint` | Static checks beyond what the typechecker sees |
 | `pnpm build` | `tsc` then `vite build` — this is the typecheck |
-| `pnpm test` | Vitest, ~450 tests, about a second |
+| `pnpm test` | Vitest |
 
 Rust changes also want `cargo check --all-targets` inside `src-tauri/`.
 

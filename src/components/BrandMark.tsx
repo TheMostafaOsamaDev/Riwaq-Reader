@@ -3,15 +3,15 @@ import type { ThemeKey } from "../styles/tokens";
 import { PHOENIX_BODY, PHOENIX_GOLD, PHOENIX_VIEWBOX } from "./phoenixPaths";
 
 /** The phoenix's two colours in each theme, and the tile BrandMark sets it
- *  on. The pale and dark pairs are the ones the OS launcher icon uses. */
+ *  on. The same pairs as LIGHT and DARK in scripts/app-icons.py. */
 interface MarkColors {
   body: string;
   gold: string;
   tile: string;
 }
 
-const PALE: MarkColors = { body: "#44331d", gold: "#c4973f", tile: "#efe3bc" };
-const DARK: MarkColors = { body: "#e5d9c2", gold: "#bf923b", tile: "#181413" };
+const PALE: MarkColors = { body: "#3d2115", gold: "#c78629", tile: "#f7efd7" };
+const DARK: MarkColors = { body: "#f1e3c2", gold: "#e3ae4e", tile: "#2b1d14" };
 
 const MARK_COLORS: Record<ThemeKey, MarkColors> = {
   light: PALE,
@@ -71,7 +71,7 @@ export function BrandMark({
       }}
     >
       {/* The phoenix's share of the launcher icon's tile. */}
-      <Phoenix themeKey={themeKey} size={Math.round(size * 0.87)} />
+      <Phoenix themeKey={themeKey} size={Math.round(size * 0.82)} />
     </span>
   );
 }

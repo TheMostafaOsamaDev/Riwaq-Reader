@@ -8,7 +8,6 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
-  useMemo,
 } from "react";
 import type { Tr } from "../../i18n";
 import { useI18n } from "../../i18n/useI18n";
@@ -17,7 +16,7 @@ import { type Theme, TOUCH_TARGET_MIN } from "../../styles/tokens";
 import { Button } from "../Button";
 import { Icon, type IconProps } from "../Icon";
 import { Spinner } from "../Spinner";
-import { Toast, type ToastMessage } from "../Toast";
+import { showNotice, withdrawNotice } from "../../store/notices";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 
 /** Read by screen readers, never drawn. */
@@ -31,8 +30,6 @@ export const PILL_BOTTOM_PX = 91;
 /** Where the visible face's bottom edge lands: the hit area's spare height
  *  is split above and below the face. */
 export const PILL_FACE_BOTTOM_PX = PILL_BOTTOM_PX + (44 - PILL_FACE_HEIGHT) / 2;
-/** The update toasts sit level with the pill's visible bottom edge. */
-export const UPDATE_TOAST_BOTTOM = `calc(${PILL_FACE_BOTTOM_PX}px + var(--safe-bottom))`;
 
 export const VISUALLY_HIDDEN: CSSProperties = {
   position: "absolute",
@@ -183,66 +180,49 @@ export function useDialogKeys(
   useEscapeKey(open, onClose);
 }
 
+const UPDATE_NOTICE = "update";
+
 /** The "Later" and "Skip" confirmations, the same on both platforms; only
  *  where "Show" leads differs. Pass module-level (stable) callbacks. */
-export function UpdateToast({
-  theme,
+export function useUpdateNotice({
   kind,
   seq,
   version,
   onShow,
   onUndo,
   onDismiss,
-  bottom,
 }: {
-  theme: Theme;
   kind: ToastKind;
-  /** The store's toastSeq: a new value is a new toast, even of the same
+  /** The store's toastSeq: a new value is a new message, even of the same
    *  kind, and restarts its timer. */
   seq: number;
   version: string;
   onShow: () => void;
   onUndo: () => void;
   onDismiss: () => void;
-  bottom?: string;
-}) {
+}): void {
   const { tr } = useI18n();
-  // One object per toast shown: Toast restarts its timer on a new identity.
-  // seq is read only to key the memo.
-  const toast = useMemo<ToastMessage | null>(() => {
-    if (kind === "later") {
-      return {
-        id: seq,
-        kind: "info",
-        text: tr("update.toast.later"),
-        action: {
-          label: tr("update.toast.show"),
-          onClick: () => {
-            onDismiss();
-            onShow();
-          },
-        },
-      };
+  useEffect(() => {
+    if (kind === null) {
+      withdrawNotice(UPDATE_NOTICE);
+      return;
     }
-    if (kind === "skipped") {
-      return {
-        id: seq,
-        kind: "info",
-        text: tr("update.toast.skipped", { v: version }),
-        action: { label: tr("update.toast.undo"), onClick: onUndo },
-      };
-    }
-    return null;
+    showNotice({
+      key: UPDATE_NOTICE,
+      ...(kind === "later"
+        ? {
+            tone: "info",
+            title: tr("update.toast.later"),
+            actions: [{ label: tr("update.toast.show"), onClick: onShow }],
+          }
+        : {
+            tone: "removed",
+            title: tr("update.toast.skipped", { v: version }),
+            actions: [{ label: tr("update.toast.undo"), onClick: onUndo }],
+          }),
+      onClose: onDismiss,
+    });
   }, [kind, seq, version, tr, onShow, onUndo, onDismiss]);
-  return (
-    <Toast
-      theme={theme}
-      toast={toast}
-      onDismiss={onDismiss}
-      ttl={6000}
-      bottom={bottom}
-    />
-  );
 }
 
 /** Settings → About's update card, on both platforms: the icon, a title,

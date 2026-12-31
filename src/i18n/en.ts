@@ -4,6 +4,7 @@
 export const en = {
   // common (reused across surfaces)
   "common.close": "Close",
+  "notice.more": "+{n} more",
   "common.cancel": "Cancel",
   "common.back": "Back",
   "common.retry": "Retry",

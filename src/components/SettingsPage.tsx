@@ -20,7 +20,7 @@ import {
 } from "react";
 import { Icon } from "./Icon";
 import { BrandMark } from "./BrandMark";
-import { Toast, type ToastMessage } from "./Toast";
+import { showNotice } from "../store/notices";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { AnimatedDialog } from "./AnimatedDialog";
 import {
@@ -147,7 +147,6 @@ export function SettingsPage({
       : null;
   const query = settingsSearch.useSelect((s) => s.query);
   useEffect(() => () => settingsSearch.set({ query: "" }), []);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const trackReading = profile.useSelect((s) => s.data.track);
@@ -172,8 +171,8 @@ export function SettingsPage({
     };
   }, []);
 
-  const notify = (kind: ToastMessage["kind"], text: string) =>
-    setToast({ id: Date.now(), kind, text });
+  const notify = (tone: "success" | "error", title: string) =>
+    showNotice({ tone, title });
 
   const exportSettings = async () => {
     try {
@@ -185,7 +184,7 @@ export function SettingsPage({
       if (!path) return;
       const { writeTextFile } = await import("@tauri-apps/plugin-fs");
       await writeTextFile(path, JSON.stringify(t, null, 2));
-      notify("info", tr("settings.exportDone"));
+      notify("success", tr("settings.exportDone"));
     } catch (e) {
       console.error("settings export failed", e);
       notify("error", tr("settings.exportError"));
@@ -207,7 +206,7 @@ export function SettingsPage({
       if (!parsed || typeof parsed !== "object")
         throw new Error("not an object");
       applyTweaks(parsed);
-      notify("info", tr("settings.importDone"));
+      notify("success", tr("settings.importDone"));
     } catch (e) {
       console.error("settings import failed", e);
       notify("error", tr("settings.importError"));
@@ -233,7 +232,7 @@ export function SettingsPage({
       );
       const { writeTextFile } = await import("@tauri-apps/plugin-fs");
       await writeTextFile(path, JSON.stringify(doc, null, 2));
-      notify("info", tr("settings.history.exportDone"));
+      notify("success", tr("settings.history.exportDone"));
     } catch (e) {
       console.error("reading history export failed", e);
       notify("error", tr("settings.history.exportError"));
@@ -244,7 +243,7 @@ export function SettingsPage({
     setClearOpen(false);
     try {
       await clearActivity();
-      notify("info", tr("settings.history.cleared"));
+      notify("success", tr("settings.history.cleared"));
     } catch (e) {
       console.error("clearing the reading history failed", e);
       notify("error", tr("settings.history.clearError"));
@@ -285,7 +284,7 @@ export function SettingsPage({
       if (!path) return;
       const { writeTextFile } = await import("@tauri-apps/plugin-fs");
       await writeTextFile(path, await buildDiagnostics());
-      notify("info", tr("settings.diagnostics.exportDone"));
+      notify("success", tr("settings.diagnostics.exportDone"));
     } catch (e) {
       console.error("diagnostics export failed", e);
       notify("error", tr("settings.diagnostics.exportError"));
@@ -302,7 +301,7 @@ export function SettingsPage({
     try {
       const ok = await copyText(await buildDiagnostics());
       notify(
-        ok ? "info" : "error",
+        ok ? "success" : "error",
         ok
           ? tr("settings.diagnostics.copied")
           : tr("settings.diagnostics.copyError"),
@@ -1081,7 +1080,6 @@ export function SettingsPage({
   function overlays() {
     return (
       <>
-        <Toast theme={theme} toast={toast} onDismiss={() => setToast(null)} />
         <AnimatedDialog
           open={resetOpen}
           onScrimClick={() => setResetOpen(false)}

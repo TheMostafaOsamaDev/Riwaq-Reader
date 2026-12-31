@@ -1,223 +1,107 @@
 # Setup
 
-Riwaq is a Tauri v2 + React 19 + TypeScript + Vite app targeting **desktop
-(Linux / macOS / Windows)** and **Android**.
+How to build and run Riwaq. For Android, read this page and then
+[`ANDROID.md`](./ANDROID.md).
 
-## Prerequisites
+## What you need
 
-| Tool | Minimum version | Why |
-| --- | --- | --- |
-| Node | 20+ | Vite baseline / project scaffold |
-| pnpm | 9+ | package manager this repo uses (matches how the project was scaffolded) |
-| Rust | stable (1.75+) | Tauri v2 baseline; host target installed |
-| `tauri-cli` | 2.x | pulled in as a dev dep — `npx tauri` / `pnpm tauri` works |
+| Tool | Version | Notes |
+|---|---|---|
+| Node | 20 or newer | CI uses 20 |
+| pnpm | 9 | What CI uses |
+| Rust | pinned in `rust-toolchain.toml` | rustup installs it by itself |
 
-> Note: an earlier draft listed Node 18 (Vite 5 baseline); this reflects the
-> Node 20+ / pnpm 9+ toolchain the project is scaffolded against.
+Plus the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your
+system:
 
-If you installed Rust via your distro's package manager (e.g. `pacman -S rust`
-on Arch/CachyOS), you already have the host target — that's all desktop builds
-need.
+- **Linux**: `webkit2gtk-4.1`, `libsoup-3.0`, `librsvg2`, `libappindicator`,
+  `patchelf`, with their `-dev` packages where your distribution splits them
+- **macOS**: Xcode Command Line Tools
+- **Windows**: the WebView2 runtime, and Visual Studio Build Tools with "Desktop
+  development with C++"
 
-### Desktop platform extras
+## Run it
 
-Platform-specific Tauri system deps, per
-<https://tauri.app/start/prerequisites/> (the Tauri v2 guide covers this in
-more depth):
-
-- **Linux**: `webkit2gtk-4.1` (`libwebkit2gtk-4.1-dev`), `libsoup-3.0-dev`,
-  `libjavascriptcoregtk-4.1-dev`, `libappindicator-gtk3`
-  (`libappindicator3-dev`), `librsvg2`, `patchelf`, and a working GTK stack.
-- **macOS**: Xcode Command Line Tools.
-- **Windows**: Microsoft Edge WebView2 Runtime (ships with / usually
-  preinstalled on Windows 11) + Visual Studio 2022 Build Tools (MSVC) with
-  "Desktop development with C++".
-
-### Android (additional)
-
-Android builds need a richer toolchain than desktop. See `docs/android.md`
-for the full walkthrough; the essentials:
-
-1. **rustup** (not just distro rust). The rustup multi-target story is what
-   Tauri's Android build uses; distro rust doesn't support adding Android
-   targets. Install from <https://rustup.rs>.
-2. **Android SDK + Platform Tools + Build Tools** (API 33+ recommended).
-   Easiest via Android Studio → SDK Manager.
-3. **Android NDK** (25+). Install via the SDK Manager → "NDK (Side by side)".
-4. **Java 17 JDK** (Tauri's Android project uses Gradle 8+, which needs 17).
-5. Export these env vars in your shell (e.g. in `~/.zshrc` or `~/.bashrc`):
-   ```sh
-   export ANDROID_HOME="$HOME/Android/Sdk"
-   export NDK_HOME="$ANDROID_HOME/ndk/<version>"
-   export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
-   ```
-6. Add the four Android Rust targets:
-   ```sh
-   rustup target add aarch64-linux-android armv7-linux-androideabi \
-                     i686-linux-android    x86_64-linux-android
-   ```
-
-## First-time setup
-
-This project uses **pnpm** (see `tauri.conf.json`'s `beforeDevCommand`). If
-you prefer npm or bun, swap `pnpm` below — just make sure `tauri.conf.json`'s
-before-command matches.
-
-```sh
-# From the repo root:
-cd Riwaq-Reader
+```bash
 pnpm install
+pnpm tauri dev      # the desktop app, with hot reload
+pnpm dev            # only the UI, in a browser at http://localhost:1420
+pnpm android:dev    # Android
 ```
 
-## Run — desktop
+The browser is handy for layout work, but nothing that uses files, the network or
+native code works there.
 
-```sh
-pnpm tauri dev          # hot-reloading dev window
-pnpm tauri build        # production bundle (DMG / MSI / AppImage / deb)
+**A dev build uses your real library.** It has the same identifier as the installed
+app, so both read and write the same data. To keep them apart on Linux, start it
+with another data folder:
+
+```bash
+XDG_DATA_HOME=/tmp/riwaq-dev pnpm tauri dev
 ```
 
-The app opens against Vite's dev server at `http://localhost:1420`. HMR is
-live for the React side; the Rust side rebuilds automatically on save.
+## Build it
 
-### Production desktop build
-
-`pnpm tauri build` artifacts land in `src-tauri/target/release/bundle/`:
-
-- `.dmg` / `.app` on macOS
-- `.msi` / `.exe` on Windows
-- `.deb` / `.AppImage` / `.rpm` on Linux
-
-### Installing the macOS app locally
-
-To use Riwaq as a normal app — Spotlight, Launchpad, Dock — instead of keeping
-`pnpm tauri dev` running:
-
-```sh
-pnpm mac:install     # build, ad-hoc sign, copy to /Applications
+```bash
+pnpm tauri build    # bundles land in src-tauri/target/release/bundle/
 ```
 
-Then launch it from Spotlight ("Riwaq") or `open -a Riwaq`.
+You get `.deb`, `.rpm` and `.AppImage` on Linux, an `.exe` installer on Windows,
+and `.app` and `.dmg` on macOS. The build also tries to sign updater files. Without the
+key described in [`RELEASING.md`](./RELEASING.md) it ends with an error about a
+missing private key, after the bundles are made.
 
-This is a **release** build: the frontend is compiled and embedded in the
-bundle, so it does not hot-reload. Re-run `pnpm mac:install` after any change
-you want to see in the installed app. Keep using `pnpm tauri dev` for
-development.
+A normal build downloads a prebuilt ONNX Runtime for read aloud. Releases compile
+it with `scripts/build-onnxruntime.sh`, which you only need for release-like
+builds.
 
-Related scripts: `pnpm mac:build` (bundle only, no install) and `pnpm mac:dmg`
-(a `.dmg` to hand to someone else).
-
-**On signing.** Tauri only invokes `codesign` when a signing identity is
-configured, so an unconfigured build keeps just the linker's ad-hoc signature:
-resources unsealed, `Info.plist` unbound, and a generated identifier like
-`riwaq-<hash>` rather than the real bundle id. It still launches —
-an app you built yourself carries no `com.apple.quarantine` attribute, so
-Gatekeeper does not gate it — but the signature fails `codesign --verify`.
-`scripts/mac-install.sh` re-signs ad-hoc (no Apple Developer account required)
-so the bundle is well-formed and its identity is stable across rebuilds.
-
-A `.dmg` sent to another Mac *does* get quarantined on download, and an ad-hoc
-signature will not satisfy Gatekeeper there. Distributing to other people needs
-a Developer ID certificate and notarisation.
-
-**Shared data.** Dev and release builds both key off the `com.riwaq.reader`
-identifier, so they read and write the same library at
-`~/Library/Application Support/com.riwaq.reader/riwaq/`. Handy — the
-installed app sees your existing books — but it also means anything destructive
-you try in `tauri dev` hits the real library.
-
-## Run — Android
-
-See `docs/android.md`. Quick version:
-
-```sh
-pnpm tauri android init      # one time, inside the repo
-pnpm tauri android dev       # run on emulator / attached device
-pnpm tauri android build     # release AAB/APK
-```
-
-`android init` writes `src-tauri/gen/android/` into the repo. Don't commit
-build artifacts under it (`.gradle/`, `build/`, `app/build/`) — `.gitignore`
-is configured accordingly. The release `android build` AAB/APK lands in
-`src-tauri/gen/android/app/build/outputs`.
-
-## Fallback: run the UI in a plain browser
-
-The UI is pure web, so you can iterate on the design without the Tauri
-native shell:
-
-```sh
-pnpm dev        # Vite dev server at http://localhost:1420
-pnpm build      # static bundle in dist/
-```
-
-This is often faster than `pnpm tauri dev` when you're just tweaking
-typography / colors.
+A `.dmg` you send to someone else is blocked by macOS until they allow it, because
+Riwaq isn't signed with an Apple Developer ID.
 
 ## Icons
 
-Placeholder PNGs are referenced in `src-tauri/tauri.conf.json`. Once you have
-a real leaf mark ready:
+Every icon is drawn from `src-tauri/icons/source/phoenix.svg`. After changing it:
 
-```sh
-pnpm tauri icon path/to/leaf-1024.png
+```bash
+python3 scripts/app-icons.py
 ```
 
-That regenerates every platform-specific icon size automatically.
+It needs `rsvg-convert` (`librsvg2-bin` on Debian, `librsvg` elsewhere) and
+Pillow. It also writes the README icons, the store icons and the paths the app
+draws its logo from.
 
-## Troubleshooting
+Don't run `pnpm tauri icon`: it draws the same full square for every platform.
+The script's header says what each one needs.
 
-- **Blank window on desktop** — Vite port mismatch; check `tauri.conf.json`
-  `build.devUrl` matches `vite.config.ts`'s `server.port`.
-- **`cargo check` hangs on Linux** — it's blocked on `webkit2gtk-4.1`
-  link flags. Install the distro's `webkit2gtk-4.1` dev package.
-- **`webview_version` error on Linux** — install `libwebkit2gtk-4.1-dev` (the
-  `-4.0` variant is for Tauri v1 only).
-- **Android build complains `rustup` not found** — distro rust isn't
-  sufficient for Android cross-compilation; install rustup per above.
-- **Android build "SDK not found"** — `ANDROID_HOME` must be exported *in the
-  same shell* you run `pnpm`/`npm run` in. In `~/.bashrc`:
-  ```sh
-  export ANDROID_HOME="$HOME/Android/Sdk"
-  export NDK_HOME="$ANDROID_HOME/ndk/$(ls $ANDROID_HOME/ndk | sort -V | tail -1)"
-  export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-  ```
-- **Theme flash on startup** — the selected theme is persisted in
-  `localStorage` under `riwaq:tweaks:v1` and applied on first paint via a
-  `useEffect` in `App.tsx`. If you clear storage you'll briefly see the sepia
-  default.
-## Testing file associations
+## Problems
+
+- **`ERR_PNPM_IGNORED_BUILDS`**: check that `pnpm-workspace.yaml` is present and
+  unchanged. It approves esbuild's install step.
+- **`webkit2gtk` errors on Linux**: install the `4.1` packages. `4.0` is for
+  Tauri 1.
+- **"SDK not found" on Android**: export `ANDROID_HOME` in the same shell you run
+  pnpm from.
+- **An empty window in dev**: something else may be using port 1420.
+
+## Testing "Open with"
 
 ### macOS
 
-macOS only registers associations for an **installed** app. A `tauri dev`
-build never appears in "Open With", so testing means installing first: build
-the app bundle with the Tauri CLI, then copy it into `/Applications`:
+macOS only offers installed apps, so build and install first:
 
 ```bash
 pnpm tauri build --bundles app
-ditto "src-tauri/target/release/bundle/macos/Riwaq.app" /Applications/Riwaq.app
+ditto src-tauri/target/release/bundle/macos/Riwaq.app /Applications/Riwaq.app
 ```
 
-(`ditto`, not `cp -R` — it preserves the ad-hoc code signature. Some
-checkouts also carry `mac:build`/`mac:install` package scripts that wrap
-these two steps plus re-signing; check `package.json` for them first.)
-
-Confirm the registration took:
-
-```bash
-/System/Library/Frameworks/CoreServices.framework/Frameworks/\
-LaunchServices.framework/Support/lsregister -dump | grep -i -A 3 riwaq
-```
-
-Then the smoke test — quit Riwaq first, so this exercises the cold-launch
-path (`RunEvent::Opened`, not argv; macOS never uses argv for this):
+Quit Riwaq, so that this tests a cold start, and open a book:
 
 ```bash
 open -a Riwaq ~/Downloads/test.epub
 ```
 
-Run it a second time to check dedup: the same book should open with its
-reading position intact, and no second library entry should appear.
+Do it twice. The second time should open the same book at the same place and not
+add a copy.
 
 ### Android
 
@@ -235,29 +119,11 @@ Two VIEW intent-filters exist, not one: many file managers report a
 common case and a `pathPattern` filter covers it. Test with a real file
 manager, not only `adb`.
 
-**Any new static Kotlin field reached from Rust over JNI needs a matching
-keep rule in `proguard-rules.pro`.** Without one the debug build works
-perfectly and only the release build dies. Always confirm with
-`pnpm android:build`, which chains `verify:jni` — the release build is
-the check that proves the keep rule works.
-
 ### Windows and Linux
 
-**Unverified.** The association config in `tauri.conf.json` is shared
-across all three desktop platforms, so registration is likely fine; the
-untested part is *delivery* — argv on cold start, and
-`tauri-plugin-single-instance` forwarding the path into an already-running
-window. Without the plugin, opening a book while Riwaq runs starts a
-second copy of the app pointed at its own library.
+Not tested by hand yet. Files arrive as command-line arguments, and
+`tauri-plugin-single-instance` passes them to a window that is already open.
 
-### Drag-and-drop
+### Drag and drop
 
-Desktop only. Dropped folders are read one level deep — a shelf of books
-works, a nested tree does not. Everything the drop resolves to is imported
-through the same pipeline as the picker.
-
-The drop overlay is legible across light, dark, and sepia themes. On the
-OLED theme (black background, no grey), the card sits over a `rgba(0,0,0,0.42)`
-scrim and relies on the blurred content behind it plus a strengthened border
-for contrast. If visual testing finds this marginal, the lever to adjust is
-the card's fill color, not the scrim.
+Desktop only. A dropped folder is read one level deep.

@@ -22,7 +22,6 @@ import type {
   SourceNovel,
   SourceVolume,
 } from "../sources/types";
-import { THEMES } from "../styles/tokens";
 import type { Tweaks } from "../types/reader";
 
 const NOVEL_URL = "https://cenele.test/cont/novel/";
@@ -168,7 +167,6 @@ async function mount(startChapterId?: number) {
     root.render(
       <I18nProvider locale="en">
         <SourceStreamReader
-          theme={THEMES.light}
           themeKey="light"
           t={{} as Tweaks}
           setTweak={() => {}}

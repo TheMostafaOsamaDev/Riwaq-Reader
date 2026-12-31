@@ -77,6 +77,7 @@ export const ICONS = {
   // (the source-badge chip + the Library cards' source marker).
   externalLink:
     "M15 3h6v6M10 14L21 3M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6",
+  undo: "M9 7l-4 4 4 4M5 11h9a5 5 0 0 1 0 10h-3",
   retry: "M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7",
   download: ["M12 3v12M7 10l5 5 5-5", "M4 21h16"],
   /** Something needs the reader: for inside a ring (cf. `alert`). */

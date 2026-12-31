@@ -1,8 +1,7 @@
 //! The voice catalogue, as Rust needs it to install models.
 //!
-//! The schema is specified in
-//! docs/superpowers/specs/2026-12-17-read-aloud-voices-design.md and typed for
-//! the webview in src/readAloud/manifest.ts, which also holds the publishing
+//! See docs/features/read-aloud.md. The schema is typed for the webview in
+//! src/readAloud/manifest.ts, which also holds the publishing
 //! rules (licences, pinned URLs). Rust re-checks only what keeps the disk
 //! safe: ids, versions and file paths become directory names here, so a
 //! hostile or malformed entry must never reach the filesystem.

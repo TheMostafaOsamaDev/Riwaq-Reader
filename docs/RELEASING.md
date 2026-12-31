@@ -88,10 +88,6 @@ set after the first signed Android release:
    `SHA256SUMS` covers them.
    A prerelease tag (one with a hyphen, like `v0.2.0-rc1`) needs no notes
    file: preflight skips the requirement and the notes job exits early.
-   **One time only:** the FIRST release containing in-app updates must say,
-   in its notes file and its release body, that desktop and Android users on
-   0.5.3 or older need to download and install it once by hand (their update
-   check was broken). After that release, updates arrive in the app.
    **1c.** The recipe's `commit` cannot be filled in yet, and the preflight
    does not ask it to. fdroiddata wants the full hash of the tagged commit,
    and a file cannot contain the hash of the commit containing it — so the
