@@ -40,7 +40,14 @@ function readable(color: string, on: string, ink: string): string {
 export function noticeColors(theme: Theme, tone: NoticeTone): NoticeColors {
   const dark = contrastRatio(theme.bg, "#ffffff") > 4.5;
   const hue = TONES[tone][dark ? 1 : 0];
-  const surface = dark ? theme.chromeHover : mixHex("#ffffff", theme.bg, 0.4);
+  // A black page keeps its cards black too, told apart by a tint and their
+  // edge. Raised to a grey like dark's, the two themes' cards look the same.
+  const black = contrastRatio(theme.bg, "#000000") < 1.03;
+  const surface = black
+    ? theme.bg
+    : dark
+      ? theme.chromeHover
+      : mixHex("#ffffff", theme.bg, 0.4);
   const bg = mixHex(hue, surface, dark ? 0.16 : 0.15);
   const title = readable(hue, bg, theme.ink);
   return {

@@ -49,4 +49,15 @@ describe("noticeColors", () => {
         .size,
     ).toBe(Object.keys(THEMES).length);
   });
+
+  it("OLED's cards stay near black, plainly darker than dark's", () => {
+    for (const tone of TONES) {
+      const oled = noticeColors(THEMES.oled, tone);
+      const dark = noticeColors(THEMES.dark, tone);
+      expect(contrastRatio(oled.bg, "#000000"), tone).toBeLessThan(1.3);
+      expect(contrastRatio(dark.bg, oled.bg), tone).toBeGreaterThan(1.5);
+      // The edge is what separates the card from the page.
+      expect(contrastRatio(oled.border, "#000000"), tone).toBeGreaterThan(2);
+    }
+  });
 });
