@@ -100,11 +100,6 @@ main{max-width:1500px;margin:auto;padding:18px 28px 48px}
 .in .n{animation:in .28s cubic-bezier(.32,.72,0,1)}
 @keyframes in{from{transform:translate(var(--dx,0),var(--dy,0))}}
 @media(prefers-reduced-motion:reduce){.in .n{animation:none}}
-/* the chosen corner card: state colour worked into the theme's surface */
-.look .n{background:color-mix(in srgb,var(--tone) 15%,var(--raise));border:1px solid color-mix(in srgb,var(--tone) 42%,var(--raise))}
-.look .n .tx b{color:var(--tone)}.look .n .tx small,.look .n .x,.look .n .more{color:color-mix(in srgb,var(--tone) 35%,var(--ink))}
-.look .n .ac button{color:var(--tone);border-color:color-mix(in srgb,var(--tone) 42%,var(--raise))}
-.look .n .ac button:first-child{background:var(--tone);border-color:var(--tone);color:var(--on)}
 .p .look .n{touch-action:pan-y;cursor:grab}
 /* today */
 .old1{position:absolute;z-index:20;bottom:24px;left:50%;transform:translateX(-50%);background:var(--chrome);border:.5px solid var(--rule);border-inline-start:3px solid var(--ink);border-radius:8px;padding:12px 18px;display:flex;gap:14px;font-size:13px;max-width:420px;box-shadow:0 8px 24px rgba(0,0,0,.15)}
@@ -118,7 +113,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:9px 14p
 </head>
 <body>
 <header class="page"><h1>Riwaq's corner notices</h1>
-<p>Each card takes its background and text from what happened and from the theme. On the phone, swipe a card sideways to dismiss it. The other placements are still here for reference. The line above each screen checks which buttons are covered right now.</p></header>
+<p>The card is the theme's; only the icon's colour says what happened. On the phone, swipe a card sideways to dismiss it. The other placements are still here for reference. The line above each screen checks which buttons are covered right now.</p></header>
 <div class="tools"><div id="tools"></div></div>
 <main>
  <section class="about" id="about" aria-live="polite"></section>
@@ -139,8 +134,8 @@ table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:9px 14p
 <script>
 const THEMES={sepia:{bg:"#f4ecd8",ink:"#3a2f1f",muted:"#6f5a3d",rule:"rgba(58,47,31,.14)",ruleStrong:"rgba(58,47,31,.22)",chrome:"#ebe0c5",raise:"#fbf5e6",hover:"rgba(58,47,31,.06)",danger:"#a4433c"},
 light:{bg:"#faf8f3",ink:"#1f1a14",muted:"#6e6250",rule:"rgba(31,26,20,.10)",ruleStrong:"rgba(31,26,20,.18)",chrome:"#f0ece2",raise:"#ffffff",hover:"rgba(31,26,20,.05)",danger:"#a4433c"},
-dark:{bg:"#1a1614",ink:"#d8cbb0",muted:"#9c8e70",rule:"rgba(216,203,176,.14)",ruleStrong:"rgba(216,203,176,.22)",chrome:"#24201c",raise:"#2e2924",hover:"rgba(216,203,176,.06)",danger:"#d4796f"},
-oled:{bg:"#000",ink:"#d0c5ab",muted:"#9c9072",rule:"rgba(208,197,171,.22)",ruleStrong:"rgba(208,197,171,.34)",chrome:"#161310",raise:"#000000",hover:"rgba(208,197,171,.10)",danger:"#e0837a"}};
+dark:{bg:"#1a1614",ink:"#d8cbb0",muted:"#9c8e70",rule:"rgba(216,203,176,.14)",ruleStrong:"rgba(216,203,176,.22)",chrome:"#24201c",raise:"#322d27",hover:"rgba(216,203,176,.06)",danger:"#d4796f"},
+oled:{bg:"#000",ink:"#d0c5ab",muted:"#9c9072",rule:"rgba(208,197,171,.22)",ruleStrong:"rgba(208,197,171,.34)",chrome:"#161310",raise:"#161310",hover:"rgba(208,197,171,.10)",danger:"#e0837a"}};
 const OPT={
 today:["Today","Two different toasts, both centred on the window and each placed by hand.","They cover the phone's bottom bar, ignore the desktop sidebar, and land on each other."],
 a:["A. Corner card","Desktop: the bottom corner of the page. Phone: just above the bottom bar. Several stack: up to three on desktop, two on a phone.","<b>For:</b> familiar, has room for two actions, works on every screen. <b>Against:</b> covers a little of the page until it goes."],

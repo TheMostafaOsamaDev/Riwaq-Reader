@@ -25,8 +25,8 @@ const SLOP_PX = 8;
 const FLICK_SPEED = 0.25;
 const FLICK_PX = 30;
 
-/** One message. Its colours come from what happened and the theme
- *  (noticeColors). A finger can throw it off either side. */
+/** One message. The card is the theme's; the icon's colour says
+ *  what happened (noticeColors). A finger can throw it off either side. */
 export function NoticeCard({
   theme,
   notice,
@@ -181,7 +181,7 @@ export function NoticeCard({
       }}
     >
       {notice.tone === "working" ? (
-        <ProgressRing color={c.title} />
+        <ProgressRing color={c.icon} />
       ) : (
         <div
           aria-hidden="true"
@@ -191,7 +191,7 @@ export function NoticeCard({
             borderRadius: "50%",
             display: "grid",
             placeItems: "center",
-            color: c.title,
+            color: c.icon,
             background: c.badge,
           }}
         >

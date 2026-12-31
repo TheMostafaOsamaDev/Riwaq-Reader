@@ -10,7 +10,7 @@
 
 import { createStore } from "./updateStore";
 
-/** What happened. It picks the card's colours and its icon. */
+/** What happened. It picks the icon and its colour. */
 export type NoticeTone =
   | "working"
   | "success"
