@@ -167,9 +167,9 @@ rebuild the foreground with its own padding:
 ./scripts/android-launcher-icon.sh
 ```
 
-The script needs ImageMagick (`brew install imagemagick`). The legacy
-pre-API-26 bitmaps (`ic_launcher.png`, `ic_launcher_round.png`) are drawn
-unmasked and `tauri icon` already pads them, so they're left alone.
+The script needs ImageMagick (`brew install imagemagick`). The legacy pre-API-26
+`ic_launcher.png` is drawn unmasked, so `./scripts/round-app-icons.sh` rounds it
+together with the desktop icons.
 
 ## Permissions
 

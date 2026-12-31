@@ -9,8 +9,7 @@
 # phoenix at the same size it has inside the legacy (pre-API-26) tile, centred on
 # a transparent 108dp canvas, and leaves the cream to the background layer.
 #
-# Legacy mipmap-*/ic_launcher.png and ic_launcher_round.png already carry that
-# padding, so they are left alone.
+# The legacy mipmap-*/ic_launcher.png comes from round-app-icons.sh.
 #
 # Requires ImageMagick 7 (`brew install imagemagick`).
 

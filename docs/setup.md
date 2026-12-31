@@ -62,11 +62,14 @@ Riwaq isn't signed with an Apple Developer ID.
 
 ```bash
 pnpm tauri icon path/to/icon-1024.png
+./scripts/round-app-icons.sh
 ./scripts/android-launcher-icon.sh
 ```
 
-Always run the second command as well:
-[here is why](./ANDROID.md#launcher-icon).
+Always run both scripts as well. The first rounds the corners of the Linux,
+Windows and old-Android icons, which are shown exactly as drawn. The second gives
+the Android icon its padding: [here is why](./ANDROID.md#launcher-icon). Both draw
+from `src-tauri/icons/source/app-icon-light.png`.
 
 ## Problems
 
