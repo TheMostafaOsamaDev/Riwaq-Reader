@@ -44,7 +44,7 @@ import type { BookFormat } from "./bookFormat";
 import { parseEpubFromSource } from "../epub/parser";
 import { openNativeZip } from "../epub/zipSource";
 import { writeImageManifest } from "./epubImages";
-import { writeText } from "../lib/writeText";
+import { readKept, writeKept } from "../lib/keptFile";
 import { BOOKS, bookDir, INDEX, ROOT, STAGING } from "./paths";
 import { migrateLegacyRoot } from "./legacyRoot";
 // Re-exported because callers across the app import `bookDir` from here.
@@ -281,23 +281,16 @@ export function ensureRoot(): Promise<void> {
 
 async function readIndex(): Promise<LibraryFile> {
   await ensureRoot();
-  if (!(await exists(INDEX, { baseDir: BASE }))) {
-    return { version: 1, books: [] };
-  }
-  try {
-    const raw = await readTextFile(INDEX, { baseDir: BASE });
-    const parsed = JSON.parse(raw);
-    if (parsed && Array.isArray(parsed.books))
-      return { version: 1, books: parsed.books };
-    return { version: 1, books: [] };
-  } catch {
-    return { version: 1, books: [] };
-  }
+  const books = await readKept(INDEX, (raw) => {
+    const list = (raw as LibraryFile | null)?.books;
+    return Array.isArray(list) ? list : null;
+  });
+  return { version: 1, books: books ?? [] };
 }
 
 async function writeIndex(idx: LibraryFile) {
   await ensureRoot();
-  await writeText(INDEX, JSON.stringify(idx, null, 2));
+  await writeKept(INDEX, idx);
 }
 
 async function readBookJson(id: string): Promise<EpubBook> {
@@ -316,8 +309,10 @@ async function readBookJson(id: string): Promise<EpubBook> {
  * at all. If you add a field to `BookState`, add it here too.
  */
 async function readState(id: string): Promise<BookState> {
-  const path = `${bookDir(id)}/state.json`;
-  if (!(await exists(path, { baseDir: BASE }))) {
+  const parsed = await readKept<any>(`${bookDir(id)}/state.json`, (raw) =>
+    raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null,
+  );
+  if (!parsed) {
     return {
       bookId: id,
       currentChapter: 0,
@@ -326,63 +321,51 @@ async function readState(id: string): Promise<BookState> {
       highlights: [],
     };
   }
-  try {
-    const raw = await readTextFile(path, { baseDir: BASE });
-    const parsed = JSON.parse(raw);
-    return {
-      bookId: id,
-      currentChapter:
-        typeof parsed.currentChapter === "number" ? parsed.currentChapter : 0,
-      paragraphIndex:
-        typeof parsed.paragraphIndex === "number" ? parsed.paragraphIndex : 0,
-      paragraphOffset:
-        typeof parsed.paragraphOffset === "number" ? parsed.paragraphOffset : 0,
-      currentPage:
-        typeof parsed.currentPage === "number" ? parsed.currentPage : undefined,
-      pageOffset:
-        typeof parsed.pageOffset === "number" ? parsed.pageOffset : undefined,
-      fixedAnchor:
-        parsed.fixedAnchor && typeof parsed.fixedAnchor.blockId === "string"
-          ? {
-              blockId: parsed.fixedAnchor.blockId,
-              frac: Number(parsed.fixedAnchor.frac) || 0,
-            }
-          : undefined,
-      // Validated rather than copied: anything else on disk (an older
-      // format, a hand-edited file) reads as "no preference", which is the
-      // pages default.
-      readingMode:
-        parsed.readingMode === "flow" || parsed.readingMode === "pages"
-          ? parsed.readingMode
-          : undefined,
-      // Validated like the rest: a number in the range the zoom control can
-      // produce, or nothing.
-      fixedZoom:
-        typeof parsed.fixedZoom === "number" &&
-        parsed.fixedZoom >= ZOOM_MIN &&
-        parsed.fixedZoom <= ZOOM_MAX
-          ? parsed.fixedZoom
-          : undefined,
-      // Only a valid {category, theme} survives; anything else (older save,
-      // hand edit, a theme removed in a later build) reads as "no preference"
-      // so the reader seeds it from the app appearance on open. Absent stays
-      // absent — sanitizeReaderTheme would otherwise invent a default and make
-      // every pre-feature book look like it had explicitly chosen one.
-      readerTheme:
-        parsed.readerTheme && typeof parsed.readerTheme === "object"
-          ? sanitizeReaderTheme(parsed.readerTheme)
-          : undefined,
-      highlights: Array.isArray(parsed.highlights) ? parsed.highlights : [],
-    };
-  } catch {
-    return {
-      bookId: id,
-      currentChapter: 0,
-      paragraphIndex: 0,
-      paragraphOffset: 0,
-      highlights: [],
-    };
-  }
+  return {
+    bookId: id,
+    currentChapter:
+      typeof parsed.currentChapter === "number" ? parsed.currentChapter : 0,
+    paragraphIndex:
+      typeof parsed.paragraphIndex === "number" ? parsed.paragraphIndex : 0,
+    paragraphOffset:
+      typeof parsed.paragraphOffset === "number" ? parsed.paragraphOffset : 0,
+    currentPage:
+      typeof parsed.currentPage === "number" ? parsed.currentPage : undefined,
+    pageOffset:
+      typeof parsed.pageOffset === "number" ? parsed.pageOffset : undefined,
+    fixedAnchor:
+      parsed.fixedAnchor && typeof parsed.fixedAnchor.blockId === "string"
+        ? {
+            blockId: parsed.fixedAnchor.blockId,
+            frac: Number(parsed.fixedAnchor.frac) || 0,
+          }
+        : undefined,
+    // Validated rather than copied: anything else on disk (an older
+    // format, a hand-edited file) reads as "no preference", which is the
+    // pages default.
+    readingMode:
+      parsed.readingMode === "flow" || parsed.readingMode === "pages"
+        ? parsed.readingMode
+        : undefined,
+    // Validated like the rest: a number in the range the zoom control can
+    // produce, or nothing.
+    fixedZoom:
+      typeof parsed.fixedZoom === "number" &&
+      parsed.fixedZoom >= ZOOM_MIN &&
+      parsed.fixedZoom <= ZOOM_MAX
+        ? parsed.fixedZoom
+        : undefined,
+    // Only a valid {category, theme} survives; anything else (older save,
+    // hand edit, a theme removed in a later build) reads as "no preference"
+    // so the reader seeds it from the app appearance on open. Absent stays
+    // absent — sanitizeReaderTheme would otherwise invent a default and make
+    // every pre-feature book look like it had explicitly chosen one.
+    readerTheme:
+      parsed.readerTheme && typeof parsed.readerTheme === "object"
+        ? sanitizeReaderTheme(parsed.readerTheme)
+        : undefined,
+    highlights: Array.isArray(parsed.highlights) ? parsed.highlights : [],
+  };
 }
 
 /**
@@ -409,8 +392,7 @@ function withStateLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
 }
 
 async function writeState(state: BookState) {
-  const path = `${bookDir(state.bookId)}/state.json`;
-  await writeText(path, JSON.stringify(state, null, 2));
+  await writeKept(`${bookDir(state.bookId)}/state.json`, state);
 }
 
 // ── public API ────────────────────────────────────────────────────────────

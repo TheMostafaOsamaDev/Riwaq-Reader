@@ -126,6 +126,7 @@ pub fn run() {
             notify::start_task_service,
             notify::stop_task_service,
             downloads::write_text,
+            downloads::write_kept,
             downloads::save_url,
             downloads::mark_chapter_downloaded,
             downloads::wait_ms,
