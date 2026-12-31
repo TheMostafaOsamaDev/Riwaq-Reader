@@ -4,46 +4,49 @@ Tauri v2 has first-class Android support. The app's frontend is the same bundle 
 
 ## One-time environment
 
-1. Install Android Studio. Use its SDK Manager to install:
-   - Android SDK Platform 34 (or later)
-   - Android SDK Build-Tools
-   - NDK (side by side) — latest LTS
+1. With Android Studio's SDK Manager, install:
+   - Android SDK Platform 36 and the Build-Tools
+   - NDK `29.0.14206865`, the version releases use
    - CMake
-2. Accept the SDK licenses:
+2. Accept the licences:
    ```bash
    $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses
    ```
-3. Ensure JDK 17 is the default `java` — Tauri will reject 21.
+3. Use JDK 17 or 21. Releases are built with 21.
+4. Export the variables, for example in `~/.bashrc`:
    ```bash
-   java -version
+   export ANDROID_HOME="$HOME/Android/Sdk"
+   export NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
+   export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
    ```
-4. Export env vars (see [`setup.md`](./setup.md) snippet).
+5. Install Rust with [rustup](https://rustup.rs), because a distribution's own
+   package can't add Android targets:
+   ```bash
+   rustup target add aarch64-linux-android armv7-linux-androideabi \
+                     i686-linux-android x86_64-linux-android
+   ```
 
-## Rust Android targets
-
-```bash
-rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
-```
-
-## Init the Android project
-
-From the project root:
-
-```bash
-pnpm tauri android init
-```
-
-This generates `src-tauri/gen/android/` with a Gradle project. Commit this folder — it's the Android analogue of `src-tauri/`.
+**Don't run `tauri android init`.** The project in `src-tauri/gen/android/` is
+already committed and has been edited by hand: Kotlin services, the manifest,
+signing and keep rules.
 
 ## Dev loop
 
-With an emulator running or a device plugged in with USB debugging on:
+With an emulator running, or a phone connected with USB debugging on:
 
 ```bash
-pnpm tauri android dev
+pnpm android:dev
 ```
 
-First run is slow (Gradle + NDK). Subsequent runs are a normal Vite HMR loop.
+The first build is slow. After that, changes to the frontend appear at once. The
+same dev server can serve the desktop window and Android together. If the device
+can't reach your computer, run `adb reverse tcp:1420 tcp:1420`.
+
+### Calling Kotlin from Rust
+
+Anything Rust reaches over JNI needs a keep rule in
+`src-tauri/gen/android/app/proguard-rules.pro`. Without one, debug builds work and
+only the release build fails. `pnpm android:build` checks this with `verify:jni`.
 
 ## Release build
 
@@ -52,9 +55,8 @@ pnpm android:build            # arm64 only, then verifies JNI + signing
 pnpm android:build:universal  # arm64 + armeabi-v7a in one APK
 ```
 
-Outputs:
-- `src-tauri/gen/android/app/build/outputs/apk/release/app-release.apk`
-- `src-tauri/gen/android/app/build/outputs/bundle/release/app-release.aab` (for Play Store)
+The APK is
+`src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk`.
 
 ## Release signing
 
@@ -189,8 +191,6 @@ Riwaq looks up (Android 11+ package visibility).
 
 ## In-app updates
 
-Spec: [`docs/superpowers/specs/2026-10-02-android-in-app-updates-design.md`](superpowers/specs/2026-10-02-android-in-app-updates-design.md).
-
 ### Who gets which flow
 
 `AppUpdater.installSource` reads the installer of record
@@ -284,8 +284,12 @@ Two traps:
 - Airplane mode does not stop traffic through `adb reverse`; to test a failing
   download, make the server fail.
 
-## Known rough edges
+## Good to know
 
-- **EPUB swipe vs. system back gesture**: on gesture-nav devices, horizontal swipe from the edge triggers Android's back. We mitigate by setting `android:windowLayoutInDisplayCutoutMode="shortEdges"` and wiring touch listeners inside a safe inset. See `Reader.tsx`.
-- **WebView updates**: users on old Android WebView may see layout glitches with epub.js. We target WebView 90+ which covers ~95% of devices; older users get a friendly notice.
-- **Large EPUB import**: Android intents cap at ~1MB for `content://` returns on some OEMs; Tauri's dialog plugin streams the file instead. No extra work needed.
+- Apps built with a different key can't replace each other. To try a build beside
+  your real copy of Riwaq, give it another application id; uninstalling the real
+  one deletes its library.
+- The WebView is updated separately from Android, so old ones exist. The app
+  supports Android 7 (API 24) and up.
+- `env(safe-area-inset-bottom)` is 0 on WebViews before about Chrome 136. Use
+  `--safe-bottom` (`global.css`), which also covers those.

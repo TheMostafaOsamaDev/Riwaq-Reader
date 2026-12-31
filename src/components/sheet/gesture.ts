@@ -12,7 +12,7 @@
 //    slider's drag among them), a text selection, a scroll inside an inner list. Never watched.
 //
 // The rules are the ownership table in
-// docs/superpowers/specs/2026-11-04-native-feel-sheets-design.md:
+// docs/features/bottom-sheets.md:
 //
 //  - Up below full is the sheet's: native sheets expand before their list
 //    scrolls.

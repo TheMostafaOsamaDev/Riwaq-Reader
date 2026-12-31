@@ -1,6 +1,6 @@
 //! Read aloud: the voice catalogue, installed models, and synthesis.
 //!
-//! Spec: docs/superpowers/specs/2026-12-17-read-aloud-voices-design.md.
+//! Overview: docs/features/read-aloud.md.
 //!
 //! Everything here works on `$APPDATA/riwaq/voices/`. Models are not
 //! bundled: the user installs them from the Read aloud settings page, and
@@ -83,8 +83,8 @@ fn voices_root<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
 }
 
 /// The catalogue in effect. For now the copy bundled with the app (or a
-/// developer's local one); the signed remote manifest replaces it when a
-/// newer verified revision is cached (see the spec's "Trust chain").
+/// developer's local one); a signed remote manifest could replace it
+/// later.
 fn current_manifest() -> Result<VoiceManifest, String> {
     if let Some(path) = dev_manifest_path() {
         let body =
