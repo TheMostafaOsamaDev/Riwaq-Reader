@@ -2,8 +2,7 @@
 // along), who reads each language, and, folded behind one row, what the
 // voices take on disk and the library to download them from.
 //
-// Spec: docs/superpowers/specs/2026-12-17-read-aloud-voices-design.md,
-// "The Read aloud settings page".
+// How voices work: docs/features/read-aloud.md.
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "../components/Button";

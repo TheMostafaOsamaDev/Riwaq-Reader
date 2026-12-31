@@ -3,7 +3,7 @@
 // Who owns a touch on a sheet: the sheet (it moves, and preventDefault keeps
 // the browser from scrolling) or the browser (an ordinary native scroll).
 // The table these cases pin is the "Gesture ownership" table in
-// docs/superpowers/specs/2026-11-04-native-feel-sheets-design.md.
+// docs/features/bottom-sheets.md.
 
 import { afterEach, describe, expect, it } from "vitest";
 import {

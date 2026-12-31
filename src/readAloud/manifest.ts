@@ -1,9 +1,7 @@
 // The voice catalogue: what models exist, where their files live, and what
-// they need. The schema is specified in
-// docs/superpowers/specs/2026-12-17-read-aloud-voices-design.md ("The
-// manifest"). Rust fetches, verifies and caches it. These types mirror what
-// Rust hands the webview, and `validateManifest` is the rule set CI enforces
-// on the published manifest file.
+// they need. See docs/features/read-aloud.md for how to add one. These types
+// mirror what Rust hands the webview, and `validateManifest` is the rule set
+// a catalogue has to pass.
 
 import type { ReadAloudLang } from "./language";
 

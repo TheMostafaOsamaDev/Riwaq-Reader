@@ -8,7 +8,7 @@
 // (sheet/SheetController.ts), which writes transform and opacity straight to
 // the DOM, so a drag never re-renders the sheet or its contents; sizing is
 // sheet/measure.ts. Behaviour is specified in
-// docs/superpowers/specs/2026-11-04-native-feel-sheets-design.md.
+// docs/features/bottom-sheets.md.
 
 import {
   createContext,
