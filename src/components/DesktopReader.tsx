@@ -43,10 +43,10 @@ import { ChapterEndCard, ChapterStartLink } from "./ChapterEnd";
 import { PaginatedView, type PaginatedAPI } from "./PaginatedView";
 import {
   chapterScrollFraction,
-  paragraphScrollOffset,
   restoreScrollTop,
   landingAppliesTo,
 } from "./readerProgress";
+import { usePositionReporter } from "../reader/scroll/usePositionReporter";
 import { ReaderDiagnostics } from "./ReaderDiagnostics";
 import { jumpScrollTop } from "./scrollJump";
 import { ReaderLogMarker } from "./ReaderLogMarker";
@@ -128,7 +128,9 @@ interface Props {
    *  didn't change. */
   jumpNonce: number;
   onChapterChange: (order: number) => void;
-  onParagraphChange: (idx: number, offset?: number) => void;
+  /** `final` = the reader is going away and the position must be written now
+   *  rather than debounced. See usePositionReporter. */
+  onParagraphChange: (idx: number, offset?: number, final?: boolean) => void;
   onCreateHighlight: (input: {
     chapter: number;
     paragraphIndex: number;
@@ -320,10 +322,10 @@ export function DesktopReader({
   const landAtStartRef = useRef<number | null>(null);
 
   const handleParagraphChange = useCallback(
-    (idx: number, offset?: number) => {
+    (idx: number, offset?: number, final?: boolean) => {
       livePara.current = idx;
       if (offset !== undefined) liveOffset.current = offset;
-      onParagraphChange(idx, offset);
+      onParagraphChange(idx, offset, final);
     },
     [onParagraphChange],
   );
@@ -472,43 +474,14 @@ export function DesktopReader({
     fontRev,
   ]);
 
-  // Throttled scroll listener — find the topmost-visible paragraph and
-  // bubble its index up to the App state for persistence. Only runs in
-  // scroll mode; paginated mode reports paragraphs through PaginatedView.
-  useEffect(() => {
-    if (mode !== "scroll") return;
-    const el = scrollRef.current;
-    if (!el) return;
-    let queued = false;
-    const handler = () => {
-      if (queued) return;
-      queued = true;
-      window.setTimeout(() => {
-        queued = false;
-        const ps = el.querySelectorAll<HTMLElement>("[data-p-index]");
-        if (ps.length === 0) return;
-        const containerTop = el.getBoundingClientRect().top;
-        let best = 0;
-        let bestEl: HTMLElement | null = null;
-        for (const p of ps) {
-          const offset = p.getBoundingClientRect().top - containerTop;
-          if (offset > 8) break;
-          best = Number(p.dataset.pIndex);
-          bestEl = p;
-        }
-        const intoPara = bestEl
-          ? paragraphScrollOffset(
-              el.scrollTop,
-              bestEl.offsetTop,
-              bestEl.offsetHeight,
-            )
-          : 0;
-        onParagraphChangeRef.current(best, intoPara);
-      }, 250);
-    };
-    el.addEventListener("scroll", handler, { passive: true });
-    return () => el.removeEventListener("scroll", handler);
-  }, [mode]);
+  // Where the reader is, bubbled up to App for persistence. Scroll mode
+  // only; paginated mode reports paragraphs through PaginatedView.
+  usePositionReporter({
+    scrollRef,
+    enabled: mode === "scroll",
+    onReport: (at, final) =>
+      onParagraphChangeRef.current(at.paragraph, at.offset, final),
+  });
 
   // Live within-chapter progress for the header bar. Separate from the 250ms
   // paragraph listener (too coarse for a smooth bar) and written imperatively

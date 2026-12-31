@@ -21,9 +21,9 @@ import { ChapterProgressBar } from "./ChapterProgressBar";
 import {
   chapterScrollFraction,
   landingAppliesTo,
-  paragraphScrollOffset,
   restoreScrollTop,
 } from "./readerProgress";
+import { usePositionReporter } from "../reader/scroll/usePositionReporter";
 import { MobileSheet } from "./MobileSheet";
 import { useFontSettle } from "../hooks/useFontSettle";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -171,7 +171,9 @@ interface Props {
    *  didn't change. */
   jumpNonce: number;
   onChapterChange: (order: number) => void;
-  onParagraphChange: (idx: number, offset?: number) => void;
+  /** `final` = the reader is going away and the position must be written now
+   *  rather than debounced. See usePositionReporter. */
+  onParagraphChange: (idx: number, offset?: number, final?: boolean) => void;
   onCreateHighlight: (input: {
     chapter: number;
     paragraphIndex: number;
@@ -467,9 +469,6 @@ export function MobileReader({
   const contentTheme: Theme = theme;
   const textInk = resolveBookTextColor(theme, themeKey, t.textColor);
 
-  const onParagraphChangeRef = useRef(onParagraphChange);
-  onParagraphChangeRef.current = onParagraphChange;
-
   const fontRev = useFontSettle(book.id);
   // useLayoutEffect, not useEffect: positioning has to happen before the
   // browser paints the new chapter. Painting at the top and scrolling
@@ -535,39 +534,11 @@ export function MobileReader({
     fontRev,
   ]);
 
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    let queued = false;
-    const handler = () => {
-      if (queued) return;
-      queued = true;
-      window.setTimeout(() => {
-        queued = false;
-        const ps = el.querySelectorAll<HTMLElement>("[data-p-index]");
-        if (ps.length === 0) return;
-        const containerTop = el.getBoundingClientRect().top;
-        let best = 0;
-        let bestEl: HTMLElement | null = null;
-        for (const p of ps) {
-          const offset = p.getBoundingClientRect().top - containerTop;
-          if (offset > 8) break;
-          best = Number(p.dataset.pIndex);
-          bestEl = p;
-        }
-        const intoPara = bestEl
-          ? paragraphScrollOffset(
-              el.scrollTop,
-              bestEl.offsetTop,
-              bestEl.offsetHeight,
-            )
-          : 0;
-        onParagraphChangeRef.current(best, intoPara);
-      }, 250);
-    };
-    el.addEventListener("scroll", handler, { passive: true });
-    return () => el.removeEventListener("scroll", handler);
-  }, []);
+  usePositionReporter({
+    scrollRef,
+    enabled: true,
+    onReport: (at, final) => onParagraphChange(at.paragraph, at.offset, final),
+  });
 
   // Live within-chapter progress for the header bar. Separate from the 250ms
   // paragraph listener (too coarse for a smooth bar) and written imperatively

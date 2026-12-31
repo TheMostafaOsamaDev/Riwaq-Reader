@@ -92,6 +92,7 @@ import {
   type Highlight,
   type PdfHighlightAnchor,
 } from "./store/library";
+import { createPositionSaver } from "./store/positionSaver";
 import { MOTION, setReduceMotionOverride } from "./styles/motion";
 import { installOverlayScrollbar } from "./styles/overlayScrollbar";
 import type { HighlightColor } from "./styles/tokens";
@@ -904,37 +905,41 @@ function App() {
   // effect above clears the loaded book once the base leaves the reader.
   const closeBook = useCallback(() => back(), []);
 
-  const changeChapter = useCallback((order: number) => {
-    setLoaded((prev) => {
-      if (!prev) return prev;
-      const clamped = Math.max(
-        0,
-        Math.min(prev.book.chapters.length - 1, order),
-      );
-      void updateReadingPosition(
-        prev.book.id,
-        clamped,
-        prev.book.chapters.length,
-      );
-      // New chapter starts at the top — clear any pending paragraph save
-      // and reset the resume hint so the reader scrolls to paragraph 0.
-      if (paragraphSaveTimer.current) {
-        clearTimeout(paragraphSaveTimer.current);
-        paragraphSaveTimer.current = null;
-      }
-      return {
-        ...prev,
-        currentChapter: clamped,
-        resumeParagraph: 0,
-        resumeOffset: 0,
-      };
-    });
-  }, []);
+  // Where the open book's reader is, written once scrolling has been still for
+  // 600ms, or at once when the reader is going away. Each position carries its
+  // own book, so closing the book doesn't drop the one still waiting.
+  const positionSaver = useMemo(
+    () => createPositionSaver(updateParagraphPosition, 600),
+    [],
+  );
 
-  // Debounce paragraph saves so we don't hammer disk on every scroll event.
-  const paragraphSaveTimer = useRef<number | null>(null);
-  /** The save that timer is holding. */
-  const pendingParagraphSave = useRef<(() => void) | null>(null);
+  const changeChapter = useCallback(
+    (order: number) => {
+      setLoaded((prev) => {
+        if (!prev) return prev;
+        const clamped = Math.max(
+          0,
+          Math.min(prev.book.chapters.length - 1, order),
+        );
+        void updateReadingPosition(
+          prev.book.id,
+          clamped,
+          prev.book.chapters.length,
+        );
+        // New chapter starts at the top — drop any pending paragraph save
+        // and reset the resume hint so the reader scrolls to paragraph 0.
+        positionSaver.cancel();
+        return {
+          ...prev,
+          currentChapter: clamped,
+          resumeParagraph: 0,
+          resumeOffset: 0,
+        };
+      });
+    },
+    [positionSaver],
+  );
+
   // Where the reader is right now, ahead of the debounced save. A layout flip
   // mounts a fresh reader, and it has to start here — see the reseed below.
   // Stamped with the book, chapter and jump it was reported under: opening a
@@ -950,39 +955,23 @@ function App() {
   } | null>(null);
   const loadedRef = useRef(loaded);
   loadedRef.current = loaded;
-  const onParagraphChange = useCallback((idx: number, offset?: number) => {
-    const l = loadedRef.current;
-    if (l) {
-      livePara.current = {
-        bookId: l.book.id,
-        chapter: l.currentChapter,
-        jumpNonce: l.jumpNonce,
-        idx,
-        off: offset ?? 0,
-      };
-    }
-    if (paragraphSaveTimer.current) clearTimeout(paragraphSaveTimer.current);
-    const save = () => {
-      if (paragraphSaveTimer.current) clearTimeout(paragraphSaveTimer.current);
-      paragraphSaveTimer.current = null;
-      setLoaded((prev) => {
-        if (!prev) return prev;
-        const off = offset ?? 0;
-        if (
-          prev.state.paragraphIndex === idx &&
-          (prev.state.paragraphOffset ?? 0) === off
-        )
-          return prev;
-        void updateParagraphPosition(prev.book.id, idx, off);
-        return {
-          ...prev,
-          state: { ...prev.state, paragraphIndex: idx, paragraphOffset: off },
+  const onParagraphChange = useCallback(
+    (bookId: string, idx: number, offset = 0, final = false) => {
+      const l = loadedRef.current;
+      if (l?.book.id === bookId) {
+        livePara.current = {
+          bookId,
+          chapter: l.currentChapter,
+          jumpNonce: l.jumpNonce,
+          idx,
+          off: offset,
         };
-      });
-    };
-    pendingParagraphSave.current = save;
-    paragraphSaveTimer.current = window.setTimeout(save, 600);
-  }, []);
+      }
+      positionSaver.schedule(bookId, idx, offset);
+      if (final) positionSaver.flush();
+    },
+    [positionSaver],
+  );
 
   // Position reports are taken only from the reader of the CURRENT layout.
   // A layout flip crossfades the two readers, and the outgoing one stays
@@ -993,30 +982,30 @@ function App() {
   // the flip's render is judged by the layout it lands in.
   const isMobileRef = useRef(isMobile);
   isMobileRef.current = isMobile;
-  const reportFrom = useMemo(
-    () => ({
-      mobile: (idx: number, offset?: number) => {
-        if (isMobileRef.current) onParagraphChange(idx, offset);
-      },
-      desktop: (idx: number, offset?: number) => {
-        if (!isMobileRef.current) onParagraphChange(idx, offset);
-      },
-    }),
-    [onParagraphChange],
-  );
+  const reportingBookId = loaded?.book.id;
+  const reportFrom = useMemo(() => {
+    const report =
+      (fromMobile: boolean) =>
+      (idx: number, offset?: number, final?: boolean) => {
+        if (!reportingBookId || isMobileRef.current !== fromMobile) return;
+        onParagraphChange(reportingBookId, idx, offset, final);
+      };
+    return { mobile: report(true), desktop: report(false) };
+  }, [onParagraphChange, reportingBookId]);
 
   useEffect(() => {
-    // Hidden, the app may be ended before the timer runs: save now.
+    // Hidden or closing, the app may be ended before the timer runs: save now.
     const onHide = () => {
-      if (document.visibilityState !== "hidden") return;
-      if (paragraphSaveTimer.current) pendingParagraphSave.current?.();
+      if (document.visibilityState === "hidden") positionSaver.flush();
     };
     document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", positionSaver.flush);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
-      if (paragraphSaveTimer.current) clearTimeout(paragraphSaveTimer.current);
+      window.removeEventListener("pagehide", positionSaver.flush);
+      positionSaver.flush();
     };
-  }, []);
+  }, [positionSaver]);
 
   // Debounced persistence of fixed-page (PDF/DOCX) reading position + progress.
   const pageSaveTimer = useRef<number | null>(null);
@@ -1287,10 +1276,7 @@ function App() {
         h.chapter,
         loaded.book.chapters.length,
       );
-      if (paragraphSaveTimer.current) {
-        clearTimeout(paragraphSaveTimer.current);
-        paragraphSaveTimer.current = null;
-      }
+      positionSaver.cancel();
       setLoaded((prev) =>
         prev
           ? {
@@ -1308,7 +1294,7 @@ function App() {
           : prev,
       );
     },
-    [loaded],
+    [loaded, positionSaver],
   );
 
   // Read aloud moves the reader to the paragraph being spoken: the same
