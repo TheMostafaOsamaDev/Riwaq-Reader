@@ -198,8 +198,10 @@ function useTiles(images: readonly string[]): Record<string, string> {
 }
 
 /** The choices a look's thumbnail follows. */
-const thumbPrefs = ({ label, always, images }: QuotePrefs) => ({
+const thumbPrefs = ({ label, book, credit, always, images }: QuotePrefs) => ({
   label,
+  book,
+  credit,
   always,
   images,
 });
@@ -222,7 +224,7 @@ function LookButton({
   const { tr } = useI18n();
   const canvas = useRef<HTMLCanvasElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const { label, always } = prefs;
+  const { label, book, credit, always } = prefs;
   useEffect(() => {
     if (!assets) return;
     // After the picture itself, and not on every step of a slider.
@@ -246,7 +248,7 @@ function LookButton({
     return () => window.clearTimeout(wait);
     // The other choices don't change a look's thumbnail.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assets, source, look, label, always]);
+  }, [assets, source, look, label, book, credit, always]);
   // The remembered look may be past the edge of the phone's row.
   useEffect(() => {
     if (selected) {
