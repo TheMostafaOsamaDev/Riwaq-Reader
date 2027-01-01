@@ -88,4 +88,57 @@ describe("collectInstructions", () => {
   it("returns nothing for an empty container", () => {
     expect(collectInstructions(bodyOf(""))).toEqual([]);
   });
+
+  const texts = (html: string) =>
+    collectInstructions(bodyOf(html)).map((g) =>
+      g.inst.kind === "text" ? g.inst.text : `[${g.inst.src}]`,
+    );
+
+  // A whole novel can be written this way, and it used to open empty.
+  it("reads text that sits straight in a div", () => {
+    expect(
+      texts("<div><div>one</div><div>two <b>bold</b> end</div></div>"),
+    ).toEqual(["one", "two bold end"]);
+  });
+
+  it("reads the two halves of a line of poetry", () => {
+    expect(
+      texts(
+        '<p>وقال:</p><div class="poetry"><div><div>أراك عصيَّ الدمعِ</div><div>شيمتُك الصبرُ</div></div></div>',
+      ),
+    ).toEqual(["وقال:", "أراك عصيَّ الدمعِ", "شيمتُك الصبرُ"]);
+  });
+
+  it("keeps loose text in its place among blocks and pictures", () => {
+    expect(
+      texts(
+        '<div>before<p>block</p><span>in <i>a</i> span</span><img src="a.png"/>after</div>',
+      ),
+    ).toEqual(["before", "block", "in a span", "[a.png]", "after"]);
+  });
+
+  it("splits loose text at line breaks, and reads table cells", () => {
+    expect(
+      texts(
+        "<div>one<br>two<table><tr><td>a</td><td>b</td></tr></table></div>",
+      ),
+    ).toEqual(["one", "two", "a", "b"]);
+  });
+
+  it("finds a block wrapped in an inline tag", () => {
+    expect(texts("<span>x<p>one</p></span>")).toEqual(["x", "one"]);
+  });
+
+  it("leaves out styles and scripts", () => {
+    expect(
+      texts("<div><style>p{}</style><script>1</script>text</div>"),
+    ).toEqual(["text"]);
+  });
+
+  it("keeps every picture of a block that has no text", () => {
+    expect(texts('<p><img src="a.png"/><img src="b.png"/></p>')).toEqual([
+      "[a.png]",
+      "[b.png]",
+    ]);
+  });
 });
