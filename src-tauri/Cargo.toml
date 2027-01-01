@@ -29,7 +29,11 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-opener = "2"
-tauri-plugin-dialog = "2"
+# The desktop's own file window on Linux (KDE's on KDE), through the XDG portal;
+# without a portal it falls back to zenity. The default is always GTK's.
+tauri-plugin-dialog = { version = "2", default-features = false, features = [
+  "xdg-portal",
+] }
 tauri-plugin-fs = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-os = "2"
