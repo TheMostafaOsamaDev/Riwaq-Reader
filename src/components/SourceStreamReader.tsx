@@ -32,6 +32,7 @@
 // through localStorage. The callbacks have the same signature, so
 // DesktopReader doesn't know the difference.
 
+import { type Bookmark, parseBookmarks } from "../reader/bookmarks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DesktopReader } from "./DesktopReader";
 import { MobileReader } from "./MobileReader";
@@ -212,6 +213,7 @@ export function SourceStreamReader({
   const [paragraphIndex, setParagraphIndex] = useState(0);
   const [paragraphOffset, setParagraphOffset] = useState(0);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [resumeParagraph, setResumeParagraph] = useState(0);
   const [resumeOffset, setResumeOffset] = useState(0);
   // The layout prop swaps MobileReader for DesktopReader below, and the fresh
@@ -353,6 +355,7 @@ export function SourceStreamReader({
       setFlat(flatList);
       setBook(buildVirtualBook(sourceId, novelUrl, novelObj, flatList));
       if (persisted?.highlights) setHighlights(persisted.highlights);
+      if (persisted?.bookmarks) setBookmarks(persisted.bookmarks);
       if (persisted?.readerTheme) setReaderThemeSel(persisted.readerTheme);
       setCurrentChapter(initialIdx);
       setParagraphIndex(persisted?.paragraphIndex ?? 0);
@@ -671,6 +674,7 @@ export function SourceStreamReader({
       paragraphIndex,
       paragraphOffset,
       highlights,
+      bookmarks,
       readerTheme: readerThemeSel,
     });
   }, [
@@ -680,6 +684,7 @@ export function SourceStreamReader({
     paragraphIndex,
     paragraphOffset,
     highlights,
+    bookmarks,
     readerThemeSel,
   ]);
 
@@ -779,6 +784,8 @@ export function SourceStreamReader({
           paragraphIndex: idx,
           paragraphOffset: offset,
           highlights,
+          bookmarks,
+          readerTheme: readerThemeSel,
         });
         if (libraryEntryId && report.bookFraction !== undefined)
           void updateBookProgress(libraryEntryId, report.bookFraction);
@@ -808,7 +815,16 @@ export function SourceStreamReader({
         }
       }
     },
-    [book, currentChapter, libraryEntryId, flat, persistKey, highlights],
+    [
+      book,
+      currentChapter,
+      libraryEntryId,
+      flat,
+      persistKey,
+      highlights,
+      bookmarks,
+      readerThemeSel,
+    ],
   );
 
   // Reports are taken only from the reader of the CURRENT layout. On a flip
@@ -871,7 +887,7 @@ export function SourceStreamReader({
   );
 
   const onJumpToHighlight = useCallback(
-    (h: Highlight) => {
+    (h: Pick<Highlight, "chapter" | "paragraphIndex">) => {
       if (!book) return;
       setCurrentChapter(h.chapter);
       setResumeParagraph(h.paragraphIndex);
@@ -952,6 +968,7 @@ export function SourceStreamReader({
     currentChapter,
     paragraphIndex,
     highlights,
+    bookmarks,
   };
 
   return (
@@ -993,6 +1010,7 @@ export function SourceStreamReader({
             onUpdateHighlightNote={onUpdateHighlightNote}
             onUpdateHighlightColor={onUpdateHighlightColor}
             onJumpToHighlight={onJumpToHighlight}
+            onBookmarksChange={setBookmarks}
             tocVolumes={tocVolumes}
             nextChapterAvailability={nextAvailability}
             onBack={onClose}
@@ -1018,6 +1036,7 @@ export function SourceStreamReader({
             onUpdateHighlightNote={onUpdateHighlightNote}
             onUpdateHighlightColor={onUpdateHighlightColor}
             onJumpToHighlight={onJumpToHighlight}
+            onBookmarksChange={setBookmarks}
             tocVolumes={tocVolumes}
             nextChapterAvailability={nextAvailability}
             activePanel={activePanel}
@@ -1351,6 +1370,7 @@ interface PersistedState {
   paragraphIndex: number;
   paragraphOffset?: number;
   highlights: Highlight[];
+  bookmarks: Bookmark[];
   /** This novel's reader theme. Absent on older saves → the reader seeds one
    *  from the app appearance on open. */
   readerTheme?: ReaderThemeSelection;
@@ -1373,6 +1393,7 @@ function readPersisted(key: string): PersistedState | null {
       paragraphOffset:
         typeof parsed.paragraphOffset === "number" ? parsed.paragraphOffset : 0,
       highlights: Array.isArray(parsed.highlights) ? parsed.highlights : [],
+      bookmarks: parseBookmarks(parsed.bookmarks),
       readerTheme:
         parsed.readerTheme && typeof parsed.readerTheme === "object"
           ? sanitizeReaderTheme(parsed.readerTheme)

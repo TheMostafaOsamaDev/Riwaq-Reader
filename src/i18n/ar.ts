@@ -529,6 +529,23 @@ export const ar: Messages = {
   "toc.expandAll": "توسيع كل المجلدات",
   "toc.goToCurrent": "الانتقال إلى الفصل الحالي",
 
+  // Bookmarks
+  "bookmarks.title": "العلامات",
+  "bookmarks.tabCount": "العلامات · {n}",
+  "bookmarks.allChapters": "كل الفصول",
+  "bookmarks.contents": "الفهرس",
+  "bookmarks.add": "ضع علامة على هذا الفصل",
+  "bookmarks.addPage": "ضع علامة على هذه الصفحة",
+  "bookmarks.remove": "أزل هذه العلامة",
+  "bookmarks.addTo": "ضع علامة على {title}",
+  "bookmarks.removeFrom": "أزل العلامة عن {title}",
+  "bookmarks.added": "وُضعت علامة على الفصل",
+  "bookmarks.addedPage": "وُضعت علامة على الصفحة",
+  "bookmarks.removed": "أُزيلت العلامة",
+  "bookmarks.empty": "لا علامات بعد. المس الشريط أعلى أي فصل لتحتفظ به هنا.",
+  "bookmarks.emptyPage":
+    "لا علامات بعد. المس الشريط أعلى أي صفحة لتحتفظ بها هنا.",
+
   "highlights.title": "التظليلات",
   "highlights.subtitleNone": "لا شيء بعد",
   "highlights.subtitleCountOne": "{n} في هذا الكتاب",

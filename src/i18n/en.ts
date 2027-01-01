@@ -589,6 +589,24 @@ export const en = {
   "toc.expandAll": "Expand all volumes",
   "toc.goToCurrent": "Go to current chapter",
 
+  // Bookmarks
+  "bookmarks.title": "Bookmarks",
+  "bookmarks.tabCount": "Bookmarks · {n}",
+  "bookmarks.allChapters": "All chapters",
+  "bookmarks.contents": "Contents",
+  "bookmarks.add": "Bookmark this chapter",
+  "bookmarks.addPage": "Bookmark this page",
+  "bookmarks.remove": "Remove this bookmark",
+  "bookmarks.addTo": "Bookmark {title}",
+  "bookmarks.removeFrom": "Remove the bookmark from {title}",
+  "bookmarks.added": "Chapter bookmarked",
+  "bookmarks.addedPage": "Page bookmarked",
+  "bookmarks.removed": "Bookmark removed",
+  "bookmarks.empty":
+    "No bookmarks yet. Tap the ribbon at the top of a chapter to keep it here.",
+  "bookmarks.emptyPage":
+    "No bookmarks yet. Tap the ribbon at the top of a page to keep it here.",
+
   // Highlights panel
   "highlights.title": "Highlights",
   "highlights.subtitleNone": "None yet",

@@ -61,6 +61,11 @@ import {
 } from "./nativeStaging";
 import type { EpubBook } from "../epub/types";
 import { withIndexLock } from "./indexLock";
+import {
+  type Bookmark,
+  bridgeDocxBookmarks,
+  parseBookmarks,
+} from "../reader/bookmarks";
 import { recolorHighlight } from "../reader/recolorHighlight";
 import { bookProgress } from "../reader/bookProgress";
 import { clamp01 } from "../components/readerProgress";
@@ -188,6 +193,8 @@ export interface BookState {
   /** Mutable over time — drives the Highlights panel. Empty on a freshly
       imported book. */
   highlights: Highlight[];
+  /** One per chapter (per page in a PDF); see reader/bookmarks.ts. */
+  bookmarks?: Bookmark[];
 }
 
 /** Fixed-layout (DOCX) highlight anchor: a stable block id + intra-block char
@@ -368,6 +375,7 @@ async function readState(id: string): Promise<BookState> {
         ? sanitizeReaderTheme(parsed.readerTheme)
         : undefined,
     highlights: Array.isArray(parsed.highlights) ? parsed.highlights : [],
+    bookmarks: parseBookmarks(parsed.bookmarks),
   };
 }
 
@@ -923,6 +931,7 @@ export async function loadDocxFlowBook(
     state: {
       ...state,
       highlights: bridgeDocxHighlights(state.highlights, blockMap),
+      bookmarks: bridgeDocxBookmarks(state.bookmarks ?? [], blockMap),
     },
     blockMap,
     dir: docx.dir,
@@ -1958,6 +1967,18 @@ export async function updatePageProgress(
       pageCount > 0 ? Math.min(1, (currentPage + 1) / pageCount) : 0;
     entry.lastReadAt = Date.now();
     await writeIndex(idx);
+  });
+}
+
+/** Replace a book's bookmarks. The open reader holds the list. */
+export async function saveBookmarks(
+  id: string,
+  bookmarks: Bookmark[],
+): Promise<void> {
+  await withStateLock(id, async () => {
+    const state = await readState(id);
+    state.bookmarks = bookmarks;
+    await writeState(state);
   });
 }
 

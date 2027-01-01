@@ -1,10 +1,8 @@
 import type { ReactNode } from "react";
 import { Icon } from "../components/Icon";
 import { FONT_STACKS, type Theme, themeScope } from "../styles/tokens";
+import { READER_BAR_HEIGHT } from "../reader/chrome/ReaderTopBar";
 import { useI18n } from "../i18n/useI18n";
-
-/** ReaderTopBar's height, without a notch. */
-const BAR_HEIGHT = 65;
 
 interface PanelShellProps {
   theme: Theme;
@@ -60,7 +58,7 @@ export function PanelShell({
           ...(side
             ? {
                 padding: "calc(15px + var(--sheet-top, 0px)) 18px 13px",
-                minHeight: `calc(${BAR_HEIGHT}px + var(--sheet-top, 0px))`,
+                minHeight: `calc(${READER_BAR_HEIGHT}px + var(--sheet-top, 0px))`,
                 boxSizing: "border-box",
               }
             : { padding: "18px 18px 14px" }),

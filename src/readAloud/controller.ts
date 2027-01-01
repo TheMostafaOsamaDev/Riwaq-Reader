@@ -1059,13 +1059,13 @@ export async function adoptReadAloudPages(p: ReadAloudPages): Promise<void> {
 
 /** The first paragraph (original index) whose box is on screen: where
  *  "Read aloud" starts when the reader hasn't picked a paragraph. */
-export function firstVisibleParagraph(): number {
+export function firstVisibleParagraph(top = 40): number {
   const els = document.querySelectorAll<HTMLElement>("[data-p-index]");
   const h = window.innerHeight;
   const w = window.innerWidth;
   for (const el of els) {
     const r = el.getBoundingClientRect();
-    if (r.bottom > 40 && r.top < h - 40 && r.right > 0 && r.left < w) {
+    if (r.bottom > top && r.top < h - 40 && r.right > 0 && r.left < w) {
       return Number(el.dataset.pIndex) || 0;
     }
   }

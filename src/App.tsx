@@ -1,3 +1,4 @@
+import { type Bookmark, bridgeDocxBookmarks } from "./reader/bookmarks";
 import {
   Suspense,
   lazy,
@@ -80,6 +81,7 @@ import {
   setDocxReadingMode,
   loadFixedBook,
   markBookOpened,
+  saveBookmarks,
   saveHighlight,
   updateHighlightColor,
   updateHighlightNote,
@@ -789,9 +791,10 @@ function App() {
         // text is visible here and the panel can jump to it. Costs one parse
         // of content.html, on open of a DOCX that has highlights at all.
         if (!flow && fixed && entry?.kind === "docx") {
-          const needsBridge = fixed.state.highlights.some(
-            (h) => !h.fixed && h.charEnd > h.charStart,
-          );
+          const needsBridge =
+            fixed.state.highlights.some(
+              (h) => !h.fixed && h.charEnd > h.charStart,
+            ) || fixed.state.bookmarks?.some((b) => !b.blockId);
           if (needsBridge) {
             try {
               const [{ bridgeDocxHighlights }, blockMap] = await Promise.all([
@@ -802,6 +805,10 @@ function App() {
                 ...fixed.state,
                 highlights: bridgeDocxHighlights(
                   fixed.state.highlights,
+                  blockMap,
+                ),
+                bookmarks: bridgeDocxBookmarks(
+                  fixed.state.bookmarks ?? [],
                   blockMap,
                 ),
               };
@@ -1366,11 +1373,30 @@ function App() {
     [loaded],
   );
 
+  const changeBookmarks = useCallback(
+    (bookmarks: Bookmark[]) => {
+      const id = loaded?.book.id ?? loadedFixed?.book.id;
+      if (!id) return;
+      const put = <T extends { book: { id: string }; state: BookState }>(
+        prev: T | null,
+      ) =>
+        prev?.book.id === id
+          ? { ...prev, state: { ...prev.state, bookmarks } }
+          : prev;
+      setLoaded(put);
+      setLoadedFixed(put);
+      saveBookmarks(id, bookmarks).catch((e) =>
+        setError(e instanceof Error ? e.message : String(e)),
+      );
+    },
+    [loaded?.book.id, loadedFixed?.book.id],
+  );
+
   // Jump from the sidebar to a highlight's exact spot. Reuses the
   // existing chapter-mount scroll-to-paragraph effect by setting the
   // resumeParagraph alongside the chapter switch.
   const jumpToHighlight = useCallback(
-    (h: Highlight) => {
+    (h: Pick<Highlight, "chapter" | "paragraphIndex">) => {
       if (!loaded) return;
       void updateReadingPosition(
         loaded.book.id,
@@ -1646,6 +1672,7 @@ function App() {
                 onDeleteHighlight={removeFixedHighlight}
                 onUpdateHighlightNote={editFixedHighlightNote}
                 onUpdateHighlightColor={editFixedHighlightColor}
+                onBookmarksChange={changeBookmarks}
                 layout={isMobile ? "mobile" : "desktop"}
                 uiDir={uiDir}
                 createSource={(signal) => {
@@ -1714,6 +1741,7 @@ function App() {
                   onUpdateHighlightNote={editHighlightNote}
                   onUpdateHighlightColor={editHighlightColor}
                   onJumpToHighlight={jumpToHighlight}
+                  onBookmarksChange={changeBookmarks}
                   nextChapterAvailability="device"
                   onOpenFullSettings={openSettings}
                   onBack={closeBook}
@@ -1745,6 +1773,7 @@ function App() {
                   onUpdateHighlightNote={editHighlightNote}
                   onUpdateHighlightColor={editHighlightColor}
                   onJumpToHighlight={jumpToHighlight}
+                  onBookmarksChange={changeBookmarks}
                   nextChapterAvailability="device"
                   activePanel={activePanel}
                   setActivePanel={setActivePanel}

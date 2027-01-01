@@ -31,6 +31,8 @@ interface Props {
   label: string;
   onClick: () => void;
   active?: boolean;
+  /** A toggle whose glyph fills in, in the accent, while it is on. */
+  filled?: boolean;
   disabled?: boolean;
   /** Square button size. Default 34 (matches the reader top chrome). */
   size?: number;
@@ -46,6 +48,7 @@ export function ReaderIconButton({
   label,
   onClick,
   active = false,
+  filled,
   disabled = false,
   size = 34,
   iconSize = 16,
@@ -56,9 +59,10 @@ export function ReaderIconButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      aria-pressed={active}
+      aria-pressed={filled ?? active}
       style={{
         ...chromeBtnStyle(theme, active),
+        ...(filled ? { color: theme.accentText } : null),
         width: size,
         height: size,
         cursor: disabled ? "not-allowed" : "pointer",
@@ -68,6 +72,7 @@ export function ReaderIconButton({
       <Icon
         name={icon}
         size={iconSize}
+        fill={filled ? "currentColor" : undefined}
         className={flip ? "rtl-flip-x" : undefined}
       />
     </button>

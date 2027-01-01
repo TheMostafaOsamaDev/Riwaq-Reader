@@ -1,3 +1,6 @@
+import type { Bookmark } from "../reader/bookmarks";
+import { Ribbon } from "../reader/chrome/Ribbon";
+import { useChapterBookmarks } from "../reader/useBookmarks";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type {
@@ -186,7 +189,12 @@ interface Props {
   onDeleteHighlight: (id: string) => void;
   onUpdateHighlightNote: (id: string, note: string) => void;
   onUpdateHighlightColor: (id: string, color: HighlightColor) => void;
-  onJumpToHighlight: (h: Highlight) => void;
+  /** To a highlight's place, or a bookmark's. */
+  onJumpToHighlight: (
+    place: Pick<Highlight, "chapter" | "paragraphIndex">,
+  ) => void;
+  /** Keep this list as the book's bookmarks. Omitted, the reader offers none. */
+  onBookmarksChange?: (next: Bookmark[]) => void;
   /** Volume ranges for the Contents sheet, when the book's origin knows them
    *  (source novels). Omit for local EPUBs — Contents stays ungrouped. */
   tocVolumes?: TocVolume[];
@@ -279,6 +287,7 @@ export function MobileReader({
   onUpdateHighlightNote,
   onUpdateHighlightColor,
   onJumpToHighlight,
+  onBookmarksChange,
   tocVolumes,
   nextChapterAvailability,
   onOpenFullSettings,
@@ -584,6 +593,13 @@ export function MobileReader({
       ? stopReadAloud()
       : void startReadAloud(book, currentChapter, firstVisibleParagraph());
   const chapterCount = book.chapters.length;
+  const bookmarks = useChapterBookmarks({
+    bookmarks: state.bookmarks,
+    onChange: onBookmarksChange,
+    chapters: book.chapters,
+    current: currentChapter,
+    paragraphHere: () => firstVisibleParagraph(READING_INSET_TOP),
+  });
 
   // The bar's position, landmarks and seeks, on the scale every progress
   // readout shares (reader/bookProgress.ts). The drag itself lives in
@@ -1318,6 +1334,32 @@ export function MobileReader({
             <Icon name="headphones" size={16} />
           </button>
         )}
+        {bookmarks && (
+          <button
+            onClick={bookmarks.toggleHere}
+            aria-label={tr(
+              bookmarks.here ? "bookmarks.remove" : "bookmarks.add",
+            )}
+            aria-pressed={bookmarks.here}
+            style={{
+              ...mobileTab(theme),
+              width: 36,
+              height: 36,
+              padding: 4,
+              margin: -4,
+              marginInlineEnd: 4,
+              boxSizing: "content-box",
+              flexShrink: 0,
+              color: bookmarks.here ? theme.accentText : theme.chromeInk,
+            }}
+          >
+            <Icon
+              name="bookmark"
+              size={16}
+              fill={bookmarks.here ? "currentColor" : undefined}
+            />
+          </button>
+        )}
         <button
           onClick={() => {
             setFocusOn(true);
@@ -1390,6 +1432,17 @@ export function MobileReader({
         // in a mode meant to have none. The desktop reader opts out too.
         data-no-overlay-scrollbar
       >
+        {/* On the page, not over it: it scrolls away with the chapter's top. */}
+        {bookmarks && (
+          <Ribbon
+            theme={theme}
+            on={bookmarks.here}
+            style={{
+              top: `calc(env(safe-area-inset-top, 12px) + ${READING_INSET_TOP - CHROME_CLEARANCE}px)`,
+              insetInlineEnd: 18,
+            }}
+          />
+        )}
         {currentChapter > 0 ? (
           <ChapterStartLink
             theme={theme}
@@ -1592,6 +1645,17 @@ export function MobileReader({
               chapters={book.chapters}
               currentChapter={currentChapter}
               volumes={tocVolumes}
+              bookmarks={
+                bookmarks
+                  ? {
+                      ...bookmarks,
+                      onJump: (b) => {
+                        onJumpToHighlight(b);
+                        setSheet(null);
+                      },
+                    }
+                  : undefined
+              }
               onJump={(order) => {
                 onChapterChange(order);
                 setSheet(null);

@@ -1,3 +1,6 @@
+import type { Bookmark } from "../reader/bookmarks";
+import { Ribbon } from "../reader/chrome/Ribbon";
+import { useChapterBookmarks } from "../reader/useBookmarks";
 import {
   useCallback,
   useEffect,
@@ -21,7 +24,7 @@ import {
   INSET_VAR_TOP,
   useInsetGlide,
 } from "../reader/chrome/useInsetGlide";
-import { ReaderTopBar } from "../reader/chrome/ReaderTopBar";
+import { READER_BAR_HEIGHT, ReaderTopBar } from "../reader/chrome/ReaderTopBar";
 import {
   ReaderProgressBar,
   type ReaderProgressBarProps,
@@ -84,6 +87,7 @@ import {
   readingStack,
   onPanel,
   themeScope,
+  Z_LOCAL,
 } from "../styles/tokens";
 import type { ReaderThemeSelection } from "../styles/readerThemes";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -149,7 +153,12 @@ interface Props {
   onDeleteHighlight: (id: string) => void;
   onUpdateHighlightNote: (id: string, note: string) => void;
   onUpdateHighlightColor: (id: string, color: HighlightColor) => void;
-  onJumpToHighlight: (h: Highlight) => void;
+  /** To a highlight's place, or a bookmark's. */
+  onJumpToHighlight: (
+    place: Pick<Highlight, "chapter" | "paragraphIndex">,
+  ) => void;
+  /** Keep this list as the book's bookmarks. Omitted, the reader offers none. */
+  onBookmarksChange?: (next: Bookmark[]) => void;
   /** Volume ranges for the Contents panel, when the book's origin knows them
    *  (source novels). Omit for local EPUBs — Contents stays ungrouped. */
   tocVolumes?: TocVolume[];
@@ -192,6 +201,7 @@ export function DesktopReader({
   onUpdateHighlightNote,
   onUpdateHighlightColor,
   onJumpToHighlight,
+  onBookmarksChange,
   tocVolumes,
   nextChapterAvailability,
   activePanel,
@@ -341,6 +351,13 @@ export function DesktopReader({
   const onParagraphChangeRef = useRef(handleParagraphChange);
   onParagraphChangeRef.current = handleParagraphChange;
   const chapter = book.chapters[currentChapter] ?? book.chapters[0];
+  const bookmarks = useChapterBookmarks({
+    bookmarks: state.bookmarks,
+    onChange: onBookmarksChange,
+    chapters: book.chapters,
+    current: currentChapter,
+    paragraphHere: () => firstVisibleParagraph(CHROME_INSET_TOP),
+  });
   const readAloudOn = readAloud.useSelect((r) => r.active);
   // While read aloud runs its player stands in for the bottom bar, and
   // follows it in and out of focus mode (readAloud/chrome.ts).
@@ -1043,6 +1060,17 @@ export function DesktopReader({
             }
             trailing={
               <>
+                {bookmarks && (
+                  <ReaderIconButton
+                    theme={theme}
+                    icon="bookmark"
+                    label={tr(
+                      bookmarks.here ? "bookmarks.remove" : "bookmarks.add",
+                    )}
+                    onClick={bookmarks.toggleHere}
+                    filled={bookmarks.here}
+                  />
+                )}
                 <ReaderIconButton
                   theme={theme}
                   icon="headphones"
@@ -1129,6 +1157,17 @@ export function DesktopReader({
               currentChapter={currentChapter}
               volumes={tocVolumes}
               width={DOCK_WIDTH}
+              bookmarks={
+                bookmarks
+                  ? {
+                      ...bookmarks,
+                      onJump: (b) => {
+                        onJumpToHighlight(b);
+                        if (!tocDocked) setActivePanel(null);
+                      },
+                    }
+                  : undefined
+              }
               onJump={(order) => {
                 onChapterChange(order);
                 // A docked panel isn't in the way, so it stays open: you can
@@ -1206,6 +1245,17 @@ export function DesktopReader({
             minWidth: 0,
           }}
         >
+          {bookmarks && (
+            <Ribbon
+              theme={theme}
+              on={bookmarks.here}
+              style={{
+                top: focus.floating ? 0 : READER_BAR_HEIGHT,
+                insetInlineEnd: 26,
+                zIndex: Z_LOCAL.base,
+              }}
+            />
+          )}
           {isPaginated ? (
             <div
               ref={paginatedWrapRef}
