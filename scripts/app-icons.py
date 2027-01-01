@@ -35,8 +35,8 @@ SIDE = 1024  # the drawing's own size
 ROUNDED = 0.224  # corner radius, as a share of the tile
 
 
-def draw(px, colors=LIGHT, *, tile=1.0, corner=0.0, art=None):
-    """A px-wide icon. `tile` is the tile's share of the canvas and `corner` its
+def drawing(colors=LIGHT, *, tile=1.0, corner=0.0, art=None):
+    """An icon as SVG. `tile` is the tile's share of the canvas and `corner` its
     radius; `art` scales the drawing on its own when there is no tile."""
     size = SIDE * tile
     edge = (SIDE - size) / 2
@@ -48,12 +48,17 @@ def draw(px, colors=LIGHT, *, tile=1.0, corner=0.0, art=None):
         if art is None
         else ""
     )
-    svg = (
+    return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SIDE} {SIDE}">{back}'
         f'<g transform="translate({shift} {shift}) scale({scale})">'
         f'<path fill="{colors["body"]}" d="{BODY}"/>'
         f'<path fill="{colors["gold"]}" d="{GOLD}"/></g></svg>'
     )
+
+
+def draw(px, colors=LIGHT, **shape):
+    """A px-wide icon; `shape` as for `drawing`."""
+    svg = drawing(colors, **shape)
     png = subprocess.run(
         ["rsvg-convert", "-w", str(px), "-h", str(px)],
         input=svg.encode(), capture_output=True, check=True,
@@ -83,6 +88,9 @@ def desktop():
         save(tile(px), ICONS / f"{px}x{px}.png")
     save(tile(256), ICONS / "128x128@2x.png")
     save(tile(512), ICONS / "icon.png")
+    # Linux menus and task bars ask for sizes between these, and at fractional
+    # scales; the packages carry the drawing itself for them.
+    (ROOT / "src-tauri/linux/riwaq.svg").write_text(drawing(corner=ROUNDED) + "\n")
     save(tile(50), ICONS / "StoreLogo.png")
     for px in (30, 44, 71, 89, 107, 142, 150, 284, 310):
         save(tile(px), ICONS / f"Square{px}x{px}Logo.png")
