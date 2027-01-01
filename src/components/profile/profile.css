@@ -101,12 +101,6 @@
   place-items: center;
   font-size: 44px;
 }
-.pf-ava img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
 .pf-id {
   flex: 1;
   min-width: 0;
@@ -836,6 +830,57 @@
   color: var(--pf-muted);
   font-size: 12.5px;
 }
+/* an image being positioned: drag it inside its box */
+.pf .pf-stage {
+  display: block;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--pf-chrome);
+  cursor: grab;
+  /* The drag is ours, in every direction. */
+  touch-action: none;
+}
+.pf .pf-stage:active {
+  cursor: grabbing;
+}
+.pf .pf-stage:focus-visible {
+  outline: 2px solid var(--pf-accent);
+  outline-offset: 2px;
+}
+.pf .pf-stage-picture {
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  margin: 0 auto;
+}
+.pf .pf-stage-cover {
+  width: 100%;
+  height: 104px;
+  border-radius: 12px;
+}
+/* The page's own cover is taller there: same crop as on the page. */
+.pf-phone .pf-stage-cover {
+  height: 180px;
+}
+.pf-position {
+  margin-bottom: 12px;
+}
+.pf-position p {
+  text-align: center;
+  margin: 8px 0 0;
+}
+.pf-zoom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 360px;
+  margin: 0 auto;
+}
+.pf-zoom > [data-slider-track] {
+  flex: 1;
+  min-width: 0;
+}
 .pf .pf-input {
   width: 100%;
   height: 42px;
@@ -849,6 +894,10 @@
   font-size: 16px;
 }
 .pf input[type="range"] {
+  --rng-fill: var(--pf-accent);
+  --rng-track: var(--pf-rule-strong);
+  --rng-thumb: var(--pf-ink);
+  --rng-thumb-ring: var(--pf-paper);
   width: 100%;
   accent-color: var(--pf-accent);
 }

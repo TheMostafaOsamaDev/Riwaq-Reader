@@ -164,7 +164,7 @@ export function SidebarProfile({
             </svg>
           )}
           {pictureSrc ? (
-            <ProfilePicture src={pictureSrc} size={34} />
+            <ProfilePicture src={pictureSrc} at={data.pictureAt} size={34} />
           ) : (
             <span
               style={{

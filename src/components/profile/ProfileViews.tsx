@@ -205,7 +205,7 @@ export function ProfilePage({
           )}
         </div>
         <div className="pf-who">
-          <Avatar src={pictureSrc} name={name} />
+          <Avatar src={pictureSrc} at={data.pictureAt} name={name} />
           <div className="pf-id">
             <h1>
               <bdi>{name}</bdi>

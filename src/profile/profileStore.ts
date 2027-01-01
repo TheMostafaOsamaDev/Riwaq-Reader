@@ -9,15 +9,28 @@ import { ROOT } from "../store/paths";
 import { createStore } from "../store/updateStore";
 import { jsonFile } from "./jsonFile";
 
+/** Which part of an image shows where its box crops it. */
+export interface ImageAt {
+  /** 0 left to 100 right. */
+  x: number;
+  /** 0 top to 100 bottom. */
+  y: number;
+  /** 1 just fills the box. */
+  zoom: number;
+}
+export const IMAGE_CENTER: ImageAt = { x: 50, y: 50, zoom: 1 };
+export const IMAGE_ZOOM = { min: 1, max: 3, step: 0.05 } as const;
+
 export type ProfileCover =
   | { kind: "pattern"; v: number }
-  /** `y`: which part of a tall image shows, 0 top to 100 bottom. */
-  | { kind: "image"; file: string; y: number };
+  | ({ kind: "image"; file: string } & ImageAt);
 
 export interface Profile {
   name: string;
   /** File name under riwaq/profile/, or null for the initial. */
   picture: string | null;
+  /** The part of the picture shown, the same everywhere it is drawn. */
+  pictureAt: ImageAt;
   cover: ProfileCover;
   goalMinutes: number;
   goalBooks: number;
@@ -41,6 +54,7 @@ export function defaultProfile(now = Date.now()): Profile {
   return {
     name: "",
     picture: null,
+    pictureAt: IMAGE_CENTER,
     cover: { kind: "pattern", v: 0 },
     goalMinutes: 30,
     goalBooks: 15,
@@ -54,6 +68,19 @@ const whole = (v: unknown, lo: number, hi: number, or: number): number =>
   typeof v === "number" && Number.isFinite(v)
     ? Math.min(hi, Math.max(lo, Math.round(v)))
     : or;
+/** An image's position, to a tenth of a percent: on a wide image zoomed in, a
+ *  whole percent is a visible step. Covers once saved only `y`. */
+function parseAt(raw: unknown): ImageAt {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const part = (v: unknown, lo: number, hi: number, or: number, per: number) =>
+    whole(typeof v === "number" ? v * per : v, lo * per, hi * per, or * per) /
+    per;
+  return {
+    x: part(r.x, 0, 100, IMAGE_CENTER.x, 10),
+    y: part(r.y, 0, 100, IMAGE_CENTER.y, 10),
+    zoom: part(r.zoom, IMAGE_ZOOM.min, IMAGE_ZOOM.max, IMAGE_CENTER.zoom, 100),
+  };
+}
 /** A plain file name: the file could be edited by hand, and this becomes part
  *  of a path. */
 const isFileName = (v: unknown): v is string =>
@@ -70,9 +97,10 @@ export function parseProfile(raw: unknown): Profile | null {
   return {
     name: typeof r.name === "string" ? r.name.slice(0, NAME_MAX) : d.name,
     picture: isFileName(r.picture) ? r.picture : null,
+    pictureAt: parseAt(r.pictureAt),
     cover:
       c?.kind === "image" && isFileName(c.file)
-        ? { kind: "image", file: c.file, y: whole(c.y, 0, 100, 50) }
+        ? { kind: "image", file: c.file, ...parseAt(c) }
         : { kind: "pattern", v: whole(c?.v, 0, COVER_PATTERNS - 1, 0) },
     goalMinutes: whole(
       r.goalMinutes,
@@ -188,6 +216,8 @@ export async function updateProfile(
   const shown = profile.state;
   if (!shown.loaded) throw new Error("The profile is not available.");
   const before = shown.data;
+  // The old picture's position means nothing on a new one.
+  if (images.picture) patch = { pictureAt: IMAGE_CENTER, ...patch };
   const url = (image?: PreparedImage) =>
     image ? URL.createObjectURL(image.blob) : null;
   const pictureUrl = url(images.picture);
@@ -212,8 +242,8 @@ export async function updateProfile(
       const name = await saveImage("cover", images.cover);
       written.push(name);
       inMemory.set(name, coverUrl);
-      const y = next.cover.kind === "image" ? next.cover.y : 50;
-      next.cover = { kind: "image", file: name, y };
+      const at = next.cover.kind === "image" ? next.cover : IMAGE_CENTER;
+      next.cover = { ...at, kind: "image", file: name };
     }
     data = parseProfile(next) ?? before;
     await file.write(data);
@@ -245,8 +275,9 @@ async function dropImage(name: string): Promise<void> {
   );
 }
 
-/** Longest side kept of each image: the largest it is drawn, at 2x. */
-const BOX = { picture: 320, cover: 2160 } as const;
+/** Longest side kept of each image: the largest it is drawn, at 2x, and for
+ *  the picture zoomed in. */
+const BOX = { picture: 720, cover: 2160 } as const;
 
 /** Shrink a picked image, or null when it isn't one the app can draw. */
 export async function prepareImage(

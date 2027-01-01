@@ -361,10 +361,11 @@ function NavGlyph({
   picture?: number;
 }) {
   const pictureSrc = profile.useSelect((s) => s.pictureSrc);
+  const pictureAt = profile.useSelect((s) => s.data.pictureAt);
   return (
     <span style={{ position: "relative", display: "inline-flex" }}>
       {k === "profile" && pictureSrc ? (
-        <ProfilePicture src={pictureSrc} size={picture} />
+        <ProfilePicture src={pictureSrc} at={pictureAt} size={picture} />
       ) : (
         <Icon name={NAV_ICON[k]} size={size} />
       )}

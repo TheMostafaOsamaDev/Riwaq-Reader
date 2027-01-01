@@ -1438,7 +1438,9 @@ export const en = {
   "profile.coverN": "Cover {n}",
   "profile.chooseImage": "Choose image",
   "profile.removePicture": "Remove",
-  "profile.position": "Vertical position",
+  "profile.movePicture": "Move the picture",
+  "profile.moveCover": "Move the cover",
+  "profile.moveHint": "Drag the image to choose the part that shows.",
   "profile.badImage":
     "This image couldn't be opened. Try a JPG, PNG or WebP file.",
   "profile.saveError": "Your changes couldn't be saved. Try again.",

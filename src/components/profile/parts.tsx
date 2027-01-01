@@ -19,7 +19,8 @@ import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { useLongPress } from "../../hooks/useLongPress";
 import { useI18n } from "../../i18n/useI18n";
 import type { DayStat } from "../../profile/activity";
-import type { ProfileCover } from "../../profile/profileStore";
+import type { ImageAt, ProfileCover } from "../../profile/profileStore";
+import { imageAtStyle } from "./ProfilePicture";
 import type { BookIndexEntry } from "../../store/library";
 import { paletteForId } from "../../store/palette";
 import {
@@ -145,16 +146,24 @@ export function CoverArt({
       src={src}
       alt=""
       draggable={false}
-      style={{ objectPosition: `50% ${cover.y}%` }}
+      style={imageAtStyle(cover)}
     />
   );
 }
 
-export function Avatar({ src, name }: { src: string | null; name: string }) {
+export function Avatar({
+  src,
+  at,
+  name,
+}: {
+  src: string | null;
+  at: ImageAt;
+  name: string;
+}) {
   return (
     <div className="pf-ava" aria-hidden="true">
       {src ? (
-        <img src={src} alt="" draggable={false} />
+        <img src={src} alt="" draggable={false} style={imageAtStyle(at)} />
       ) : (
         [...name.trim()][0]?.toLocaleUpperCase()
       )}
