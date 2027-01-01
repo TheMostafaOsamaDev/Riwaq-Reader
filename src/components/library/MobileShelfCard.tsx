@@ -29,7 +29,8 @@ export const MobileShelfCard = memo(function MobileShelfCard({
   onOpen: (id: string) => void;
   onContextMenu: (id: string, x: number, y: number, shelfId?: string) => void;
 }) {
-  const { tr } = useI18n();
+  const { tr, locale } = useI18n();
+  const align = locale === "ar" ? "right" : "left";
   const longPress = useLongPress(
     useCallback(
       (x: number, y: number) => onContextMenu(book.id, x, y, shelfId),
@@ -77,7 +78,11 @@ export const MobileShelfCard = memo(function MobileShelfCard({
       />
       <div
         title={displayTitle}
+        // Its own direction, so a long title is cut at its end, lined up with
+        // the interface.
+        dir="auto"
         style={{
+          textAlign: align,
           fontFamily: titleFontFor(displayTitle),
           fontSize: M.titleSize,
           fontWeight: 500,
@@ -102,7 +107,9 @@ export const MobileShelfCard = memo(function MobileShelfCard({
       </div>
       <div
         title={displayAuthor}
+        dir="auto"
         style={{
+          textAlign: align,
           fontSize: M.authorSize,
           lineHeight: M.authorLeading,
           color: theme.muted,

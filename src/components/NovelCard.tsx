@@ -32,7 +32,7 @@ interface Props {
 }
 
 export function NovelCard({ theme, card, onClick, overlay }: Props) {
-  const { tr } = useI18n();
+  const { tr, locale } = useI18n();
   const [imgLoaded, setImgLoaded] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
   // Two-tier source: thumbnail first, full-size fallback on error.
@@ -161,7 +161,11 @@ export function NovelCard({ theme, card, onClick, overlay }: Props) {
         )}
       </div>
       <div
+        // Its own direction, so a long title is cut at its end, lined up with
+        // the interface.
+        dir="auto"
         style={{
+          textAlign: locale === "ar" ? "right" : "left",
           marginTop: 8,
           fontSize: 13,
           fontWeight: 500,

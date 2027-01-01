@@ -188,17 +188,25 @@ function Title({
   color: string;
   clamp?: number;
 }) {
+  const { locale } = useI18n();
   return (
     <h2
       title={text}
+      // Its own direction, so a long title is cut at its end, lined up with
+      // the interface.
+      dir="auto"
       style={{
+        textAlign: locale === "ar" ? "right" : "left",
         fontFamily: titleFontFor(text),
         fontWeight: 400,
         fontSize: size,
         // 1.45, not tighter: at display sizes the dots under ج and ي clip
         // below ~1.4.
         lineHeight: 1.45,
-        margin: 0,
+        // Room for the tail of a ج or ع ending the last line, which the
+        // clamp's overflow would cut; the margin gives the space back.
+        paddingBottom: "0.16em",
+        margin: "0 0 -0.16em",
         letterSpacing: "-0.02em",
         color,
         display: "-webkit-box",
@@ -952,7 +960,7 @@ function AlsoRow({
   onMenu: (id: string, x: number, y: number) => void;
   mobile: boolean;
 }) {
-  const { tr, num } = useHeroText(book);
+  const { tr, isAr, num } = useHeroText(book);
   const [hover, setHover] = useState(false);
   const longPress = useLongPress((x, y) => onMenu(book.id, x, y));
   const title = book.title || tr("common.untitled");
@@ -1002,7 +1010,9 @@ function AlsoRow({
         }}
       >
         <span
+          dir="auto"
           style={{
+            textAlign: isAr ? "right" : "left",
             fontFamily: titleFontFor(title),
             fontSize: 14.5,
             lineHeight: 1.4,
