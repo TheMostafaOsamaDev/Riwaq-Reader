@@ -119,6 +119,7 @@ pub fn run() {
             sources::source_render_and_extract,
             sources::source_session_fetch,
             notify::update_download_notification,
+            notify::notification_icon,
             notify::set_status_bar_style,
             notify::set_immersive_mode,
             notify::consume_launch_intent,
