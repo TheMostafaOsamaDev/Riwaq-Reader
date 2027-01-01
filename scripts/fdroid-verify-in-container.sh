@@ -31,7 +31,8 @@ git config --global --add safe.directory '*'
 
 commit="$(git -C /src rev-parse HEAD)"
 version="$(sed -n 's/^  "version": "\(.*\)",$/\1/p' /src/package.json)"
-IFS=. read -r major minor patch <<<"$version"
+# A beta (0.9.0-beta3) has the versionCode of the release it leads to.
+IFS=. read -r major minor patch <<<"${version%%-*}"
 vercode=$((major * 1000000 + minor * 1000 + patch))
 
 apt-get update
