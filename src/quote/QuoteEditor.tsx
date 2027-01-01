@@ -4,6 +4,7 @@
 import {
   type CSSProperties,
   type KeyboardEvent,
+  type PointerEvent,
   type ReactNode,
   useEffect,
   useLayoutEffect,
@@ -26,11 +27,13 @@ import {
   loadBookPictures,
   loadFaces,
   picFromBytes,
+  treated,
 } from "./assets";
-import { drawQuote } from "./draw";
+import { cropOf, drawQuote } from "./draw";
 import "./quote.css";
 import {
   addBackground,
+  DEFAULT_PREFS,
   loadQuotePrefs,
   optionsFor,
   type Picked,
@@ -51,9 +54,11 @@ import {
 import { FACE } from "./text";
 import { TONES } from "./tones";
 import {
-  ARCHES,
   BASE_H,
   BASE_W,
+  BOOK_PLACES,
+  BOOK_SIZE,
+  BOOK_STYLES,
   DIM,
   EXPORT_SCALE,
   FACES,
@@ -61,15 +66,17 @@ import {
   GROUNDS,
   LOOKS,
   type Look,
+  PART,
   type Pic,
   type QuoteOptions,
   type QuoteSource,
   SHAPES,
   SIZE,
   TONE_KEYS,
+  ZOOM,
 } from "./types";
 
-const PARTS = ["look", "background", "font", "layout"] as const;
+const PARTS = ["look", "book", "background", "font", "layout"] as const;
 type Part = (typeof PARTS)[number];
 
 /** What each face is called, and the size its name is shown at. */
@@ -98,11 +105,28 @@ function themeVars(theme: Theme): CSSProperties {
   return { ...vars, fontFamily: FONT_STACKS.sans } as CSSProperties;
 }
 
+/** A picture where it was before it was moved. */
+const UNMOVED = { zoom: 1, panX: 0, panY: 0 };
+
 const pixelRatio = () => Math.min(3, window.devicePixelRatio || 1);
 
 /** Everything drawQuote needs, but the options. */
 interface Assets extends BookPictures {
   image: Pic | null;
+}
+
+/** The reader's own picture is there to be drawn. */
+const ownPicture = (o: QuoteOptions, assets: Assets | null): Pic | null =>
+  o.ground === "image" ? (assets?.image ?? null) : null;
+
+/** What is behind the words, blurred as asked. */
+function behind(o: QuoteOptions, assets: Assets): Pic | null {
+  if (o.ground === "tone") return null;
+  const own = ownPicture(o, assets);
+  if (own) return treated(own, o.blur, o.mono);
+  // The cover, also while their own picture is being read.
+  const blur = o.ground === "image" ? DEFAULT_PREFS.coverBlur : o.blur;
+  return treated(assets.cover, blur, o.mono);
 }
 
 function paint(
@@ -113,7 +137,17 @@ function paint(
   scale: number,
 ): void {
   const tone = options.tone === "book" ? assets.tone : TONES[options.tone];
-  drawQuote(canvas, { source, options, ...assets, tone }, scale);
+  drawQuote(
+    canvas,
+    {
+      source,
+      options,
+      tone,
+      cover: assets.cover,
+      back: behind(options, assets),
+    },
+    scale,
+  );
 }
 
 /** The saved background named `name`, ready to draw. */
@@ -164,6 +198,13 @@ function useTiles(images: readonly string[]): Record<string, string> {
   return urls;
 }
 
+/** The choices a look's thumbnail follows. */
+const thumbPrefs = ({ label, always, images }: QuotePrefs) => ({
+  label,
+  always,
+  images,
+});
+
 function LookButton({
   look,
   selected,
@@ -182,15 +223,15 @@ function LookButton({
   const { tr } = useI18n();
   const canvas = useRef<HTMLCanvasElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const { arch, label, always } = prefs;
+  const { label, always } = prefs;
   useEffect(() => {
     if (!assets) return;
-    // One a frame: twelve at once would hold up the picture itself.
+    // After the picture itself, and not on every step of a slider.
     const wait = window.setTimeout(
       () => {
         if (!canvas.current) return;
         const options = optionsFor(
-          { ...prefs, look, arch, label, always, shape: "post", dim: 0.4 },
+          { ...DEFAULT_PREFS, ...thumbPrefs(prefs), look },
           {},
         );
         paint(
@@ -206,7 +247,7 @@ function LookButton({
     return () => window.clearTimeout(wait);
     // The other choices don't change a look's thumbnail.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assets, source, look, arch, label, always]);
+  }, [assets, source, look, label, always]);
   // The remembered look may be past the edge of the phone's row.
   useEffect(() => {
     if (selected) {
@@ -280,6 +321,12 @@ export function QuoteEditor({
   const options = optionsFor(prefs, picked);
   const assets = ready && book ? { ...book, image } : null;
   const thumbs = useSame(assets);
+  const own = ownPicture(options, assets);
+  /** Show another of the saved pictures, as it is. */
+  const choose = (name: string) => {
+    if (name !== background) setQuotePrefs(UNMOVED);
+    setChosen(name);
+  };
 
   useLayoutEffect(() => {
     const el = view.current;
@@ -372,7 +419,7 @@ export function QuoteEditor({
         showNotice({ tone: "error", title: tr("quote.badImage") });
         return;
       }
-      setChosen(name);
+      choose(name);
       pick({ ground: "image" });
     } catch (e) {
       console.error("[quotes] could not add a background:", e);
@@ -380,6 +427,30 @@ export function QuoteEditor({
     } finally {
       setAdding(false);
     }
+  };
+
+  // A finger or the mouse on the picture moves what is behind the words.
+  const drag = useRef<{ x: number; y: number } | null>(null);
+  const onDrag = (e: PointerEvent) => {
+    const from = drag.current;
+    if (!from || !own) return;
+    drag.current = { x: e.clientX, y: e.clientY };
+    const c = cropOf(own, BASE_W, height, options);
+    // `over`: how much of the picture sticks out on both sides together.
+    const moved = (pan: number, by: number, over: number) =>
+      over < 1 ? pan : Math.min(1, Math.max(-1, pan - (2 * by) / over));
+    setQuotePrefs({
+      panX: moved(
+        options.panX,
+        (e.clientX - from.x) / fit,
+        (own.w - c.w) * c.scale,
+      ),
+      panY: moved(
+        options.panY,
+        (e.clientY - from.y) / fit,
+        (own.h - c.h) * c.scale,
+      ),
+    });
   };
 
   // Nothing typed here is for the page underneath, whose arrows turn it.
@@ -420,7 +491,6 @@ export function QuoteEditor({
     </div>
   );
 
-  const arched = options.look === "arch" || options.look === "niche";
   const parts: Record<Part, ReactNode> = {
     look: (
       <div className="q-stack">
@@ -437,18 +507,51 @@ export function QuoteEditor({
             />
           ))}
         </div>
-        {arched && (
-          <div role="group" aria-label={tr("quote.archStyle")}>
-            <SegRow
-              theme={theme}
-              value={options.arch}
-              onChange={(arch) => setQuotePrefs({ arch })}
-              options={ARCHES.map((value) => ({
-                value,
-                label: tr(`quote.arch.${value}`),
-              }))}
-            />
-          </div>
+      </div>
+    ),
+    book: (
+      <div className="q-stack">
+        <div role="group" aria-label={tr("quote.book")}>
+          <SegRow
+            theme={theme}
+            value={options.bookStyle}
+            onChange={(bookStyle) => setQuotePrefs({ bookStyle })}
+            options={BOOK_STYLES.map((value) => ({
+              value,
+              label: tr(`quote.book.${value}`),
+            }))}
+          />
+        </div>
+        {options.bookStyle !== "none" && (
+          <>
+            {options.look === "cover" && (
+              <div role="group" aria-label={tr("quote.place")}>
+                <SegRow
+                  theme={theme}
+                  value={options.bookPlace}
+                  onChange={(bookPlace) => setQuotePrefs({ bookPlace })}
+                  options={BOOK_PLACES.map((value) => ({
+                    value,
+                    label: tr(`quote.place.${value}`),
+                  }))}
+                />
+              </div>
+            )}
+            {slider(
+              tr("quote.bookSize"),
+              BOOK_SIZE,
+              options.bookSize,
+              (bookSize) => setQuotePrefs({ bookSize }),
+            )}
+            {slider(tr("quote.shadow"), PART, options.shadow, (shadow) =>
+              setQuotePrefs({ shadow }),
+            )}
+            {/* One that stands has the corners of its boards. */}
+            {options.bookStyle !== "depth" &&
+              slider(tr("quote.corners"), PART, options.corners, (corners) =>
+                setQuotePrefs({ corners }),
+              )}
+          </>
         )}
       </div>
     ),
@@ -508,7 +611,7 @@ export function QuoteEditor({
                     n: formatNum(i + 1, locale),
                   })}
                   aria-pressed={name === background}
-                  onClick={() => setChosen(name)}
+                  onClick={() => choose(name)}
                   style={
                     tiles[name]
                       ? { backgroundImage: `url(${tiles[name]})` }
@@ -541,10 +644,30 @@ export function QuoteEditor({
             )}
           </>
         )}
-        {options.ground !== "tone" &&
-          slider(tr("quote.dim"), DIM, options.dim, (dim) =>
-            setQuotePrefs({ dim }),
-          )}
+        {options.ground !== "tone" && (
+          <>
+            {slider(tr("quote.blur"), PART, options.blur, (blur) =>
+              setQuotePrefs(own ? { blur } : { coverBlur: blur }),
+            )}
+            {slider(tr("quote.dim"), DIM, options.dim, (dim) =>
+              setQuotePrefs({ dim }),
+            )}
+            {own && (
+              <>
+                {slider(tr("quote.zoom"), ZOOM, options.zoom, (zoom) =>
+                  setQuotePrefs({ zoom }),
+                )}
+                <p className="q-hint">{tr("quote.move")}</p>
+              </>
+            )}
+            <SwitchRow
+              theme={theme}
+              label={tr("quote.mono")}
+              on={options.mono}
+              onChange={(mono) => setQuotePrefs({ mono })}
+            />
+          </>
+        )}
         {options.ground === "image" && background && (
           <Button
             theme={theme}
@@ -659,10 +782,23 @@ export function QuoteEditor({
             ref={preview}
             role="img"
             aria-label={`${tr("quote.preview")}: ${source.text}`}
+            onPointerDown={(e) => {
+              if (!own || e.button !== 0) return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              drag.current = { x: e.clientX, y: e.clientY };
+            }}
+            onPointerMove={onDrag}
+            onPointerUp={() => {
+              drag.current = null;
+            }}
+            onPointerCancel={() => {
+              drag.current = null;
+            }}
             style={{
               width: BASE_W * fit,
               height: height * fit,
               visibility: assets ? "visible" : "hidden",
+              ...(own && { cursor: "move", touchAction: "none" }),
             }}
           />
         </div>

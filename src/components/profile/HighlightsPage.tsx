@@ -161,7 +161,6 @@ function PassageCard({
               title: p.book.title,
               author: p.book.author,
               chapter: place || undefined,
-              percent: p.book.progress,
               coverSrc: cover,
             })
           }

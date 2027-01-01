@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { EpubBook } from "../epub/types";
 import type { Highlight } from "../store/library";
-import { archShape } from "./arch";
 import { boxBlur } from "./assets";
+import { cropOf } from "./draw";
 import { DEFAULT_PREFS, optionsFor, parsePrefs } from "./quotePrefs";
 import {
   QUOTE_MAX,
@@ -14,7 +14,7 @@ import {
 import { imageName } from "./shareImage";
 import { balance, clip, fitText, isRtl, wrap, wrapRuns, wrapTo } from "./text";
 import { contrast, TONES, toneFromPixels } from "./tones";
-import { ARCHES, BASE_H, LOOKS, SHAPES } from "./types";
+import { LOOKS } from "./types";
 
 vi.mock("@tauri-apps/plugin-fs", () => ({ BaseDirectory: { AppData: 1 } }));
 
@@ -104,14 +104,16 @@ describe("colours from a cover", () => {
   );
 });
 
-it("every arch stays on its picture, in every shape", () => {
-  for (const kind of ARCHES) {
-    for (const shape of SHAPES) {
-      const a = archShape(kind, shape, BASE_H[shape]);
-      expect(a.top).toBeGreaterThan(0);
-      expect(a.top).toBeLessThan(a.spring);
-      expect(a.spring).toBeLessThan(a.floor);
-      expect(JSON.stringify(a)).not.toMatch(/NaN|null/);
+it("moves and zooms a background without leaving its edges", () => {
+  const pic = { w: 1000, h: 500 };
+  expect(cropOf(pic, 360, 450)).toMatchObject({ x: 300, y: 0, w: 400, h: 500 });
+  for (const zoom of [1, 2.4]) {
+    for (const panX of [-1, 0.3, 1]) {
+      const c = cropOf(pic, 360, 450, { zoom, panX, panY: -panX });
+      expect(Math.min(c.x, c.y)).toBeGreaterThanOrEqual(0);
+      expect(c.x + c.w).toBeLessThanOrEqual(pic.w + 1e-6);
+      expect(c.y + c.h).toBeLessThanOrEqual(pic.h + 1e-6);
+      expect(c.w / c.h).toBeCloseTo(0.8);
     }
   }
 });
@@ -130,19 +132,38 @@ describe("what is remembered", () => {
     expect(
       parsePrefs({
         look: "nope",
-        arch: "hall",
+        bookStyle: "depth",
         label: false,
         dim: 9,
+        blur: "x",
+        panX: -0.5,
         images: ["bg-1.jpg", "../../library.json", 4, "bg-1.jpg"],
         always: "bg-2.jpg",
       }),
     ).toEqual({
       ...DEFAULT_PREFS,
-      arch: "hall",
+      bookStyle: "depth",
       label: false,
+      panX: -0.5,
       images: ["bg-1.jpg"],
     });
     expect(parsePrefs([])).toBeNull();
+  });
+
+  it("blurs a cover by itself, and the reader's own picture when asked", () => {
+    const prefs = { ...DEFAULT_PREFS, blur: 0.1, zoom: 2 };
+    const cover = optionsFor(prefs, { ground: "cover" });
+    expect(cover).toMatchObject({ blur: prefs.coverBlur, zoom: 1 });
+    // With none of their own yet, the cover stands in.
+    expect(optionsFor(prefs, { ground: "image" })).toEqual({
+      ...cover,
+      ground: "image",
+    });
+    const own = { ...prefs, images: ["bg-1.jpg"] };
+    expect(optionsFor(own, { ground: "image" })).toMatchObject({
+      blur: 0.1,
+      zoom: 2,
+    });
   });
 
   it("starts every look on the reader's background, once one is set", () => {
@@ -186,16 +207,10 @@ describe("the passage", () => {
   });
 
   it("brings the words around it", () => {
-    quoteFromBook(
-      book,
-      0,
-      [part(1, 12, "Then on."), part(3, 0, "And end.")],
-      0.5,
-    );
+    quoteFromBook(book, 0, [part(1, 12, "Then on."), part(3, 0, "And end.")]);
     expect(quote.state.source).toMatchObject({
       text: "Then on.\nAnd end.",
       chapter: "One",
-      percent: 0.5,
       around: { head: "Start here. ", tail: " After that.", before: "Before." },
     });
   });
@@ -209,7 +224,7 @@ describe("the passage", () => {
         groupId: "g",
       }) as Highlight;
     const [a, b] = [h(1, "Start here."), h(3, "And end.")];
-    quoteHighlight(book, b, [b, a], 0);
+    quoteHighlight(book, b, [b, a]);
     expect(quote.state.source?.text).toBe("Start here.\nAnd end.");
   });
 

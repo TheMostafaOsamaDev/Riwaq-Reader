@@ -8,24 +8,28 @@ import { writeBytes } from "../store/nativeStaging";
 import { ROOT } from "../store/paths";
 import { createStore } from "../store/updateStore";
 import {
-  ARCHES,
-  type Arch,
+  BOOK_PLACES,
+  BOOK_SIZE,
+  BOOK_STYLES,
   DIM,
+  type Ground,
   LOOK_DEFAULTS,
   LOOKS,
-  type Look,
+  PART,
   type QuoteOptions,
   SHAPES,
-  type Shape,
+  ZOOM,
 } from "./types";
 
-export interface QuotePrefs {
-  look: Look;
-  arch: Arch;
-  shape: Shape;
-  label: boolean;
-  credit: boolean;
-  dim: number;
+/** Remembered as they are in the picture. */
+type Kept = Omit<
+  QuoteOptions,
+  "ground" | "tone" | "face" | "align" | "size" | "blur"
+>;
+export interface QuotePrefs extends Kept {
+  /** A cover needs blurring to be read on, a reader's own picture may not. */
+  blur: number;
+  coverBlur: number;
   /** The saved backgrounds, newest first: file names under riwaq/quotes/. */
   images: readonly string[];
   /** The one every quote starts with, or null to start with the look's own. */
@@ -33,12 +37,22 @@ export interface QuotePrefs {
 }
 
 export const DEFAULT_PREFS: QuotePrefs = {
-  look: "arch",
-  arch: "pointed",
+  look: "marker",
   shape: "post",
   label: true,
   credit: true,
   dim: 0.4,
+  blur: 0,
+  coverBlur: 0.8,
+  zoom: 1,
+  panX: 0,
+  panY: 0,
+  mono: false,
+  bookStyle: "flat",
+  bookPlace: "top",
+  bookSize: 1,
+  corners: 0.2,
+  shadow: 0.6,
   images: [],
   always: null,
 };
@@ -50,24 +64,33 @@ export type Picked = Partial<
 
 /** Everything that decides the picture. */
 export function optionsFor(prefs: QuotePrefs, picked: Picked): QuoteOptions {
-  const { look, arch, shape, label, credit, dim, always } = prefs;
+  const { images, always, coverBlur, ...kept } = prefs;
+  const ground: Ground =
+    picked.ground ?? (always ? "image" : LOOK_DEFAULTS[prefs.look].ground);
+  // Without a picture of their own, the cover stands in for it.
+  const own = ground === "image" && images.length > 0;
   return {
-    look,
-    arch,
-    shape,
-    label,
-    credit,
-    dim,
+    ...kept,
+    ...LOOK_DEFAULTS[prefs.look],
     size: 1,
-    ...LOOK_DEFAULTS[look],
-    ...(always ? { ground: "image" as const } : null),
     ...picked,
+    ground,
+    blur: own ? prefs.blur : coverBlur,
+    // Moved and brought closer for that one picture, not for covers.
+    ...(own ? null : { zoom: 1, panX: 0, panY: 0 }),
   };
 }
 
 const IMAGE = /^bg-\d+\.jpg$/;
 const oneOf = <T extends string>(all: readonly T[], v: unknown, or: T): T =>
   all.includes(v as T) ? (v as T) : or;
+
+const within = (
+  { min, max }: { min: number; max: number },
+  v: unknown,
+  or: number,
+): number => (typeof v === "number" && v >= min && v <= max ? v : or);
+const PAN = { min: -1, max: 1 };
 
 export function parsePrefs(raw: unknown): QuotePrefs | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
@@ -86,14 +109,21 @@ export function parsePrefs(raw: unknown): QuotePrefs | null {
     : [];
   return {
     look: oneOf(LOOKS, r.look, d.look),
-    arch: oneOf(ARCHES, r.arch, d.arch),
     shape: oneOf(SHAPES, r.shape, d.shape),
     label: r.label !== false,
     credit: r.credit !== false,
-    dim:
-      typeof r.dim === "number" && r.dim >= DIM.min && r.dim <= DIM.max
-        ? r.dim
-        : d.dim,
+    dim: within(DIM, r.dim, d.dim),
+    blur: within(PART, r.blur, d.blur),
+    coverBlur: within(PART, r.coverBlur, d.coverBlur),
+    zoom: within(ZOOM, r.zoom, d.zoom),
+    panX: within(PAN, r.panX, d.panX),
+    panY: within(PAN, r.panY, d.panY),
+    mono: r.mono === true,
+    bookStyle: oneOf(BOOK_STYLES, r.bookStyle, d.bookStyle),
+    bookPlace: oneOf(BOOK_PLACES, r.bookPlace, d.bookPlace),
+    bookSize: within(BOOK_SIZE, r.bookSize, d.bookSize),
+    corners: within(PART, r.corners, d.corners),
+    shadow: within(PART, r.shadow, d.shadow),
     images,
     always: images.find((x) => x === r.always) ?? null,
   };

@@ -271,7 +271,6 @@ export function FixedPageReader(props: FixedPageReaderProps) {
       title: book.title,
       author: book.author,
       chapter: tr("highlights.pageLabel", { n: formatNum(page + 1, locale) }),
-      percent: progress.fraction,
     });
   const quoteHl = (h: Highlight) =>
     quotePassage(

@@ -1,23 +1,15 @@
 // What a quote image is made of.
 
-export const LOOKS = [
-  "arch",
-  "niche",
-  "cover",
-  "band",
-  "opened",
-  "shelf",
-  "postcard",
-  "reading",
-  "page",
-  "marker",
-  "poster",
-  "scene",
-] as const;
+export const LOOKS = ["marker", "scene", "page", "cover", "poster"] as const;
 export type Look = (typeof LOOKS)[number];
 
-export const ARCHES = ["pointed", "horseshoe", "scallop", "hall"] as const;
-export type Arch = (typeof ARCHES)[number];
+/** How the book itself is shown. */
+export const BOOK_STYLES = ["flat", "tilt", "depth", "none"] as const;
+export type BookStyle = (typeof BOOK_STYLES)[number];
+
+/** Where the cover look puts it. */
+export const BOOK_PLACES = ["top", "bottom", "side"] as const;
+export type BookPlace = (typeof BOOK_PLACES)[number];
 
 export const SHAPES = ["post", "square", "story"] as const;
 export type Shape = (typeof SHAPES)[number];
@@ -44,7 +36,6 @@ export type Align = "start" | "center";
 
 export interface QuoteOptions {
   look: Look;
-  arch: Arch;
   shape: Shape;
   ground: Ground;
   tone: ToneKey;
@@ -52,16 +43,32 @@ export interface QuoteOptions {
   align: Align;
   /** Text size, 1 being what fits well. */
   size: number;
-  /** How far a picture behind the words is darkened, 0 to DIM_MAX. */
+  /** What is done to a picture behind the words: how far it is darkened and
+   *  blurred, how close it is, and where it is moved to (-1 to 1 each way). */
   dim: number;
+  blur: number;
+  zoom: number;
+  panX: number;
+  panY: number;
+  mono: boolean;
+  bookStyle: BookStyle;
+  bookPlace: BookPlace;
+  /** 1 being the look's own size. */
+  bookSize: number;
+  corners: number;
+  shadow: number;
   /** Name the book and its author. */
   credit: boolean;
-  /** The Riwaq label at the bottom. */
+  /** The small Riwaq mark at the bottom. */
   label: boolean;
 }
 
 export const SIZE = { min: 0.75, max: 1.2, step: 0.05 } as const;
 export const DIM = { min: 0, max: 0.75, step: 0.05 } as const;
+export const ZOOM = { min: 1, max: 3, step: 0.05 } as const;
+export const BOOK_SIZE = { min: 0.6, max: 1.6, step: 0.05 } as const;
+/** Blur, corners and shadow. */
+export const PART = { min: 0, max: 1, step: 0.05 } as const;
 
 /** Each look's own ground, colour, face and alignment, used until the reader
  *  picks others. */
@@ -69,18 +76,11 @@ export const LOOK_DEFAULTS: Record<
   Look,
   Pick<QuoteOptions, "ground" | "tone" | "face" | "align">
 > = {
-  arch: own("tone", "markazi", "center"),
-  niche: own("tone", "markazi", "center"),
-  cover: own("cover", "messiri", "center"),
-  band: own("tone", "markazi", "center"),
-  opened: own("tone", "markazi", "start"),
-  shelf: own("tone", "messiri", "center"),
-  postcard: own("tone", "scheherazade", "start"),
-  reading: own("cover", "messiri", "start"),
-  page: { ...own("tone", "scheherazade", "start"), tone: "paper" },
   marker: own("tone", "changa", "start"),
-  poster: own("tone", "lalezar", "start"),
   scene: own("image", "markazi", "start"),
+  page: { ...own("tone", "scheherazade", "start"), tone: "paper" },
+  cover: own("cover", "messiri", "center"),
+  poster: own("tone", "lalezar", "start"),
 };
 function own(ground: Ground, face: Face, align: Align) {
   return { ground, face, align, tone: "book" as const };
@@ -97,8 +97,6 @@ export interface QuoteSource {
   author: string;
   /** The chapter's name, or the page's. */
   chapter?: string;
-  /** How far into the book it is, 0 to 1. */
-  percent?: number;
   /** A cover to fall back on when the library has no file of it. */
   coverSrc?: string;
   /** The words around it, for the look that shows it on its page. */

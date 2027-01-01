@@ -76,7 +76,6 @@ export function quoteFromBook(
   book: EpubBook,
   chapterIndex: number,
   parts: readonly Part[],
-  percent: number,
 ): void {
   const first = parts[0];
   const last = parts[parts.length - 1];
@@ -91,7 +90,6 @@ export function quoteFromBook(
     title: book.title,
     author: book.author,
     chapter: chapter?.title,
-    percent,
     // A web novel's text may not have arrived yet.
     around: paragraphs[first.paragraphIndex]
       ? quoteAround(
@@ -108,7 +106,6 @@ export function quoteHighlight(
   book: EpubBook,
   highlight: Highlight,
   all: readonly Highlight[],
-  percent: number,
 ): void {
   const { groupId, chapter } = highlight;
   const parts = groupId
@@ -116,5 +113,5 @@ export function quoteHighlight(
         .filter((h) => h.groupId === groupId)
         .sort((a, b) => a.paragraphIndex - b.paragraphIndex)
     : [highlight];
-  quoteFromBook(book, chapter, parts, percent);
+  quoteFromBook(book, chapter, parts);
 }

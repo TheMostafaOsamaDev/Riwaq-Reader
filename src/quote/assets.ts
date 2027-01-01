@@ -116,24 +116,58 @@ function drawCover(source: QuoteSource): Pic {
   return { img: c, w: W, h: H };
 }
 
-/** Blurred by hand on a small copy, which a canvas then enlarges smoothly: a
- *  canvas filter does nothing in WebKit. */
-function blur(pic: Pic): Pic {
-  const w = 72;
-  const h = Math.max(1, Math.round((w * pic.h) / pic.w));
+const done = new WeakMap<Pic, Map<string, Pic>>();
+
+/** A background blurred (0 to 1) and with its colour taken out. By hand, on a
+ *  smaller copy that a canvas then enlarges smoothly: a canvas filter does
+ *  nothing in WebKit. The last few are kept, for the thumbnails. */
+export function treated(pic: Pic, blur: number, mono: boolean): Pic {
+  if (blur === 0 && !mono) return pic;
+  const key = `${blur} ${mono}`;
+  const kept = done.get(pic) ?? new Map<string, Pic>();
+  done.set(pic, kept);
+  const old = kept.get(key);
+  if (old) return old;
+  // How far it spreads, in the 360 units a post is wide; the copy is as small
+  // as a three-pixel radius makes up that distance on.
+  const spread = 34 * blur ** 1.5;
+  const perUnit = 1 / Math.max(360 / pic.w, 450 / pic.h);
+  const s =
+    blur === 0
+      ? Math.min(1, 1080 / pic.w)
+      : Math.min(1, 400 / pic.w, 3.5 / (spread * perUnit));
+  const w = Math.max(1, Math.round(pic.w * s));
+  const h = Math.max(1, Math.round(pic.h * s));
   // Down in halves, or it picks up single pixels instead of averages.
   let from: CanvasImageSource = pic.img;
-  for (let s = Math.round(pic.w / 2); s > w; s = Math.round(s / 2)) {
-    const step = canvas(s, Math.max(1, Math.round((s * pic.h) / pic.w)));
+  for (let half = pic.w / 2; half > w; half /= 2) {
+    const step = canvas(
+      Math.round(half),
+      Math.max(1, Math.round((half * pic.h) / pic.w)),
+    );
     step.ctx.drawImage(from, 0, 0, step.c.width, step.c.height);
     from = step.c;
   }
   const { c, ctx } = canvas(w, h);
   ctx.drawImage(from, 0, 0, w, h);
   const image = ctx.getImageData(0, 0, w, h);
-  boxBlur(image.data, w, h, 7);
+  if (mono) grey(image.data);
+  if (blur > 0) {
+    const radius = Math.max(1, Math.round(spread * perUnit * s - 0.5));
+    boxBlur(image.data, w, h, radius);
+  }
   ctx.putImageData(image, 0, 0);
-  return { img: c, w, h };
+  const made = { img: c, w, h };
+  if (kept.size > 5) kept.delete([...kept.keys()][0]);
+  kept.set(key, made);
+  return made;
+}
+
+function grey(data: Uint8ClampedArray): void {
+  for (let i = 0; i < data.length; i += 4) {
+    const v = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    data[i] = data[i + 1] = data[i + 2] = v;
+  }
 }
 
 /** Three box blurs each way come out as good as a Gaussian one. */
@@ -143,20 +177,26 @@ export function boxBlur(
   h: number,
   radius: number,
 ): void {
-  const line = (at: (i: number) => number, n: number) => {
-    const old = Array.from({ length: n }, (_, i) => data[at(i)]);
-    const px = (i: number) => old[Math.min(n - 1, Math.max(0, i))];
+  // A row or column with its ends drawn out, so nothing has to ask whether it
+  // is still inside.
+  const old = new Uint8ClampedArray(Math.max(w, h) + 2 * radius + 1);
+  const size = 2 * radius + 1;
+  // One colour of one row or column: its first byte, and how far to the next.
+  const line = (from: number, step: number, n: number) => {
+    for (let i = 0; i < n; i++) old[i + radius] = data[from + i * step];
+    old.fill(old[radius], 0, radius);
+    old.fill(old[n - 1 + radius], n + radius, n + size);
     let sum = 0;
-    for (let i = -radius; i <= radius; i++) sum += px(i);
+    for (let i = 0; i < size; i++) sum += old[i];
     for (let i = 0; i < n; i++) {
-      data[at(i)] = sum / (2 * radius + 1);
-      sum += px(i + radius + 1) - px(i - radius);
+      data[from + i * step] = sum / size;
+      sum += old[i + size] - old[i];
     }
   };
   for (let pass = 0; pass < 3; pass++) {
     for (let c = 0; c < 3; c++) {
-      for (let y = 0; y < h; y++) line((x) => (y * w + x) * 4 + c, w);
-      for (let x = 0; x < w; x++) line((y) => (y * w + x) * 4 + c, h);
+      for (let y = 0; y < h; y++) line(y * w * 4 + c, 4, w);
+      for (let x = 0; x < w; x++) line(x * 4 + c, w * 4, h);
     }
   }
 }
@@ -169,7 +209,6 @@ function toneOf(pic: Pic): Tone {
 
 export interface BookPictures {
   cover: Pic;
-  blurred: Pic;
   tone: Tone;
 }
 
@@ -177,7 +216,7 @@ export async function loadBookPictures(
   source: QuoteSource,
 ): Promise<BookPictures> {
   const cover = (await findCover(source)) ?? drawCover(source);
-  return { cover, blurred: blur(cover), tone: toneOf(cover) };
+  return { cover, tone: toneOf(cover) };
 }
 
 /** Every face, for the letters of this passage. A face that won't load falls

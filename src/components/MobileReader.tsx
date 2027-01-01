@@ -1157,8 +1157,7 @@ export function MobileReader({
     handleDragRef.current = null;
     setSelDragging(false);
   };
-  const quoteHl = (h: Highlight) =>
-    quoteHighlight(book, h, state.highlights, progress.fraction);
+  const quoteHl = (h: Highlight) => quoteHighlight(book, h, state.highlights);
   const createFromSelection = (color: HighlightColor, note?: string) => {
     if (!selAnchor) return;
     // Multi-paragraph selections become N highlights that share one
@@ -1749,12 +1748,7 @@ export function MobileReader({
           onAddNote={(color, note) => createFromSelection(color, note)}
           onCopy={() => copySelection(selAnchor)}
           onQuote={() => {
-            quoteFromBook(
-              book,
-              currentChapter,
-              selAnchor.segments,
-              progress.fraction,
-            );
+            quoteFromBook(book, currentChapter, selAnchor.segments);
             dismissSelection();
           }}
           onDismiss={dismissSelection}

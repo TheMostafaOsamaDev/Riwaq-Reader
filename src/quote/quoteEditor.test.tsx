@@ -10,11 +10,12 @@ import { THEMES } from "../styles/tokens";
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 const m = vi.hoisted(() => ({
-  drawn: [] as { options: Record<string, unknown>; image: unknown }[],
+  drawn: [] as { options: Record<string, unknown>; back: unknown }[],
   files: {} as Record<string, unknown>,
 }));
 // No canvas here: what reaches the renderer is what is looked at.
-vi.mock("./draw", () => ({
+vi.mock("./draw", async (original) => ({
+  ...(await original<typeof import("./draw")>()),
   drawQuote: (canvas: HTMLElement, parts: (typeof m.drawn)[number]) =>
     // The preview, not the thumbnails.
     canvas.getAttribute("role") === "img" && m.drawn.push(parts),
@@ -23,10 +24,10 @@ vi.mock("./assets", () => ({
   loadFaces: async () => {},
   loadBookPictures: async () => ({
     cover: "cover",
-    blurred: "blurred",
     tone: ["#111111", "#eeeeee", "#cc9933"],
   }),
-  picFromBytes: async (b: Uint8Array) => `pic ${b[0]}`,
+  picFromBytes: async (b: Uint8Array) => ({ name: b[0], w: 720, h: 450 }),
+  treated: (pic: unknown, blur: number, mono: boolean) => ({ pic, blur, mono }),
 }));
 vi.mock("../profile/profileStore", () => ({
   shrinkImage: async () => ({ blob: new Blob(["x"]), ext: "jpg" }),
@@ -116,7 +117,7 @@ it("keeps an uploaded background, and starts the next quote with it", async () =
   await click("Add a background");
   expect(last()).toMatchObject({
     options: { ground: "image" },
-    image: "pic 7",
+    back: { pic: { name: 7 }, blur: 0, mono: false },
   });
   expect(quotePrefs.state.data.images).toHaveLength(1);
   // Only kept, until it is asked for every time.
@@ -127,14 +128,54 @@ it("keeps an uploaded background, and starts the next quote with it", async () =
   await open();
   expect(pressed("My image")).toBe(true);
   expect(last()).toMatchObject({
-    options: { look: "arch", ground: "image" },
-    image: "pic 7",
+    options: { look: "marker", ground: "image" },
+    back: { pic: { name: 7 }, blur: 0, mono: false },
   });
   // A template of its own colours is still one tap away.
   await click("Colour");
   expect(last().options.ground).toBe("tone");
-  await click("Shelf");
-  expect(last().options).toMatchObject({ look: "shelf", ground: "tone" });
+  await click("Poster");
+  expect(last().options).toMatchObject({ look: "poster", ground: "tone" });
+});
+
+it("moves the background with a drag, and puts a new one back in place", async () => {
+  await open();
+  await click("My image");
+  await click("Add a background");
+  const canvas = document.querySelector(".q-view canvas") as HTMLElement;
+  canvas.setPointerCapture = () => {};
+  const at = (type: string, x: number) =>
+    act(() => {
+      canvas.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, clientX: x, clientY: 0 }),
+      );
+    });
+  at("pointerdown", 200);
+  at("pointermove", 150);
+  at("pointerup", 150);
+  at("pointermove", 0);
+  const { panX, panY } = quotePrefs.state.data;
+  expect(panX).toBeGreaterThan(0);
+  expect(panX).toBeLessThan(1);
+  expect(panY).toBe(0);
+  expect(last().options.panX).toBe(panX);
+  await new Promise((r) => setTimeout(r, 2));
+  await click("Add a background");
+  expect(quotePrefs.state.data.panX).toBe(0);
+});
+
+it("shows the book as chosen, and can leave it out", async () => {
+  await open();
+  await click("3D");
+  expect(last().options.bookStyle).toBe("depth");
+  // Only the cover look has a place for it to be.
+  expect(find("Beside")).toBeUndefined();
+  await click("Cover");
+  await click("Beside");
+  expect(last().options.bookPlace).toBe("side");
+  await click("Hidden");
+  expect(last().options.bookStyle).toBe("none");
+  expect(find("Beside")).toBeUndefined();
 });
 
 it("removes a background and its files", async () => {
@@ -145,24 +186,24 @@ it("removes a background and its files", async () => {
   await click("Remove this background");
   expect(quotePrefs.state.data).toMatchObject({ images: [], always: null });
   expect(Object.keys(m.files)).toEqual(["quotes.json"]);
-  expect(last().image).toBeNull();
+  expect(last().back).toMatchObject({ pic: "cover" });
 });
 
 it("remembers the look and the label, not the font", async () => {
   await open();
-  await click("Marker");
+  await click("Page");
   await click("Lalezar");
-  await click("Riwaq label");
+  await click("Riwaq watermark");
   expect(last().options).toMatchObject({
-    look: "marker",
+    look: "page",
     face: "lalezar",
     label: false,
   });
   close();
   await open();
   expect(last().options).toMatchObject({
-    look: "marker",
-    face: "changa",
+    look: "page",
+    face: "scheherazade",
     label: false,
   });
 });
@@ -172,7 +213,7 @@ it("shows one part at a time on a phone", async () => {
   expect(find("Lalezar")).toBeUndefined();
   await click("Font");
   expect(find("Lalezar")).toBeDefined();
-  expect(find("Arch")).toBeUndefined();
+  expect(find("Marker")).toBeUndefined();
 });
 
 it("closes on Escape and keeps its keys from the page underneath", async () => {
