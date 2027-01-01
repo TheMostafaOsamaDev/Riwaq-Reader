@@ -37,10 +37,10 @@ What CSS needs (placeholder, caret, selected text, focus) comes from
 `themeScope(theme)`. It is set on `<html>`. Spread it on the root of anything
 with a theme of its own, as the readers do.
 
-- Don't type a colour into a component. `hardcodedColors.test.ts` fails, and
-  lists the few places where a colour really is the same in every theme.
+- Don't type a colour into a component. `hardcodedColors.test.ts` fails when a
+  file gets a new line with one, and lists the few places where a colour really is the same in every theme.
 - Text must reach a contrast of 4.5:1, edges and icons 3:1.
-  `palettes.test.ts` measures every pair in every theme.
+  `palettes.test.ts` measures the pairs the app uses, in every theme.
 - Don't branch on the theme's name for a colour. Add or fix a token.
 - For a text field use `fieldBox` and `FIELD_CLASS`, for a search box
   `SearchBox`, for an error message `alertBox`, for a floating box `dialogCard`

@@ -617,10 +617,10 @@ function PickedMark({ theme }: { theme: Theme }) {
       aria-hidden="true"
       style={{
         position: "absolute",
-        top: 4,
-        insetInlineEnd: 4,
-        width: 14,
-        height: 14,
+        top: 2,
+        insetInlineEnd: 2,
+        width: 13,
+        height: 13,
         borderRadius: 7,
         display: "grid",
         placeItems: "center",

@@ -37,7 +37,8 @@ export function sidebarVars(theme: Theme): CSSProperties {
       theme.danger,
       theme.ink,
       theme.bg,
-      contrastRatio(theme.muted, theme.bg) >= 7 ? 7 : undefined,
+      // High Contrast is the one theme whose very edges reach 7.
+      contrastRatio(theme.control, theme.bg) >= 7 ? 7 : undefined,
     ),
     "--sb-on-hover": withAlpha(theme.paper, 0.08),
     "--sb-on-rule": withAlpha(theme.paper, 0.28),

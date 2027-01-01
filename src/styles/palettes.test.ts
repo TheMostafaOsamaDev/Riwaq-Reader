@@ -163,9 +163,13 @@ describe("Android's launch screen", () => {
     if (key !== "sepia") expect(kt).toContain(`0x${t.bg.slice(1)} ->`);
   });
 
-  it("a fresh install opens on sepia", () => {
+  it("a fresh install opens on sepia, or dark", () => {
     expect(read("res/values/colors.xml").toLowerCase()).toContain(
       `"riwaq_launch_bg">${THEMES.sepia.bg}<`,
+    );
+    // With the phone in dark mode, on the dark one.
+    expect(read("res/values-night/colors.xml").toLowerCase()).toContain(
+      `"riwaq_launch_bg">${THEMES.dark.bg}<`,
     );
   });
 });

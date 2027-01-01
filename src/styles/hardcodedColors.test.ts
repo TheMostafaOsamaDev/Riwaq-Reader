@@ -53,7 +53,7 @@ const ALLOWED: Record<string, [lines: number, why: string]> = {
 
 const SRC = fileURLToPath(new URL("..", import.meta.url));
 const NAMES =
-  "white|black|red|green|blue|yellow|orange|purple|pink|brown|gr[ae]y|silver|gold|crimson|tomato|navy|teal|maroon|olive|lime|aqua|cyan|magenta|beige|ivory|tan|coral|salmon|firebrick|(?:light|dark|dim|slate)gr[ae]y|darkred|orangered";
+  "white|black|red|green|blue|yellow|orange|purple|pink|brown|gr[ae]y|silver|gold|crimson|tomato|navy|teal|maroon|olive|lime|aqua|cyan|magenta|beige|ivory|tan|coral|salmon|firebrick|(?:light|dark|dim|slate)gr[ae]y|darkred|orangered|hotpink|indigo|violet";
 const COLOR = new RegExp(
   `#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\\b|\\b(?:rgba?|hsla?|oklch|color-mix)\\(|(?<![a-z_])(?:color|background|border|fill|stroke|(?:box|text)-?shadow)\\w*["']?\\s*[:=]\\s*[^;]*["'\\s](?:${NAMES})\\b(?!-)`,
   "i",
