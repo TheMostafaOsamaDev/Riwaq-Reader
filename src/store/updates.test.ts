@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { evaluateUpdate, fetchManifestVersion, resolveCheck } from "./updates";
+import {
+  evaluateUpdate,
+  fetchLatest,
+  fetchManifestVersion,
+  releasePageUrl,
+  resolveCheck,
+} from "./updates";
 
 const answers = (body: unknown) => async (command: string) => {
   // The command name is part of the contract with src-tauri/src/updates.rs.
@@ -152,5 +158,51 @@ describe("evaluateUpdate", () => {
         env: { ...linux, isFlatpak: true },
       }),
     ).toBeNull();
+  });
+});
+
+describe("fetchLatest", () => {
+  const github = (stable: unknown, beta: unknown) => async (cmd: string) => {
+    const r = cmd === "check_beta_manifest" ? beta : stable;
+    if (r instanceof Error) throw r;
+    return r;
+  };
+  const ask = (stable: unknown, beta: unknown, betas = true) =>
+    fetchLatest(github(stable, beta), { betas, current: "0.8.2" });
+  const v = (version: string) => ({ version });
+
+  it("never asks about betas unless they are on", async () => {
+    const asked: string[] = [];
+    const r = await fetchLatest(
+      async (cmd) => {
+        asked.push(cmd);
+        return v("0.8.2");
+      },
+      { betas: false, current: "0.8.2" },
+    );
+    expect(r?.version).toBe("0.8.2");
+    expect(asked).toEqual(["check_update_manifest"]);
+  });
+  it("offers a beta only while it is ahead of the release", async () => {
+    expect((await ask(v("0.8.2"), v("0.9.0-beta3")))?.version).toBe(
+      "0.9.0-beta3",
+    );
+    expect((await ask(v("0.9.0"), v("0.9.0-beta3")))?.version).toBe("0.9.0");
+    expect((await ask(v("0.8.2"), null))?.version).toBe("0.8.2");
+  });
+  it("does not call a failed beta lookup up to date, nor lose a release to it", async () => {
+    expect(await ask(v("0.8.2"), new Error("offline"))).toBeNull();
+    expect((await ask(v("0.9.0"), new Error("offline")))?.version).toBe(
+      "0.9.0",
+    );
+  });
+});
+
+describe("releasePageUrl", () => {
+  it("links a beta to its own page, since /latest never shows one", () => {
+    expect(releasePageUrl("0.9.0-beta3")).toMatch(
+      /releases\/tag\/v0.9.0-beta3$/,
+    );
+    expect(releasePageUrl("0.9.0")).toMatch(/releases\/latest$/);
   });
 });

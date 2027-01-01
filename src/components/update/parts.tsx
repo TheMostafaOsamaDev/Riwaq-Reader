@@ -11,8 +11,9 @@ import {
 } from "react";
 import type { Tr } from "../../i18n";
 import { useI18n } from "../../i18n/useI18n";
+import { isPrerelease } from "../../store/updateVersion";
 import type { UpdateToast as ToastKind } from "../../store/updateStore";
-import { type Theme, TOUCH_TARGET_MIN } from "../../styles/tokens";
+import { FONT_STACKS, type Theme, TOUCH_TARGET_MIN } from "../../styles/tokens";
 import { Button } from "../Button";
 import { Icon, type IconProps } from "../Icon";
 import { Spinner } from "../Spinner";
@@ -146,6 +147,36 @@ export function IconBadge({
   );
 }
 
+/** "Beta" beside a version's name; nothing for a release. */
+export function BetaTag({ version, theme }: { version: string; theme: Theme }) {
+  const { tr } = useI18n();
+  if (!isPrerelease(version)) return null;
+  return (
+    <span
+      data-beta-tag
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        flex: "none",
+        height: 18,
+        padding: "0 7px",
+        borderRadius: 6,
+        border: `1px solid ${theme.ruleStrong}`,
+        background: theme.hover,
+        color: theme.ink,
+        fontFamily: FONT_STACKS.sans,
+        fontSize: 10.5,
+        fontWeight: 600,
+        lineHeight: 1,
+        whiteSpace: "nowrap",
+        verticalAlign: "middle",
+      }}
+    >
+      {tr("update.beta")}
+    </span>
+  );
+}
+
 /** The release notes are on their way. */
 export function NotesLoading({ theme }: { theme: Theme }) {
   return (
@@ -233,6 +264,7 @@ export function SettingsCard({
   theme,
   label,
   title,
+  version,
   icon,
   danger = false,
   meta,
@@ -245,6 +277,8 @@ export function SettingsCard({
   theme: Theme;
   label: string;
   title: string;
+  /** The version on offer, for the Beta tag. */
+  version: string;
   icon: IconProps["name"];
   danger?: boolean;
   meta?: string;
@@ -279,7 +313,7 @@ export function SettingsCard({
         />
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 600, color: accent }}>
-            {title}
+            {title} <BetaTag version={version} theme={theme} />
           </div>
           {meta && (
             <div

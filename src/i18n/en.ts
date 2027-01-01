@@ -1381,7 +1381,7 @@ export const en = {
   // hint says plainly what it contacts and what it does not send.
   "settings.updates": "Check for updates",
   "settings.updates.hint":
-    "Riwaq asks GitHub once a day whether a newer version exists. Nothing about you or your books is sent, and nothing downloads until you tap Update.",
+    "Riwaq asks GitHub whether a newer version exists when you open it, at most once an hour. Nothing about you or your books is sent, and nothing downloads until you tap Update.",
   "settings.updates.checkNow": "Check now",
   "settings.updates.whatsNew": "What's new in this version",
   "settings.updates.checking": "Checking…",
@@ -1417,7 +1417,6 @@ export const en = {
   "update.pill.ready": "Ready to install · {v}",
   "update.pill.failed": "Download failed · Retry",
   "update.sheet.update": "Update · {mb} MB",
-  "update.sheet.inStore": "Update in {store}",
   "update.sheet.size": "{mb} MB",
   "update.sheet.skip": "Skip this version",
   "update.mobile.warn": "You're on mobile data. This update is {mb} MB.",
@@ -1469,6 +1468,14 @@ export const en = {
   "update.keepReading": "Keep reading. Riwaq tells you when it's ready.",
   "update.restartManually":
     "The update is installed. Quit and reopen Riwaq to finish.",
+  "settings.updates.beta": "Beta versions",
+  "settings.updates.beta.hint":
+    "Get test versions before everyone else. They can have problems.",
+  "update.beta": "Beta",
+  "update.beta.body":
+    "This is a beta, a test version that can have problems. Your library stays as it is, and the finished version comes to you when it is out.",
+  "update.beta.noReturn":
+    "Going back to an older version means uninstalling Riwaq, which deletes your library.",
   "settings.updates.overMobile": "Over mobile data",
   "settings.updates.mobileAsk": "Ask first",
   "settings.updates.mobileAlways": "Always",

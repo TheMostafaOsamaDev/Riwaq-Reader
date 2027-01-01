@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Android 11+ package visibility: AppUpdater.installSource looks up the
-         store that installed us (label, launch intent) to hand updates back
-         to it. Unlisted stores still classify as "managed". -->
+         store that installed us (label, launch intent) to name it in
+         Settings. The same stores as STORES in src/store/updateFlow.ts. -->
     <queries>
-        <package android:name="com.orion.store" />
-        <package android:name="dev.imranr.obtainium" />
-        <package android:name="dev.imranr.obtainium.fdroid" />
         <package android:name="org.fdroid.fdroid" />
+        <package android:name="org.fdroid.fdroid.privileged" />
         <package android:name="org.fdroid.basic" />
         <package android:name="com.looker.droidify" />
         <package android:name="com.machiav3lli.fdroid" />

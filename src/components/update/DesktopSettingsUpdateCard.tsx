@@ -63,6 +63,7 @@ export function DesktopSettingsUpdateCard({ theme }: { theme: Theme }) {
       theme={theme}
       label={title}
       title={title}
+      version={v}
       icon={card?.kind === "failed" ? "alert" : settled ? "check" : "arrowUp"}
       danger={card?.kind === "failed"}
       meta={notes?.date}

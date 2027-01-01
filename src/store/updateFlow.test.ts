@@ -9,7 +9,7 @@ import {
   pillFor,
   showsMobileDataSetting,
   staleStatusDecision,
-  versionCode,
+  supersedes,
 } from "./updateFlow";
 
 const src = (installer: string, storeInstalled = true, label = "") => ({
@@ -19,51 +19,68 @@ const src = (installer: string, storeInstalled = true, label = "") => ({
 });
 
 describe("androidChannel", () => {
-  it("installs in-app for sideloads, adb/Shizuku and our own earlier update", () => {
+  it("installs in-app whoever put the APK there", () => {
     for (const i of [
       "",
       "com.google.android.packageinstaller",
       "com.android.packageinstaller",
+      "com.miui.packageinstaller",
       "com.android.shell",
+      "com.android.chrome",
       "com.riwaq.reader",
+      // Both install the same signed APK from GitHub.
+      "dev.imranr.obtainium",
+      "dev.imranr.obtainium.fdroid",
+      "com.orion.store",
+      "com.example.somestore",
     ]) {
-      expect(androidChannel(src(i)).kind).toBe("in-app");
+      expect(androidChannel(src(i)).kind, i).toBe("in-app");
     }
   });
-  it("hands Orion and Obtainium installs back to their store", () => {
-    expect(androidChannel(src("com.orion.store"))).toMatchObject({
-      kind: "store-assisted",
-      store: "orion",
-    });
-    expect(androidChannel(src("dev.imranr.obtainium.fdroid"))).toMatchObject({
-      kind: "store-assisted",
-      store: "obtainium",
-    });
-  });
-  it("falls back to in-app when that store app is gone", () => {
-    expect(androidChannel(src("com.orion.store", false)).kind).toBe("in-app");
-  });
-  it("leaves F-Droid, IzzyOnDroid, Play, Aurora and unknown stores alone", () => {
+  it("leaves F-Droid clients, Play and Aurora to update it themselves", () => {
     for (const i of [
       "org.fdroid.fdroid",
+      "org.fdroid.fdroid.privileged",
+      "org.fdroid.basic",
       "com.looker.droidify",
+      "com.machiav3lli.fdroid",
       "in.sunilpaulmathew.izzyondroid",
       "com.android.vending",
       "com.aurora.store",
-      "com.example.somestore",
     ]) {
-      expect(androidChannel(src(i)).kind).toBe("managed");
+      expect(androidChannel(src(i)).kind, i).toBe("managed");
     }
-  });
-  it("does not mistake an Object.prototype key for a known store", () => {
-    expect(androidChannel(src("constructor")).kind).toBe("managed");
   });
   it("uses the old link when the lookup failed", () => {
     expect(androidChannel(null).kind).toBe("manual");
   });
 });
 
+describe("supersedes", () => {
+  const v = (code: number, name: string) => ({ code, name });
+  it("takes a higher versionCode only", () => {
+    expect(supersedes(v(9001, "0.9.1"), v(9000, "0.9.0"))).toBe(true);
+    expect(supersedes(v(9000, "0.9.0"), v(9000, "0.9.0"))).toBe(false);
+    expect(supersedes(v(8002, "0.8.2"), v(9000, "0.9.0-beta3"))).toBe(false);
+  });
+  it("takes the release a beta leads to, which shares its versionCode", () => {
+    expect(supersedes(v(9000, "0.9.0"), v(9000, "0.9.0-beta3"))).toBe(true);
+    expect(supersedes(v(9000, "0.9.0-beta3"), v(9000, "0.9.0"))).toBe(false);
+    expect(supersedes(v(9000, "0.9.0-beta4"), v(9000, "0.9.0-beta3"))).toBe(
+      true,
+    );
+    expect(supersedes(v(9000, ""), v(9000, "-odd"))).toBe(false);
+  });
+});
+
 describe("cleanupDecision", () => {
+  it("keeps a downloaded beta until that beta runs", () => {
+    expect(cleanupDecision("0.8.2", "0.9.0-beta3")).toBe("keep");
+    expect(cleanupDecision("0.9.0-beta2", "0.9.0-beta3")).toBe("keep");
+    expect(cleanupDecision("0.9.0-beta3", "0.9.0-beta3")).toBe("delete");
+    expect(cleanupDecision("0.9.0-beta3", "0.9.0")).toBe("keep");
+    expect(cleanupDecision("", "0.9.0")).toBe("keep");
+  });
   it("deletes a cached APK once the running app is at or past it — whoever updated", () => {
     // Orion/Obtainium/F-Droid/adb updated us while our APK sat in cache.
     expect(cleanupDecision("0.6.0", "0.6.0")).toBe("delete");
@@ -128,14 +145,6 @@ describe("parseNativeStatus", () => {
   it("treats garbage as idle instead of throwing", () => {
     expect(parseNativeStatus("nope").state).toBe("idle");
     expect(parseNativeStatus('{"state":"exploded"}').state).toBe("idle");
-  });
-});
-
-describe("versionCode", () => {
-  it("matches Android's versionCode rule", () => {
-    expect(versionCode("0.6.1")).toBe(6001);
-    expect(versionCode("1.2.3")).toBe(1002003);
-    expect(versionCode("x")).toBe(-1);
   });
 });
 
@@ -205,9 +214,6 @@ describe("pillFor", () => {
   });
   it("is never shown for a store-managed install", () => {
     expect(pillFor({ ...base, channel: "managed" })).toBeNull();
-    expect(pillFor({ ...base, channel: "store-assisted" })).toEqual({
-      kind: "available",
-    });
   });
 });
 
@@ -234,6 +240,9 @@ describe("clearSkip", () => {
     expect(clearSkip("0.6.0", "0.6.1", "0.5.3")).toBe(true);
     expect(clearSkip("0.6.0", "0.6.0", "0.5.3")).toBe(false);
     expect(clearSkip("0.6.0", null, "0.6.0")).toBe(true);
+    // A skipped beta stays skipped until the next one.
+    expect(clearSkip("0.9.0-beta2", "0.9.0-beta2", "0.9.0-beta1")).toBe(false);
+    expect(clearSkip("0.9.0-beta2", "0.9.0-beta3", "0.9.0-beta1")).toBe(true);
   });
 });
 
@@ -248,14 +257,6 @@ describe("showsMobileDataSetting", () => {
         pkg: "org.fdroid.fdroid",
         label: "F-Droid",
         storeInstalled: true,
-      }),
-    ).toBe(false);
-    expect(
-      showsMobileDataSetting({
-        kind: "store-assisted",
-        store: "orion",
-        pkg: "com.orion.store",
-        label: "Orion Store",
       }),
     ).toBe(false);
     expect(showsMobileDataSetting({ kind: "manual" })).toBe(false);

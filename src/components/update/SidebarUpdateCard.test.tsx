@@ -93,6 +93,7 @@ async function offer(channel: "auto" | "manual" = "auto") {
   store.configure({
     running: "0.5.4",
     skipped: undefined,
+    betas: true,
     saveSkipped: (v) => saved.push(v),
   });
   await act(async () => {

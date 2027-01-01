@@ -13,7 +13,16 @@ const h = vi.hoisted(() => ({
   openUrl: vi.fn(async (_url: string) => {}),
   invoke: vi.fn(async (_cmd: string, _args?: unknown) => ({ notes: null })),
 }));
-vi.mock("@tauri-apps/plugin-updater", () => ({ check: h.check }));
+vi.mock("@tauri-apps/plugin-updater", () => ({
+  check: h.check,
+  // The real class wraps the metadata; here the metadata is the fake itself.
+  Update: class {
+    constructor(meta: object) {
+      // biome-ignore lint/correctness/noConstructorReturn: a stand-in
+      return meta;
+    }
+  },
+}));
 vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: h.relaunch }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: h.openUrl }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: h.invoke }));
@@ -54,10 +63,13 @@ function fakeUpdate(
 }
 
 const saved: (string | undefined)[] = [];
-function setup(over: { skipped?: string; running?: string } = {}) {
+function setup(
+  over: { skipped?: string; running?: string; betas?: boolean } = {},
+) {
   store.configure({
     running: over.running ?? "0.5.4",
     skipped: over.skipped,
+    betas: over.betas ?? true,
     saveSkipped: (v) => saved.push(v),
   });
 }
@@ -241,6 +253,30 @@ describe("desktop update store: auto channel", () => {
     await store.update();
     expect(store.cardFor(store.getState())).toEqual({ kind: "failed" });
     expect(h.relaunch).not.toHaveBeenCalled();
+  });
+
+  it("a beta comes from its own manifest, never the plugin's check()", async () => {
+    setup();
+    await store.offer({ version: "0.6.0-beta2", channel: "auto" });
+    const u = fakeUpdate();
+    h.invoke.mockResolvedValueOnce(u as never);
+    await store.update();
+    expect(h.invoke).toHaveBeenLastCalledWith("check_beta_update", {
+      version: "0.6.0-beta2",
+    });
+    expect(h.check).not.toHaveBeenCalled();
+    expect(u.calls).toEqual(["download"]);
+    expect(store.getState().phase).toBe("ready");
+  });
+
+  it("turning betas off takes a beta back, and leaves a release", async () => {
+    setup();
+    await store.offer({ version: "0.6.0-beta2", channel: "auto" });
+    setup({ betas: false });
+    expect(store.getState().offer).toBeNull();
+    await store.offer({ version: "0.6.0", channel: "auto" });
+    setup({ betas: false });
+    expect(store.getState().offer?.version).toBe("0.6.0");
   });
 
   it("check() finding nothing is a failure, not a silent no-op", async () => {

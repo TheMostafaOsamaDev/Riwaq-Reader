@@ -17,7 +17,6 @@ import {
   later,
   openPermission,
   openSheet,
-  openStoreApp,
   retry,
   type Sheet,
   skip,
@@ -39,8 +38,10 @@ import { Button } from "../Button";
 import { Icon, type IconProps } from "../Icon";
 import { MobileSheet } from "../MobileSheet";
 import { SheetFooter } from "../sheet/SheetContext";
+import { isPrerelease } from "../../store/updateVersion";
 import { NotesView } from "./NotesView";
 import {
+  BetaTag,
   IconBadge,
   mb,
   NotesLoading,
@@ -105,6 +106,7 @@ function Head({
   title,
   sub,
   lead,
+  version,
 }: {
   theme: Theme;
   icon?: IconProps["name"];
@@ -112,6 +114,7 @@ function Head({
   title: string;
   sub?: string;
   lead?: ReactNode;
+  version: string;
 }) {
   return (
     <div
@@ -145,7 +148,7 @@ function Head({
             lineHeight: 1.25,
           }}
         >
-          {title}
+          {title} <BetaTag version={version} theme={theme} />
         </h2>
         {sub && (
           <div
@@ -250,7 +253,6 @@ export function UpdateSheet({
   let content: ReactNode = null;
 
   if (view === "notes") {
-    const assisted = s.channel?.kind === "store-assisted" ? s.channel : null;
     title = tr("whatsNew.title", { v });
     const date = s.notes?.notes?.date;
     const sub = [date, size && tr("update.sheet.size", { mb: size })]
@@ -259,6 +261,7 @@ export function UpdateSheet({
     content = (
       <>
         <Head
+          version={v}
           theme={theme}
           title={title}
           sub={sub || undefined}
@@ -282,6 +285,11 @@ export function UpdateSheet({
             padding: "0 20px",
           }}
         >
+          {isPrerelease(v) && (
+            <p style={{ margin: "0 0 14px", fontSize: 13.5, lineHeight: 1.5 }}>
+              {tr("update.beta.body")} {tr("update.beta.noReturn")}
+            </p>
+          )}
           {s.notes === null ? (
             <NotesLoading theme={theme} />
           ) : (
@@ -306,13 +314,11 @@ export function UpdateSheet({
             style={btn}
             loading={busy}
             disabled={busy}
-            onClick={run(() => (assisted ? openStoreApp() : startDownload()))}
+            onClick={run(() => startDownload())}
           >
-            {assisted
-              ? tr("update.sheet.inStore", { store: assisted.label })
-              : size
-                ? tr("update.sheet.update", { mb: size })
-                : tr("update.action.install")}
+            {size
+              ? tr("update.sheet.update", { mb: size })
+              : tr("update.action.install")}
           </Button>
           <Row>
             <Button
@@ -341,7 +347,7 @@ export function UpdateSheet({
     title = tr("update.available", { v });
     content = (
       <>
-        <Head theme={theme} icon="arrowUp" title={title} />
+        <Head version={v} theme={theme} icon="arrowUp" title={title} />
         <Body>
           <p
             style={{
@@ -398,6 +404,7 @@ export function UpdateSheet({
     content = (
       <>
         <Head
+          version={v}
           theme={theme}
           icon={waiting ? "wifi" : "download"}
           title={title}
@@ -464,7 +471,7 @@ export function UpdateSheet({
     title = tr("update.perm.title");
     content = (
       <>
-        <Head theme={theme} icon="lock" title={title} />
+        <Head version={v} theme={theme} icon="lock" title={title} />
         <Body>
           <p style={{ margin: 0 }}>{tr("update.perm.body")}</p>
         </Body>
@@ -488,7 +495,7 @@ export function UpdateSheet({
     title = tr("update.ready.title");
     content = (
       <>
-        <Head theme={theme} icon="check" title={title} sub={v} />
+        <Head version={v} theme={theme} icon="check" title={title} sub={v} />
         <Body>
           <p style={{ margin: 0 }}>{tr("update.ready.body")}</p>
         </Body>
@@ -516,6 +523,7 @@ export function UpdateSheet({
     content = (
       <>
         <Head
+          version={v}
           theme={theme}
           icon="alert"
           iconColor={theme.danger}

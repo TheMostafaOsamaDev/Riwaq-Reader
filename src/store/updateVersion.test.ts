@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isNewerVersion } from "./updateVersion";
+import { isNewerVersion, isPrerelease } from "./updateVersion";
 
 describe("isNewerVersion", () => {
   it("sees a newer minor version", () => {
@@ -35,6 +35,23 @@ describe("isNewerVersion", () => {
   it("treats a prerelease as older than its release", () => {
     expect(isNewerVersion("0.3.0-beta.1", "0.3.0")).toBe(false);
     expect(isNewerVersion("0.3.0", "0.3.0-beta.1")).toBe(true);
+  });
+
+  it("orders betas by number, and any beta before its release", () => {
+    expect(isNewerVersion("0.9.0-beta3", "0.9.0-beta2")).toBe(true);
+    expect(isNewerVersion("0.9.0-beta10", "0.9.0-beta9")).toBe(true);
+    expect(isNewerVersion("0.9.0-beta.10", "0.9.0-beta.9")).toBe(true);
+    expect(isNewerVersion("0.9.0-rc1", "0.9.0-beta10")).toBe(true);
+    expect(isNewerVersion("0.9.0-beta3", "0.9.0-beta3")).toBe(false);
+    expect(isNewerVersion("0.9.0-beta2", "0.9.0-beta3")).toBe(false);
+    expect(isNewerVersion("0.9.0-beta1", "0.8.2")).toBe(true);
+    expect(isNewerVersion("0.9.0-beta1", "0.9.1")).toBe(false);
+  });
+
+  it("knows a beta from a release", () => {
+    expect(isPrerelease("0.9.0-beta3")).toBe(true);
+    expect(isPrerelease("0.9.0")).toBe(false);
+    expect(isPrerelease("")).toBe(false);
   });
 
   it("refuses to offer an update on malformed input", () => {

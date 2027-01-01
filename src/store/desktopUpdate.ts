@@ -21,14 +21,14 @@
 import { ARM_MS } from "../hooks/useArmed";
 import { fetchNotes, lazyInvoke } from "./fetchNotes";
 import type { ReleaseNotes } from "./releaseNotes";
-import { RELEASES_PAGE_URL, type UpdateInfo } from "./updates";
+import { releasePageUrl, type UpdateInfo } from "./updates";
 import {
   createSkip,
   createStore,
   type SkipFields,
   showToast,
 } from "./updateStore";
-import { isNewerVersion } from "./updateVersion";
+import { isNewerVersion, isPrerelease } from "./updateVersion";
 
 export type DesktopPhase =
   | "idle"
@@ -176,9 +176,26 @@ export function settingsCardFor(s: DesktopUpdateState): boolean {
 export function configure(c: {
   running: string;
   skipped: string | undefined;
+  /** "Beta versions" in Settings. Turned off, a beta on offer goes. */
+  betas: boolean;
   saveSkipped: (v: string | undefined) => void;
 }): void {
   skips.setSave(c.saveSkipped);
+  if (
+    !c.betas &&
+    isPrerelease(store.state.offer?.version ?? "") &&
+    // Past this point the new version is on its way to disk.
+    store.state.phase !== "installing" &&
+    store.state.phase !== "installed"
+  ) {
+    generation++;
+    notesFor = null;
+    if (!busy) {
+      dropPending();
+      resetIdle();
+    }
+    setState({ offer: null, notes: null, dialog: "closed" });
+  }
   if (c.running !== store.state.running || c.skipped !== store.state.skipped) {
     setState({ running: c.running, skipped: c.skipped });
   }
@@ -251,7 +268,7 @@ export function undoSkip(): void {
 export async function openReleasePage(): Promise<void> {
   try {
     const { openUrl } = await import("@tauri-apps/plugin-opener");
-    await openUrl(RELEASES_PAGE_URL);
+    await openUrl(releasePageUrl(store.state.offer?.version ?? ""));
   } catch {
     // Nothing to show: the button stays where it was.
   }
@@ -289,6 +306,21 @@ function fail(reason: FailReason) {
   });
 }
 
+/** Ask the plugin for the version on offer. Its own check() reads the one
+ *  configured endpoint, which only ever serves releases, so a beta comes from
+ *  the Rust command that points the plugin at that beta's manifest. The
+ *  signature is checked against the same key either way. */
+async function findUpdate(version: string): Promise<PluginUpdate | null> {
+  const plugin = await import("@tauri-apps/plugin-updater");
+  if (!isPrerelease(version)) {
+    return (await plugin.check()) as PluginUpdate | null;
+  }
+  const meta = (await lazyInvoke("check_beta_update", { version })) as
+    | ConstructorParameters<typeof plugin.Update>[0]
+    | null;
+  return meta ? (new plugin.Update(meta) as PluginUpdate) : null;
+}
+
 /** The primary button: Update (auto) or Download (manual). Also "Try again".
  *  A second press while one is under way does nothing. */
 export async function update(): Promise<void> {
@@ -315,8 +347,7 @@ export async function update(): Promise<void> {
     dialog: store.state.dialog === "closed" ? "closed" : "progress",
   });
   try {
-    const { check } = await import("@tauri-apps/plugin-updater");
-    const u = (await check()) as PluginUpdate | null;
+    const u = await findUpdate(offered.version);
     if (gen !== generation) {
       // Superseded by a newer offer while checking: offer that one.
       void u?.close().catch(() => {});
@@ -378,8 +409,7 @@ export async function restart(): Promise<void> {
       await pending.install();
     } else {
       // The downloaded Update was lost: check again and do it in one go.
-      const { check } = await import("@tauri-apps/plugin-updater");
-      const u = (await check()) as PluginUpdate | null;
+      const u = await findUpdate(store.state.offer.version);
       if (!u) {
         fail("unavailable");
         return;

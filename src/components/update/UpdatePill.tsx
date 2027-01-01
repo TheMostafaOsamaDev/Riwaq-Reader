@@ -20,7 +20,12 @@ import {
 import type { UpdateInfo } from "../../store/updates";
 import { Icon } from "../Icon";
 import { UpdateBanner } from "../UpdateBanner";
-import { PILL_BOTTOM_PX, PILL_FACE_HEIGHT, VISUALLY_HIDDEN } from "./parts";
+import {
+  BetaTag,
+  PILL_BOTTOM_PX,
+  PILL_FACE_HEIGHT,
+  VISUALLY_HIDDEN,
+} from "./parts";
 
 /** Android, when install_source could not be read (the manual channel):
  *  the old behaviour, the release-page banner. Nothing while the lookup is
@@ -198,6 +203,7 @@ export function UpdatePill({
         >
           {label}
         </span>
+        <BetaTag version={v} theme={theme} />
         <Icon
           name="chevronR"
           size={13}

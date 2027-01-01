@@ -1198,7 +1198,7 @@ export const ar: Messages = {
 
   "settings.updates": "التحقق من التحديثات",
   "settings.updates.hint":
-    "يسأل رواق GitHub مرة يوميًا عمّا إذا كان هناك إصدار أحدث. لا يُرسَل أي شيء عنك أو عن كتبك، ولا يُنزَّل شيء حتى تضغط تحديث.",
+    "يسأل رواق GitHub عند فتحه عمّا إذا كان هناك إصدار أحدث، مرة كل ساعة على الأكثر. لا يُرسَل أي شيء عنك أو عن كتبك، ولا يُنزَّل شيء حتى تضغط تحديث.",
   "settings.updates.whatsNew": "ما الجديد في هذا الإصدار",
   "settings.updates.checkNow": "تحقق الآن",
   "settings.updates.checking": "جارٍ التحقق…",
@@ -1233,7 +1233,6 @@ export const ar: Messages = {
   "update.pill.ready": "جاهز للتثبيت · {v}",
   "update.pill.failed": "فشل التنزيل · أعد المحاولة",
   "update.sheet.update": "تحديث · {mb} م.ب",
-  "update.sheet.inStore": "حدّث من {store}",
   "update.sheet.size": "{mb} م.ب",
   "update.sheet.skip": "تخطَّ هذا الإصدار",
   "update.mobile.warn": "أنت متصل ببيانات الجوال، وحجم هذا التحديث {mb} م.ب.",
@@ -1283,6 +1282,14 @@ export const ar: Messages = {
   "update.keepReading": "تابع القراءة؛ سيخبرك رواق عندما يجهز.",
   "update.restartManually":
     "تم تثبيت التحديث. أغلق رواق وافتحه من جديد لإكماله.",
+  "settings.updates.beta": "الإصدارات التجريبية",
+  "settings.updates.beta.hint":
+    "احصل على إصدارات الاختبار قبل غيرك. قد تكون فيها مشكلات.",
+  "update.beta": "تجريبي",
+  "update.beta.body":
+    "هذا إصدار تجريبي للاختبار وقد تكون فيه مشكلات. تبقى مكتبتك كما هي، ويصلك الإصدار النهائي عند صدوره.",
+  "update.beta.noReturn":
+    "الرجوع إلى إصدار أقدم يتطلب إلغاء تثبيت رواق، وهذا يحذف مكتبتك.",
   "settings.updates.overMobile": "عبر بيانات الجوال",
   "settings.updates.mobileAsk": "اسأل أولًا",
   "settings.updates.mobileAlways": "دائمًا",

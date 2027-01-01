@@ -95,9 +95,14 @@ export interface Tweaks {
   startupView: "library" | "resume";
   /** Ask for confirmation before deleting a book. */
   confirmDelete: boolean;
-  /** Epoch ms of the last completed check, for the 24h throttle. Undefined
-   *  means never checked. */
+  /** Epoch ms of the last completed check, for the hourly throttle.
+   *  Undefined means never checked. */
   lastUpdateCheck?: number;
+  /** The version the last completed check found, when it was an update. A
+   *  launch inside the throttle offers it again without asking GitHub. */
+  foundUpdateVersion?: string;
+  /** Offer beta versions too. Off unless the reader turns it on. */
+  betaUpdates: boolean;
   /** Reduced-motion preference. "auto" follows the OS setting; "on"/"off"
       force it regardless of the OS media query. */
   reduceMotion: "auto" | "on" | "off";

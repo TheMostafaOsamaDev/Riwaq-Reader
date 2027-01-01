@@ -82,6 +82,120 @@ async fn fetch_manifest(url: &str, app_version: &str) -> Result<Manifest, String
     parse_manifest(&body)
 }
 
+/// The feed holds each release's notes as HTML: about 100 KB today.
+const MAX_FEED_BYTES: usize = 2 * 1024 * 1024;
+
+/// GitHub's feed of this repository's releases, newest first. A static page,
+/// like the manifest: no API, no rate limit per address, no identifiers.
+fn feed_url(endpoint: &str) -> Option<String> {
+    endpoint
+        .strip_suffix(LATEST)
+        .map(|repo| format!("{repo}/releases.atom"))
+}
+
+/// The prereleases a feed names, newest first. It also lists a tag whose
+/// release is still a draft, so each of these is only a candidate.
+fn prereleases_in(feed: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for rest in feed.split("/releases/tag/v").skip(1) {
+        // The attribute's closing quote; notes inside the feed are escaped.
+        let Some(v) = rest.split(['"', '&', '<']).next() else {
+            continue;
+        };
+        if valid_version(v) && v.contains('-') && !found.iter().any(|f| f == v) {
+            found.push(v.to_owned());
+        }
+    }
+    found
+}
+
+/// The newest published beta's manifest, or null when there is none. Asked
+/// only when the reader turned on "Beta versions". Whether it is newer than
+/// the newest release, or than this app, is decided in `updates.ts`.
+#[tauri::command]
+pub async fn check_beta_manifest(app: AppHandle) -> Result<Option<Manifest>, String> {
+    beta_manifest(
+        &configured_endpoint(&app)?,
+        &app.package_info().version.to_string(),
+    )
+    .await
+}
+
+async fn beta_manifest(endpoint: &str, app_version: &str) -> Result<Option<Manifest>, String> {
+    let feed = feed_url(endpoint).ok_or("bad endpoint")?;
+    let c = client(app_version)?;
+    let feed = get_capped(&c, &feed, MAX_FEED_BYTES).await?;
+    for version in prereleases_in(&String::from_utf8_lossy(&feed)) {
+        let base = release_base(endpoint, &version).ok_or("bad endpoint")?;
+        let url = format!("{base}latest.json");
+        // Only "not there" moves on to the one before: it is a draft, or it
+        // was withdrawn. Any other failure is a check that did not finish.
+        let head = c.head(&url).send().await.map_err(|e| e.to_string())?;
+        if head.status() == reqwest::StatusCode::NOT_FOUND {
+            continue;
+        }
+        let m = parse_manifest(&get_capped(&c, &url, MAX_MANIFEST_BYTES).await?)?;
+        if m.version != version {
+            return Err(format!("{url}: names version {}", m.version));
+        }
+        return Ok(Some(m));
+    }
+    Ok(None)
+}
+
+/// What the plugin's own `check` command returns, for its JS `Update` class.
+#[cfg(desktop)]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BetaUpdate {
+    rid: tauri::ResourceId,
+    current_version: String,
+    version: String,
+    raw_json: serde_json::Value,
+}
+
+/// The updater plugin's check, pointed at one beta's manifest instead of the
+/// configured endpoint. The plugin then downloads, verifies the signature
+/// against the configured key, and installs, as for any release.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn check_beta_update(
+    webview: tauri::Webview,
+    version: String,
+) -> Result<Option<BetaUpdate>, String> {
+    use tauri::Manager;
+    use tauri_plugin_updater::UpdaterExt;
+    if !valid_version(&version) {
+        return Err("bad version".into());
+    }
+    let base = release_base(&configured_endpoint(webview.app_handle())?, &version)
+        .ok_or("bad endpoint")?;
+    let url = tauri::Url::parse(&format!("{base}latest.json")).map_err(|e| e.to_string())?;
+    let found = webview
+        .updater_builder()
+        .endpoints(vec![url])
+        .map_err(|e| e.to_string())?
+        // The app already decided this version is newer. The plugin's own
+        // order reads "beta10" as older than "beta9".
+        .version_comparator(move |current, remote| {
+            remote.version != current && remote.version.to_string() == version
+        })
+        .build()
+        .map_err(|e| e.to_string())?
+        .check()
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(found.map(|u| BetaUpdate {
+        current_version: u.current_version.clone(),
+        version: u.version.clone(),
+        raw_json: u.raw_json.clone(),
+        rid: webview.resources_table().add(u),
+    }))
+}
+
+/// How the configured endpoint ends; what is before it is the repository.
+const LATEST: &str = "/releases/latest/download/latest.json";
+
 const APK_ASSET: &str = "app-universal-release.apk";
 const NOTES_ASSET: &str = "whats-new.json";
 const SUMS_ASSET: &str = "SHA256SUMS";
@@ -91,7 +205,6 @@ const MAX_IMAGE_BYTES: usize = 150 * 1024;
 /// published while the sheet is open must not swap the notes or the APK
 /// out from under the checksum we already fetched.
 fn release_base(endpoint: &str, version: &str) -> Option<String> {
-    const LATEST: &str = "/releases/latest/download/latest.json";
     if let Some(repo) = endpoint.strip_suffix(LATEST) {
         return Some(format!("{repo}/releases/download/v{version}/"));
     }
@@ -106,7 +219,20 @@ fn within_cap(have: usize, add: usize, cap: usize) -> bool {
     have + add <= cap
 }
 
+/// `1.2.3`, or `1.2.3-beta4` / `1.2.3-beta.4`.
 fn valid_version(v: &str) -> bool {
+    let (v, pre) = match v.split_once('-') {
+        Some((v, pre)) => (v, Some(pre)),
+        None => (v, None),
+    };
+    if let Some(pre) = pre {
+        let ok = pre
+            .split('.')
+            .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric()));
+        if !ok {
+            return false;
+        }
+    }
     let parts: Vec<&str> = v.split('.').collect();
     parts.len() == 3
         && parts
@@ -339,6 +465,40 @@ mod tests {
     }
 
     #[test]
+    fn the_feed_is_beside_the_latest_release() {
+        assert_eq!(
+            feed_url("https://github.com/o/r/releases/latest/download/latest.json").as_deref(),
+            Some("https://github.com/o/r/releases.atom")
+        );
+        assert_eq!(feed_url("http://127.0.0.1:8765/latest.json"), None);
+    }
+
+    #[test]
+    fn reads_the_prereleases_out_of_the_feed_newest_first() {
+        let feed = r#"<link href="https://github.com/o/r/releases/tag/v0.9.0-beta10"/>
+            <content>&lt;a href=&quot;https://github.com/o/r/releases/tag/v0.8.2&quot;&gt;</content>
+            <link href="https://github.com/o/r/releases/tag/v0.9.0-beta9"/>
+            <link href="https://github.com/o/r/releases/tag/v0.9.0-beta10"/>
+            <link href="https://github.com/o/r/releases/tag/v0.9.0-../../x"/>
+            <link href="https://github.com/o/r/releases/tag/v0.8.2"/>"#;
+        assert_eq!(prereleases_in(feed), ["0.9.0-beta10", "0.9.0-beta9"]);
+    }
+
+    /// The real feed: `cargo test --lib updates -- --ignored`.
+    #[test]
+    #[ignore = "network"]
+    fn live_beta_manifest() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let ep = endpoint_from_config(&conf["plugins"]).unwrap();
+        let m = tauri::async_runtime::block_on(beta_manifest(&ep, "0.0.0")).unwrap();
+        println!("{m:?}");
+        if let Some(m) = m {
+            assert!(m.version.contains('-'), "{m:?}");
+        }
+    }
+
+    #[test]
     fn size_cap_is_inclusive() {
         assert!(within_cap(0, 10, 10));
         assert!(within_cap(4, 6, 10));
@@ -352,6 +512,11 @@ mod tests {
         assert!(valid_version("0.6.10"));
         assert!(!valid_version("0.6.0/../../x"));
         assert!(!valid_version("0.6"));
+        assert!(valid_version("0.9.0-beta3"));
+        assert!(valid_version("0.9.0-beta.3"));
+        assert!(!valid_version("0.9.0-"));
+        assert!(!valid_version("0.9.0-beta/../../x"));
+        assert!(!valid_version("0.9.0-beta..3"));
         assert!(!valid_version(""));
     }
 
@@ -389,7 +554,7 @@ mod tests {
         let conf: serde_json::Value =
             serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         let ep = endpoint_from_config(&conf["plugins"]).unwrap();
-        let d = tauri::async_runtime::block_on(apk_details(&ep, "0.5.1", "0.0.0")).unwrap();
+        let d = tauri::async_runtime::block_on(apk_details(&ep, "0.8.2", "0.0.0")).unwrap();
         assert_eq!(d.sha256.len(), 64);
         assert!(d.size > 1_000_000, "{d:?}");
     }

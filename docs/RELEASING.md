@@ -132,8 +132,13 @@ release it leads to: `0.9.0-beta1`, then `0.9.0-beta2`, then `0.9.0`.
   ignores tags with a hyphen.
 - Push the tag, check the draft, write its notes by hand, and publish it as a
   **pre-release**. Never mark it "latest": that is what the app reads.
-- Nobody is offered a beta in the app. Testers install each one by hand, and
-  the app offers them the stable release when it is out.
+- Publishing it offers it to everyone who turned on **Beta versions** in
+  Settings → About (off by default), and to nobody else. They are offered each
+  later beta, then the stable release. The app finds betas in the repository's
+  `releases.atom` and skips a tag whose release is still a draft.
+- Versions before 0.9.0 have no such setting: install the first beta by hand.
+  The betas of 0.9.0 itself also refuse 0.9.0 as an in-app update on Android
+  (same `versionCode`); those testers install it by hand once.
 - A beta replaces the installed app and keeps its library. Android won't go
   back to an older version without an uninstall, which deletes the library:
   say so in the notes.

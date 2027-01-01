@@ -1,16 +1,10 @@
 // Pure decisions for the Android update flow. No React, no IPC — every rule
 // here is a function of plain inputs, so each one is tested on its own.
 
-import { isNewerVersion } from "./updateVersion";
+import { compareVersions, isNewerVersion } from "./updateVersion";
 
 export type AndroidChannel =
   | { kind: "in-app" }
-  | {
-      kind: "store-assisted";
-      store: "orion" | "obtainium";
-      pkg: string;
-      label: string;
-    }
   | { kind: "managed"; pkg: string; label: string; storeInstalled: boolean }
   | { kind: "manual" };
 
@@ -20,41 +14,49 @@ export interface InstallSource {
   storeInstalled: boolean;
 }
 
-/** Installers that mean "nobody manages this install": the system package
- *  installer (a tapped APK), adb — and Shizuku, which Orion and Obtainium can
- *  use and which records com.android.shell — and Riwaq itself after one
- *  in-app update. Misfiling a store install here is harmless: the store
- *  ships the same signed APK, and whichever installs first wins. */
-const SIDELOAD = new Set([
-  "",
-  "com.google.android.packageinstaller",
-  "com.android.packageinstaller",
-  "com.android.shell",
-  "com.riwaq.reader",
-]);
-/** A Map, not an object literal: an installer string is outside input, and an
- *  object lookup would find "constructor" or "toString" on its prototype. */
-const ASSISTED = new Map<string, "orion" | "obtainium">([
-  ["com.orion.store", "orion"],
-  ["dev.imranr.obtainium", "obtainium"],
-  ["dev.imranr.obtainium.fdroid", "obtainium"],
+/** Stores that update Riwaq themselves, and whose rules leave updating to
+ *  them. Only these silence the in-app update. Everyone else updates from
+ *  inside Riwaq (decided with the user, 2027-01-01): a tapped APK, adb, a
+ *  browser, file manager or phone maker's own installer, and Obtainium and
+ *  Orion too, which install this same signed APK from GitHub. An allow-list
+ *  of SIDELOADS instead would leave every installer nobody thought of with
+ *  no update at all.
+ *
+ *  Each of these is also in AndroidManifest.xml's <queries>, so its name can
+ *  be shown. A store missing here costs little: it ships the same APK. */
+const STORES = new Set([
+  "org.fdroid.fdroid",
+  "org.fdroid.fdroid.privileged",
+  "org.fdroid.basic",
+  "com.looker.droidify",
+  "com.machiav3lli.fdroid",
+  "in.sunilpaulmathew.izzyondroid",
+  "com.android.vending",
+  "com.aurora.store",
 ]);
 
 export function androidChannel(src: InstallSource | null): AndroidChannel {
   if (!src) return { kind: "manual" };
-  if (SIDELOAD.has(src.installer)) return { kind: "in-app" };
-  const store = ASSISTED.get(src.installer);
-  if (store) {
-    return src.storeInstalled
-      ? { kind: "store-assisted", store, pkg: src.installer, label: src.label }
-      : { kind: "in-app" };
-  }
+  if (!STORES.has(src.installer)) return { kind: "in-app" };
   return {
     kind: "managed",
     pkg: src.installer,
     label: src.label,
     storeInstalled: src.storeInstalled,
   };
+}
+
+/** Whether AppUpdater may install the APK it downloaded over the running app.
+ *  A higher versionCode, or the same one and a newer version: 0.9.0-beta2,
+ *  0.9.0-beta3 and 0.9.0 all have 9000, and Android allows that install.
+ *  AppUpdater.supersedes() in Kotlin mirrors this exactly; this copy is the
+ *  tested specification. */
+export function supersedes(
+  apk: { code: number; name: string },
+  running: { code: number; name: string },
+): boolean {
+  if (apk.code !== running.code) return apk.code > running.code;
+  return isNewerVersion(apk.name, running.name);
 }
 
 const STATES = [
@@ -94,13 +96,6 @@ export function parseNativeStatus(json: string): NativeStatus {
   }
 }
 
-/** Android's versionCode, as tauri derives it: major*1e6 + minor*1e3 + patch.
- *  AppUpdater.code() in Kotlin is the same formula. */
-export function versionCode(v: string): number {
-  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v);
-  return m ? +m[1] * 1_000_000 + +m[2] * 1_000 + +m[3] : -1;
-}
-
 /** Whether the APK cached for `cached` is stale. Once the running version is
  *  at or past it — whoever did the update — it goes. AppUpdater.cleanupAsync
  *  in Kotlin mirrors this exactly; this copy is the tested specification. */
@@ -109,7 +104,9 @@ export function cleanupDecision(
   cached: string | undefined,
 ): "keep" | "delete" {
   if (!cached) return "keep";
-  return versionCode(running) >= versionCode(cached) ? "delete" : "keep";
+  // Unreadable: keep. Deleting an APK that is still wanted costs a download.
+  const c = compareVersions(running, cached);
+  return c !== null && c >= 0 ? "delete" : "keep";
 }
 
 /** What AppUpdater.status() does with a state.json the process may have
@@ -224,9 +221,10 @@ export function clearSkip(
   running: string,
 ): boolean {
   if (!skipped) return false;
-  const s = versionCode(skipped);
+  const c = compareVersions(running, skipped);
   return (
-    versionCode(running) >= s || (offered !== null && versionCode(offered) > s)
+    (c !== null && c >= 0) ||
+    (offered !== null && isNewerVersion(offered, skipped))
   );
 }
 

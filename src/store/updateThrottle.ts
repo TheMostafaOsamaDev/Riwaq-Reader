@@ -1,6 +1,6 @@
-/** How long to wait between background checks. Once a day is plenty for an
- *  app that ships every few weeks, and keeps launch off the network. */
-export const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+/** How long to wait between background checks. It was a day, which hid a new
+ *  release for up to a day from someone opening the app to look for it. */
+export const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 
 /** Should we hit the network now?
  *

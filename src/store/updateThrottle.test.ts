@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CHECK_INTERVAL_MS, shouldCheck } from "./updateThrottle";
 
-const DAY = CHECK_INTERVAL_MS;
+const INTERVAL = CHECK_INTERVAL_MS;
 
 describe("shouldCheck", () => {
   it("checks on a first launch that has never checked", () => {
@@ -18,7 +18,7 @@ describe("shouldCheck", () => {
     expect(
       shouldCheck({
         lastCheck: 1_000,
-        now: 1_000 + DAY - 1,
+        now: 1_000 + INTERVAL - 1,
         manual: false,
       }),
     ).toBe(false);
@@ -28,7 +28,7 @@ describe("shouldCheck", () => {
     expect(
       shouldCheck({
         lastCheck: 1_000,
-        now: 1_000 + DAY,
+        now: 1_000 + INTERVAL,
         manual: false,
       }),
     ).toBe(true);
