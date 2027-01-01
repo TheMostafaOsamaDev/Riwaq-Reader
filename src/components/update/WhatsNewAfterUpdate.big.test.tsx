@@ -159,10 +159,10 @@ describe("WhatsNewAfterUpdate, big release", () => {
     expect(dialog()?.textContent).toContain("القصة الثالثة");
   });
 
-  it("mobile: still the story pages", async () => {
+  it("mobile: story pages, the highlight first", async () => {
     await mount("mobile");
     expect(dialog()).toBeNull();
-    expect(document.body.textContent).toContain("Story one");
+    expect(document.body.textContent).toContain("Make the library yours");
     expect(document.body.textContent).toContain("Next");
   });
 });

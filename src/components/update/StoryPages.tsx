@@ -23,7 +23,12 @@ export function StoryPages({
   onDone: () => void;
 }) {
   const { tr, locale } = useI18n();
-  const pages = notes.stories ?? [];
+  // The highlight leads. Someone who updated from a store never saw the
+  // update sheet, the only other place a phone shows it.
+  const pages = [
+    ...(notes.highlight ? [notes.highlight] : []),
+    ...(notes.stories ?? []),
+  ];
   const [i, setI] = useState(0);
   // Each page ignores clicks for a moment: a click carried over from before
   // the relaunch, or a double-click on Next, must not end the tour (Next
