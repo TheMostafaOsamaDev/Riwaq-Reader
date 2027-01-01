@@ -9,6 +9,7 @@ import {
   preloadStore,
   ProfilePage,
   Store,
+  HighlightsPage,
 } from "./lazyViews";
 import { Icon } from "../Icon";
 import { Button } from "../Button";
@@ -53,6 +54,7 @@ import type { LayoutProps } from "./types";
 
 export function MobileLibrary({
   theme,
+  themeKey,
   books,
   covers,
   loading,
@@ -256,9 +258,18 @@ export function MobileLibrary({
                   onStats={onOpenStats}
                   onContextMenu={onCardContextMenu}
                 />
+              ) : profilePage === "highlights" ? (
+                <HighlightsPage
+                  theme={theme}
+                  themeKey={themeKey}
+                  layout="mobile"
+                  books={books}
+                  covers={covers}
+                />
               ) : (
                 <ProfilePage
                   theme={theme}
+                  themeKey={themeKey}
                   layout="mobile"
                   books={books}
                   covers={covers}

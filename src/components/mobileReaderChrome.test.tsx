@@ -72,6 +72,7 @@ const MARKUP = renderToStaticMarkup(
       onCreateHighlight={() => {}}
       onDeleteHighlight={() => {}}
       onUpdateHighlightNote={() => {}}
+      onUpdateHighlightColor={() => {}}
       onJumpToHighlight={() => {}}
       onBack={() => {}}
     />

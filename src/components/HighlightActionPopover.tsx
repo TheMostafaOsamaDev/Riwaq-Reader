@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { HighlightColorRail } from "./HighlightColorRail";
 import { SelectionNoteEditor } from "./SelectionNoteEditor";
 import {
   HighlightToolbar,
@@ -6,16 +7,19 @@ import {
   ToolbarDivider,
   TOOLBAR_ROW_H,
   type ToolbarAnchor,
+  QuoteButton,
 } from "./HighlightToolbar";
 import type { Highlight } from "../store/library";
 import {
   FONT_STACKS,
   hlMark,
+  type HighlightColor,
   type Theme,
   type ThemeKey,
 } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
 import { Icon } from "./Icon";
+import { isRtl } from "../quote/text";
 
 interface Props {
   theme: Theme;
@@ -24,6 +28,11 @@ interface Props {
   anchor: ToolbarAnchor;
   onDelete: () => void;
   onUpdateNote: (note: string) => void;
+  /** Make a picture of it. */
+  onQuote: () => void;
+  /** The colour is stored at once and the popover stays open, so a reader can
+   *  try a few. */
+  onUpdateColor: (color: HighlightColor) => void;
   onDismiss: () => void;
 }
 
@@ -48,6 +57,8 @@ export function HighlightActionPopover({
   anchor,
   onDelete,
   onUpdateNote,
+  onQuote,
+  onUpdateColor,
   onDismiss,
 }: Props) {
   const { tr } = useI18n();
@@ -106,9 +117,7 @@ export function HighlightActionPopover({
           theme={theme}
           note={draft}
           onNote={setDraft}
-          // No rail: the colour of an existing highlight is not this
-          // screen's business, and offering a choice we cannot store
-          // would be a lie.
+          // No rail here: the colours are one step back, beside the note.
           onBack={() => {
             setEditing(false);
             setDraft(highlight.note ?? "");
@@ -117,8 +126,14 @@ export function HighlightActionPopover({
         />
       ) : (
         <>
+          <HighlightColorRail
+            theme={theme}
+            selected={highlight.color}
+            onPick={onUpdateColor}
+          />
           {hasNote && (
             <div
+              dir={isRtl(highlight.note ?? "") ? "rtl" : "ltr"}
               style={{
                 maxHeight: NOTE_MAX_H,
                 overflowY: "auto",
@@ -156,7 +171,7 @@ export function HighlightActionPopover({
                 confirming ? "highlights.deleteConfirm" : "highlights.delete",
               )}
               style={{
-                flex: confirming ? 1 : "0 0 33.333%",
+                flex: confirming ? 1 : "0 0 23%",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -186,6 +201,8 @@ export function HighlightActionPopover({
             </button>
             {!confirming && (
               <>
+                <ToolbarDivider theme={theme} />
+                <QuoteButton theme={theme} onClick={onQuote} />
                 <ToolbarDivider theme={theme} />
                 <NoteFieldButton
                   theme={theme}

@@ -61,6 +61,14 @@ import {
 } from "./nativeStaging";
 import type { EpubBook } from "../epub/types";
 import { withIndexLock } from "./indexLock";
+import {
+  type Bookmark,
+  bridgeDocxBookmarks,
+  parseBookmarks,
+} from "../reader/bookmarks";
+import { recolorHighlight } from "../reader/recolorHighlight";
+import { bookProgress } from "../reader/bookProgress";
+import { clamp01 } from "../components/readerProgress";
 import { writeCoverThumb } from "./coverThumb";
 import type { TocEntry } from "../types/reader";
 import { makeTr, type Locale } from "../i18n";
@@ -185,6 +193,8 @@ export interface BookState {
   /** Mutable over time — drives the Highlights panel. Empty on a freshly
       imported book. */
   highlights: Highlight[];
+  /** One per chapter (per page in a PDF); see reader/bookmarks.ts. */
+  bookmarks?: Bookmark[];
 }
 
 /** Fixed-layout (DOCX) highlight anchor: a stable block id + intra-block char
@@ -220,6 +230,9 @@ export interface PdfHighlightAnchor {
 export interface Highlight {
   id: string;
   chapter: number;
+  /** The chapter's name when it was made, for lists outside the book.
+   *  Absent on older highlights, and in a PDF. */
+  chapterTitle?: string;
   /** Paragraph index within the chapter — matches the `data-p-index` we
       render on each paragraph element so highlights can be re-anchored
       when the same chapter is re-rendered, and so the sidebar can jump
@@ -365,6 +378,7 @@ async function readState(id: string): Promise<BookState> {
         ? sanitizeReaderTheme(parsed.readerTheme)
         : undefined,
     highlights: Array.isArray(parsed.highlights) ? parsed.highlights : [],
+    bookmarks: parseBookmarks(parsed.bookmarks),
   };
 }
 
@@ -920,6 +934,7 @@ export async function loadDocxFlowBook(
     state: {
       ...state,
       highlights: bridgeDocxHighlights(state.highlights, blockMap),
+      bookmarks: bridgeDocxBookmarks(state.bookmarks ?? [], blockMap),
     },
     blockMap,
     dir: docx.dir,
@@ -1821,8 +1836,9 @@ export async function updateReadingPosition(
     const idx = await readIndex();
     const entry = idx.books.find((b) => b.id === id);
     if (entry) {
-      entry.progress =
-        chapterCount > 0 ? Math.min(1, (currentChapter + 1) / chapterCount) : 0;
+      // Where the chapter STARTS — not `(chapter + 1) / count`, which ran a
+      // whole chapter ahead of the reader. See reader/bookProgress.ts.
+      entry.progress = bookProgress(currentChapter, 0, chapterCount);
       entry.lastReadAt = Date.now();
       await writeIndex(idx);
     }
@@ -1850,8 +1866,28 @@ export async function updateSourceReadingPosition(
     const idx = await readIndex();
     const entry = idx.books.find((b) => b.id === id);
     if (!entry) return;
-    entry.progress =
-      chapterCount > 0 ? Math.min(1, (currentChapter + 1) / chapterCount) : 0;
+    entry.progress = bookProgress(currentChapter, 0, chapterCount);
+    entry.lastReadAt = Date.now();
+    await writeIndex(idx);
+  });
+}
+
+/**
+ * Record how far through the book the reader is, as the reader measured it —
+ * the chapter plus the fraction of it read (reader/bookProgress.ts). Written
+ * alongside the reading position, so the library card shows the number the
+ * reader's own bar showed when the reader left. Local books and web-novel
+ * entries alike; no-op when the entry is missing.
+ */
+export async function updateBookProgress(
+  id: string,
+  progress: number,
+): Promise<void> {
+  return withIndexLock(async () => {
+    const idx = await readIndex();
+    const entry = idx.books.find((b) => b.id === id);
+    if (!entry) return;
+    entry.progress = clamp01(progress);
     entry.lastReadAt = Date.now();
     await writeIndex(idx);
   });
@@ -1937,6 +1973,46 @@ export async function updatePageProgress(
   });
 }
 
+/** A book's highlights, without opening it. */
+export async function readHighlights(id: string): Promise<Highlight[]> {
+  return (await readState(id)).highlights;
+}
+
+/** Make `h` the place a book opens at next. */
+export async function openAtHighlight(
+  entry: BookIndexEntry,
+  h: Highlight,
+): Promise<void> {
+  await withStateLock(entry.id, async () => {
+    const state = await readState(entry.id);
+    if (h.fixed?.fmt === "pdf") {
+      state.currentPage = h.fixed.page;
+      state.pageOffset = 0;
+    } else if (h.fixed) {
+      state.fixedAnchor = { blockId: h.fixed.blockId, frac: 0 };
+    }
+    // A document's highlight can have both places (docx/highlightBridge.ts).
+    if (!h.fixed || h.charEnd > h.charStart) {
+      state.currentChapter = h.chapter;
+      state.paragraphIndex = h.paragraphIndex;
+      state.paragraphOffset = 0;
+    }
+    await writeState(state);
+  });
+}
+
+/** Replace a book's bookmarks. The open reader holds the list. */
+export async function saveBookmarks(
+  id: string,
+  bookmarks: Bookmark[],
+): Promise<void> {
+  await withStateLock(id, async () => {
+    const state = await readState(id);
+    state.bookmarks = bookmarks;
+    await writeState(state);
+  });
+}
+
 export async function saveHighlight(
   id: string,
   highlight: Omit<Highlight, "id" | "ts">,
@@ -1976,6 +2052,20 @@ export async function deleteHighlights(
   await withStateLock(id, async () => {
     const state = await readState(id);
     state.highlights = state.highlights.filter((h) => !ids.has(h.id));
+    await writeState(state);
+  });
+}
+
+/** Recolour a highlight, and the rest of the selection it was made in: one
+ *  selection across paragraphs is one highlight to the reader. */
+export async function updateHighlightColor(
+  id: string,
+  highlightId: string,
+  color: HighlightColor,
+): Promise<void> {
+  await withStateLock(id, async () => {
+    const state = await readState(id);
+    state.highlights = recolorHighlight(state.highlights, highlightId, color);
     await writeState(state);
   });
 }

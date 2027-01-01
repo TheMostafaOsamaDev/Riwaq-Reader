@@ -27,6 +27,10 @@ import {
 import { transition } from "../styles/motion";
 import { useI18n } from "../i18n/useI18n";
 import type { TocVolume } from "../types/reader";
+import { formatNum } from "../i18n";
+import type { Bookmark } from "../reader/bookmarks";
+import { TabRow } from "../reader/chrome/PanelSwitcher";
+import { BookmarkButton, BookmarkList } from "./BookmarkList";
 import { PanelShell } from "./PanelShell";
 import {
   centerScrollTop,
@@ -46,6 +50,12 @@ interface Props {
   side?: "left" | "right";
   /** Collapsible volume ranges over `chapters`. Omit for an ungrouped list. */
   volumes?: TocVolume[];
+  /** Adds the Bookmarks tab, and a ribbon at the end of each chapter. */
+  bookmarks?: {
+    list: readonly Bookmark[];
+    toggleChapter: (order: number) => void;
+    onJump: (b: Bookmark) => void;
+  };
 }
 
 export function TOCPanel({
@@ -58,8 +68,21 @@ export function TOCPanel({
   width,
   side = "left",
   volumes,
+  bookmarks,
 }: Props) {
   const { tr, locale } = useI18n();
+  const [tab, setTab] = useState<"all" | "bookmarks">("all");
+  const marked = useMemo(
+    () => new Set(bookmarks?.list.map((b) => b.chapter)),
+    [bookmarks?.list],
+  );
+  // One function for the life of the panel, so the memoised rows hold.
+  const toggleRef = useRef(bookmarks?.toggleChapter);
+  toggleRef.current = bookmarks?.toggleChapter;
+  const [toggleMark] = useState(
+    () => (order: number) => toggleRef.current?.(order),
+  );
+  const onMark = bookmarks ? toggleMark : undefined;
   const isAr = locale === "ar";
   const [query, setQuery] = useState("");
   const trimmed = query.trim();
@@ -169,171 +192,220 @@ export function TOCPanel({
       width={width}
       side={side}
       actions={
-        <>
-          {grouped !== null && (
+        tab === "all" && (
+          <>
+            {grouped !== null && (
+              <HeaderAction
+                theme={theme}
+                icon={allExpanded ? "chevronsU" : "chevronsD"}
+                label={tr(allExpanded ? "toc.collapseAll" : "toc.expandAll")}
+                onClick={() =>
+                  setOpenVolumes(
+                    allExpanded
+                      ? new Set()
+                      : new Set(grouped.rows.map((row) => row.volume.id)),
+                  )
+                }
+              />
+            )}
             <HeaderAction
               theme={theme}
-              icon={allExpanded ? "chevronsU" : "chevronsD"}
-              label={tr(allExpanded ? "toc.collapseAll" : "toc.expandAll")}
-              onClick={() =>
-                setOpenVolumes(
-                  allExpanded
-                    ? new Set()
-                    : new Set(grouped.rows.map((row) => row.volume.id)),
-                )
-              }
+              icon="locate"
+              label={tr("toc.goToCurrent")}
+              onClick={goToCurrent}
             />
-          )}
-          <HeaderAction
-            theme={theme}
-            icon="locate"
-            label={tr("toc.goToCurrent")}
-            onClick={goToCurrent}
-          />
-        </>
+          </>
+        )
       }
     >
-      <SearchBar
-        theme={theme}
-        query={query}
-        onChange={setQuery}
-        onSubmit={() => {
-          // Enter on a query that narrows to a single chapter jumps to
-          // it — handy on mobile where Return doubles as the keyboard's
-          // "go" key. Multi-match queries fall through (cursor stays).
-          if (filtered.length === 1 && onJump) onJump(filtered[0].order);
-        }}
-      />
-      <div style={{ padding: grouped ? "8px 10px 20px" : "8px 6px" }}>
-        {filtered.length === 0 && (
-          <div
-            style={{
-              padding: "32px 18px",
-              textAlign: "center",
-              color: theme.muted,
-              fontSize: 12.5,
-              fontFamily: FONT_STACKS.sans,
-              lineHeight: 1.5,
-            }}
-          >
-            {tr("toc.noMatches", { term: trimmed })}
-          </div>
-        )}
-
-        {grouped === null ? (
-          // Ungrouped books hand the whole spine to one list, so this is
-          // the path that has to survive a 2000-chapter novel. It owns its
-          // own reveal (see VirtualChapterList) because the row to scroll
-          // to is usually not mounted; the effect above handles the
-          // grouped path, where every rendered row is a real element.
-          <VirtualChapterList
-            chapters={filtered}
-            currentChapter={currentChapter}
+      {bookmarks && (
+        <TabRow
+          theme={theme}
+          tabs={[
+            { id: "all", label: tr("bookmarks.allChapters") },
+            {
+              id: "bookmarks",
+              label:
+                marked.size > 0
+                  ? tr("bookmarks.tabCount", {
+                      n: formatNum(marked.size, locale),
+                    })
+                  : tr("bookmarks.title"),
+            },
+          ]}
+          active={tab}
+          onSelect={setTab}
+        />
+      )}
+      {bookmarks && tab === "bookmarks" ? (
+        <BookmarkList
+          theme={theme}
+          items={[...bookmarks.list]
+            .sort((a, b) => a.chapter - b.chapter)
+            .map((bookmark) => ({
+              bookmark,
+              title:
+                chapters[bookmark.chapter]?.title ||
+                tr("highlights.chapterLabel", {
+                  n: formatNum(bookmark.chapter + 1, locale),
+                }),
+              current: bookmark.chapter === currentChapter,
+            }))}
+          empty={tr("bookmarks.empty")}
+          onJump={bookmarks.onJump}
+          onRemove={(b) => bookmarks.toggleChapter(b.chapter)}
+        />
+      ) : (
+        <>
+          <SearchBar
             theme={theme}
-            isAr={isAr}
-            onJump={onJump}
-            revealNonce={revealNonce}
+            query={query}
+            onChange={setQuery}
+            onSubmit={() => {
+              // Enter on a query that narrows to a single chapter jumps to
+              // it — handy on mobile where Return doubles as the keyboard's
+              // "go" key. Multi-match queries fall through (cursor stays).
+              if (filtered.length === 1 && onJump) onJump(filtered[0].order);
+            }}
           />
-        ) : (
-          grouped.rows.map((row) => {
-            const open = isOpen(row.volume.id);
-            const holdsCurrent =
-              currentChapter >= row.volume.start &&
-              currentChapter <= row.volume.end;
-            return (
+          <div style={{ padding: grouped ? "8px 10px 20px" : "8px 6px" }}>
+            {filtered.length === 0 && (
               <div
-                key={row.volume.id}
                 style={{
-                  // Border and tint only while open, so a collapsed list of
-                  // 40 volumes stays a quiet list of rows instead of 40
-                  // competing cards.
-                  border: `0.5px solid ${open ? theme.rule : "transparent"}`,
-                  borderRadius: 10,
-                  background: open ? theme.chrome : "transparent",
-                  overflow: "hidden",
-                  marginBottom: 4,
-                  transition: transition("background", "fast", "out"),
+                  padding: "32px 18px",
+                  textAlign: "center",
+                  color: theme.muted,
+                  fontSize: 12.5,
+                  fontFamily: FONT_STACKS.sans,
+                  lineHeight: 1.5,
                 }}
               >
-                <VolumeHeader
-                  theme={theme}
-                  title={row.volume.title}
-                  count={
-                    searching
-                      ? row.chapters.length
-                      : row.volume.end - row.volume.start + 1
-                  }
-                  open={open}
-                  // The marker moves to the chapter row itself once the
-                  // volume is open, so it never reads twice.
-                  showNow={holdsCurrent && !open}
-                  nowLabel={tr("toc.now")}
-                  isAr={isAr}
-                  onToggle={() => {
-                    const id = row.volume.id;
-                    if (searching) {
-                      // Every match is force-expanded, so a header click
-                      // here can't mean "collapse" — `isOpen` would just
-                      // re-open it. Read it as "take me to this volume in
-                      // the full list" instead, and leave it open there.
-                      setQuery("");
-                      setOpenVolumes((prev) => new Set(prev).add(id));
-                      return;
-                    }
-                    setOpenVolumes((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(id)) next.delete(id);
-                      else next.add(id);
-                      return next;
-                    });
-                  }}
-                />
-                {open && (
+                {tr("toc.noMatches", { term: trimmed })}
+              </div>
+            )}
+
+            {grouped === null ? (
+              // Ungrouped books hand the whole spine to one list, so this is
+              // the path that has to survive a 2000-chapter novel. It owns its
+              // own reveal (see VirtualChapterList) because the row to scroll
+              // to is usually not mounted; the effect above handles the
+              // grouped path, where every rendered row is a real element.
+              <VirtualChapterList
+                chapters={filtered}
+                currentChapter={currentChapter}
+                theme={theme}
+                isAr={isAr}
+                onJump={onJump}
+                revealNonce={revealNonce}
+                marked={marked}
+                onMark={onMark}
+              />
+            ) : (
+              grouped.rows.map((row) => {
+                const open = isOpen(row.volume.id);
+                const holdsCurrent =
+                  currentChapter >= row.volume.start &&
+                  currentChapter <= row.volume.end;
+                return (
                   <div
-                    className="riwaq-collapse-enter"
+                    key={row.volume.id}
                     style={{
-                      padding: "3px 4px 6px",
-                      borderTop: `0.5px solid ${theme.rule}`,
+                      // Border and tint only while open, so a collapsed list of
+                      // 40 volumes stays a quiet list of rows instead of 40
+                      // competing cards.
+                      border: `0.5px solid ${open ? theme.rule : "transparent"}`,
+                      borderRadius: 10,
+                      background: open ? theme.chrome : "transparent",
+                      overflow: "hidden",
+                      marginBottom: 4,
+                      transition: transition("background", "fast", "out"),
                     }}
                   >
-                    {/* Windowed like the flat list. Normally only the volume
+                    <VolumeHeader
+                      theme={theme}
+                      title={row.volume.title}
+                      count={
+                        searching
+                          ? row.chapters.length
+                          : row.volume.end - row.volume.start + 1
+                      }
+                      open={open}
+                      // The marker moves to the chapter row itself once the
+                      // volume is open, so it never reads twice.
+                      showNow={holdsCurrent && !open}
+                      nowLabel={tr("toc.now")}
+                      isAr={isAr}
+                      onToggle={() => {
+                        const id = row.volume.id;
+                        if (searching) {
+                          // Every match is force-expanded, so a header click
+                          // here can't mean "collapse" — `isOpen` would just
+                          // re-open it. Read it as "take me to this volume in
+                          // the full list" instead, and leave it open there.
+                          setQuery("");
+                          setOpenVolumes((prev) => new Set(prev).add(id));
+                          return;
+                        }
+                        setOpenVolumes((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(id)) next.delete(id);
+                          else next.add(id);
+                          return next;
+                        });
+                      }}
+                    />
+                    {open && (
+                      <div
+                        className="riwaq-collapse-enter"
+                        style={{
+                          padding: "3px 4px 6px",
+                          borderTop: `0.5px solid ${theme.rule}`,
+                        }}
+                      >
+                        {/* Windowed like the flat list. Normally only the volume
                           being read is open, so this is cheap either way — but
                           "expand all", and a search that matches across the
                           book, both open every volume at once, and that put
                           2042 rows in the DOM and 33-40ms on every chapter
                           turn while Contents was docked. Each open volume runs
                           its own window and the off-screen ones mount nothing. */}
-                    <VirtualChapterList
-                      chapters={row.chapters}
-                      currentChapter={currentChapter}
-                      theme={theme}
-                      isAr={isAr}
-                      onJump={onJump}
-                      revealNonce={revealNonce}
-                    />
+                        <VirtualChapterList
+                          chapters={row.chapters}
+                          currentChapter={currentChapter}
+                          theme={theme}
+                          isAr={isAr}
+                          onJump={onJump}
+                          revealNonce={revealNonce}
+                          marked={marked}
+                          onMark={onMark}
+                        />
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            );
-          })
-        )}
+                );
+              })
+            )}
 
-        {grouped !== null && grouped.loose.length > 0 && (
-          <div style={{ paddingTop: 4 }}>
-            {grouped.loose.map((c) => (
-              <ChapterRow
-                key={c.id}
-                theme={theme}
-                chapter={c}
-                active={c.order === currentChapter}
-                read={c.order < currentChapter}
-                isAr={isAr}
-                onJump={onJump}
-              />
-            ))}
+            {grouped !== null && grouped.loose.length > 0 && (
+              <div style={{ paddingTop: 4 }}>
+                {grouped.loose.map((c) => (
+                  <ChapterRow
+                    key={c.id}
+                    theme={theme}
+                    chapter={c}
+                    active={c.order === currentChapter}
+                    read={c.order < currentChapter}
+                    isAr={isAr}
+                    onJump={onJump}
+                    marked={marked.has(c.order)}
+                    onMark={onMark}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      )}
     </PanelShell>
   );
 }
@@ -375,6 +447,8 @@ function VirtualChapterList({
   isAr,
   onJump,
   revealNonce,
+  marked,
+  onMark,
 }: {
   chapters: EpubChapter[];
   currentChapter: number;
@@ -383,6 +457,9 @@ function VirtualChapterList({
   onJump?: (order: number) => void;
   /** Bumped by the panel to ask for the current chapter to be revealed. */
   revealNonce: number;
+  /** The bookmarked chapters. */
+  marked: ReadonlySet<number>;
+  onMark?: (order: number) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const measured = useRef(new Map<string, number>());
@@ -560,6 +637,8 @@ function VirtualChapterList({
           read={c.order < currentChapter}
           isAr={isAr}
           onJump={onJump}
+          marked={marked.has(c.order)}
+          onMark={onMark}
         />
       ))}
       <div style={{ height: offsets[offsets.length - 1] - offsets[end] }} />
@@ -580,8 +659,10 @@ function MeasuredChapterRow({
   read: boolean;
   isAr: boolean;
   onJump?: (order: number) => void;
+  marked: boolean;
+  onMark?: (order: number) => void;
 }) {
-  const ref = useRef<HTMLButtonElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -758,6 +839,8 @@ const ChapterRow = memo(function ChapterRow({
   read,
   isAr,
   onJump,
+  marked,
+  onMark,
   rowRef,
 }: {
   theme: Theme;
@@ -766,77 +849,99 @@ const ChapterRow = memo(function ChapterRow({
   read: boolean;
   isAr: boolean;
   onJump?: (order: number) => void;
-  rowRef?: Ref<HTMLButtonElement>;
+  marked: boolean;
+  onMark?: (order: number) => void;
+  rowRef?: Ref<HTMLDivElement>;
 }) {
   const { tr } = useI18n();
   return (
-    <button
+    <div
       ref={rowRef}
-      onClick={() => onJump?.(chapter.order)}
-      aria-current={active ? "true" : undefined}
       style={{
-        width: "100%",
-        textAlign: "start",
-        border: "none",
-        background: active ? theme.hover : "transparent",
-        padding: "11px 14px",
-        borderRadius: 8,
-        cursor: "pointer",
         display: "flex",
-        alignItems: "baseline",
-        gap: 12,
-        color: theme.ink,
+        alignItems: "center",
+        borderRadius: 8,
+        background: active ? theme.hover : "transparent",
         marginBottom: 1,
       }}
     >
-      <span
+      <button
+        onClick={() => onJump?.(chapter.order)}
+        aria-current={active ? "true" : undefined}
         style={{
-          fontFamily: FONT_STACKS.sans,
-          fontSize: 10.5,
-          fontWeight: 600,
-          color: active ? theme.accentText : theme.muted,
-          minWidth: 36,
-          letterSpacing: "0.04em",
-          fontVariantNumeric: "tabular-nums",
-        }}
-      >
-        {String(chapter.order + 1).padStart(2, "0")}
-      </span>
-      <span
-        style={{
-          fontFamily: FONT_SERIF_DISPLAY,
-          fontSize: 14.5,
-          fontWeight: active ? 500 : 400,
-          fontStyle: "normal",
-          color: read ? theme.muted : theme.ink,
           flex: 1,
-          lineHeight: 1.3,
+          minWidth: 0,
+          textAlign: "start",
+          border: "none",
+          background: "transparent",
+          padding: onMark ? "11px 0 11px" : "11px 14px",
+          paddingInlineStart: 14,
+          cursor: "pointer",
+          display: "flex",
+          alignItems: "baseline",
+          gap: 12,
+          color: theme.ink,
         }}
       >
-        {chapter.title}
-      </span>
-      {read && !active && (
-        <Icon
-          name="check"
-          size={13}
-          style={{ color: theme.muted, flexShrink: 0, alignSelf: "center" }}
-        />
-      )}
-      {active && (
         <span
           style={{
             fontFamily: FONT_STACKS.sans,
-            fontSize: 9,
-            color: theme.accentText,
+            fontSize: 10.5,
             fontWeight: 600,
-            letterSpacing: isAr ? "normal" : "0.06em",
-            textTransform: isAr ? "none" : "uppercase",
+            color: active ? theme.accentText : theme.muted,
+            minWidth: 36,
+            letterSpacing: "0.04em",
+            fontVariantNumeric: "tabular-nums",
           }}
         >
-          {tr("toc.now")}
+          {String(chapter.order + 1).padStart(2, "0")}
         </span>
+        <span
+          style={{
+            fontFamily: FONT_SERIF_DISPLAY,
+            fontSize: 14.5,
+            fontWeight: active ? 500 : 400,
+            fontStyle: "normal",
+            color: read ? theme.muted : theme.ink,
+            flex: 1,
+            lineHeight: 1.3,
+          }}
+        >
+          {chapter.title}
+        </span>
+        {read && !active && (
+          <Icon
+            name="check"
+            size={13}
+            style={{ color: theme.muted, flexShrink: 0, alignSelf: "center" }}
+          />
+        )}
+        {active && (
+          <span
+            style={{
+              fontFamily: FONT_STACKS.sans,
+              fontSize: 9,
+              color: theme.accentText,
+              fontWeight: 600,
+              letterSpacing: isAr ? "normal" : "0.06em",
+              textTransform: isAr ? "none" : "uppercase",
+            }}
+          >
+            {tr("toc.now")}
+          </span>
+        )}
+      </button>
+      {onMark && (
+        <BookmarkButton
+          theme={theme}
+          on={marked}
+          label={tr(marked ? "bookmarks.removeFrom" : "bookmarks.addTo", {
+            title: chapter.title,
+          })}
+          onClick={() => onMark(chapter.order)}
+        />
       )}
-    </button>
+    </div>
   );
 });
 

@@ -46,7 +46,12 @@ import {
   peekNovel,
   setNovel as cacheNovel,
 } from "../sources/sessionCache";
-import { findSourceEntry, updateSourceReadingPosition } from "../store/library";
+import {
+  findSourceEntry,
+  updateBookProgress,
+  updateSourceReadingPosition,
+} from "../store/library";
+import { recolorHighlight } from "../reader/recolorHighlight";
 import { looseNovelId } from "../profile/activity";
 import { useReadingTarget } from "../profile/tracker";
 import {
@@ -75,12 +80,16 @@ import {
   Z_LOCAL,
 } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
-import type { ActivePanel, TocVolume, Tweaks } from "../types/reader";
+import type {
+  ActivePanel,
+  OnParagraphChange,
+  TocVolume,
+  Tweaks,
+} from "../types/reader";
 import type { HighlightColor } from "../styles/tokens";
 import {
   categoryDefault,
   resolveReaderTheme,
-  sanitizeReaderTheme,
   type ReaderThemeSelection,
 } from "../styles/readerThemes";
 import { LoadingRing } from "./LoadingRing";
@@ -95,6 +104,12 @@ import {
 } from "../readAloud/controller";
 import { ReadAloudLayer } from "../readAloud/ReadAloudLayer";
 import { goSettingsCategory } from "../store/navigation";
+import type { Bookmark } from "../reader/bookmarks";
+import {
+  readStreamState,
+  streamStateKey,
+  writeStreamState,
+} from "../store/streamState";
 
 interface Props {
   themeKey: ThemeKey;
@@ -159,7 +174,7 @@ export function SourceStreamReader({
     () => {
       const key = streamStateKey(sourceId, novelUrl);
       migrateStorageKey(key);
-      return readPersisted(key)?.readerTheme ?? categoryDefault(themeKey);
+      return readStreamState(key)?.readerTheme ?? categoryDefault(themeKey);
     },
   );
   const { theme: readerTheme, themeKey: readerThemeKey } =
@@ -202,6 +217,7 @@ export function SourceStreamReader({
   const [paragraphIndex, setParagraphIndex] = useState(0);
   const [paragraphOffset, setParagraphOffset] = useState(0);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [resumeParagraph, setResumeParagraph] = useState(0);
   const [resumeOffset, setResumeOffset] = useState(0);
   // The layout prop swaps MobileReader for DesktopReader below, and the fresh
@@ -327,7 +343,7 @@ export function SourceStreamReader({
       : undefined;
 
     migrateStorageKey(persistKey);
-    const persisted = readPersisted(persistKey);
+    const persisted = readStreamState(persistKey);
 
     // Build the reader from a chapter listing, restore the saved position,
     // and stamp the library entry. `fullCount` is the denominator for
@@ -343,6 +359,7 @@ export function SourceStreamReader({
       setFlat(flatList);
       setBook(buildVirtualBook(sourceId, novelUrl, novelObj, flatList));
       if (persisted?.highlights) setHighlights(persisted.highlights);
+      if (persisted?.bookmarks) setBookmarks(persisted.bookmarks);
       if (persisted?.readerTheme) setReaderThemeSel(persisted.readerTheme);
       setCurrentChapter(initialIdx);
       setParagraphIndex(persisted?.paragraphIndex ?? 0);
@@ -656,11 +673,12 @@ export function SourceStreamReader({
   // ── persistence ────────────────────────────────────────────────────────
   useEffect(() => {
     if (!book) return;
-    writePersisted(persistKey, {
+    writeStreamState(persistKey, {
       currentChapter,
       paragraphIndex,
       paragraphOffset,
       highlights,
+      bookmarks,
       readerTheme: readerThemeSel,
     });
   }, [
@@ -670,6 +688,7 @@ export function SourceStreamReader({
     paragraphIndex,
     paragraphOffset,
     highlights,
+    bookmarks,
     readerThemeSel,
   ]);
 
@@ -754,27 +773,81 @@ export function SourceStreamReader({
   );
   const manageVoices = useCallback(() => goSettingsCategory("readAloud"), []);
 
-  const onParagraphChange = useCallback(
-    (idx: number, offset?: number) => {
+  const onParagraphChange = useCallback<OnParagraphChange>(
+    (idx, offset = 0, report) => {
       setParagraphIndex(idx);
-      setParagraphOffset(offset ?? 0);
-      // Hitting the last paragraph of a chapter is the second "read"
-      // signal — the user scrolled all the way through. We persist
-      // here too so a chapter the user finishes without advancing to
-      // the next (e.g. the last chapter, or pausing at the end)
-      // still gets dimmed in the volumes accordion.
-      if (!libraryEntryId || !book) return;
+      setParagraphOffset(offset);
+      if (!book) return;
+      if (report?.final) {
+        // The reader's last report arrives as it unmounts — the same commit
+        // that unmounts this component — and the state above is then dropped
+        // before the persistence effect can write it. Write it straight
+        // through, with the library card's progress (reader/bookProgress.ts).
+        writeStreamState(persistKey, {
+          currentChapter,
+          paragraphIndex: idx,
+          paragraphOffset: offset,
+          highlights,
+          bookmarks,
+          readerTheme: readerThemeSel,
+        });
+        if (libraryEntryId && report.bookFraction !== undefined)
+          void updateBookProgress(libraryEntryId, report.bookFraction);
+      }
+      if (!libraryEntryId) return;
+      // Reaching the end of a chapter is the second "read" signal — the user
+      // scrolled all the way through. Persisted here too so a chapter the user
+      // finishes without advancing to the next (the last chapter, or pausing
+      // at the end) still gets dimmed in the volumes accordion.
+      //
+      // "The end" is the reader saying the chapter's last line is on screen.
+      // The reported paragraph is the one at the TOP of the screen, and the
+      // last one never gets there: scrolled to the very bottom it read 166 of
+      // 169, so a chapter finished by scrolling was never marked. Reports
+      // that carry no fraction (the paginated view) keep the paragraph rule.
       const ch = book.chapters[currentChapter];
       if (!ch) return;
       const last = (ch.paragraphs?.length ?? 0) - 1;
-      if (last >= 0 && idx >= last) {
+      const reachedEnd =
+        report?.chapterFraction !== undefined
+          ? report.chapterFraction >= 1
+          : last >= 0 && idx >= last;
+      if (reachedEnd) {
         const stub = flat[currentChapter];
         if (stub) {
           void markChapterRead(libraryEntryId, stub.sourceId);
         }
       }
     },
-    [book, currentChapter, libraryEntryId, flat],
+    [
+      book,
+      currentChapter,
+      libraryEntryId,
+      flat,
+      persistKey,
+      highlights,
+      bookmarks,
+      readerThemeSel,
+    ],
+  );
+
+  // Reports are taken only from the reader of the CURRENT layout. On a flip
+  // the outgoing reader's last report is measured after its text has
+  // reflowed to the new size, and would be saved over the real position —
+  // the same guard as App's `reportFrom`. Read through a ref, so a report
+  // landing in the flip's own commit is judged by the layout it lands in.
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+  const reportFrom = useMemo(
+    (): { mobile: OnParagraphChange; desktop: OnParagraphChange } => ({
+      mobile: (...report) => {
+        if (layoutRef.current === "mobile") onParagraphChange(...report);
+      },
+      desktop: (...report) => {
+        if (layoutRef.current === "desktop") onParagraphChange(...report);
+      },
+    }),
+    [onParagraphChange],
   );
 
   const onCreateHighlight = useCallback(
@@ -791,9 +864,17 @@ export function SourceStreamReader({
         typeof crypto !== "undefined" && "randomUUID" in crypto
           ? crypto.randomUUID()
           : `h-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      setHighlights((prev) => [...prev, { ...input, id, ts: Date.now() }]);
+      setHighlights((prev) => [
+        ...prev,
+        {
+          ...input,
+          chapterTitle: flat[input.chapter]?.title,
+          id,
+          ts: Date.now(),
+        },
+      ]);
     },
-    [],
+    [flat],
   );
 
   const onDeleteHighlight = useCallback((id: string) => {
@@ -811,8 +892,14 @@ export function SourceStreamReader({
     );
   }, []);
 
+  const onUpdateHighlightColor = useCallback(
+    (id: string, color: HighlightColor) =>
+      setHighlights((prev) => recolorHighlight(prev, id, color)),
+    [],
+  );
+
   const onJumpToHighlight = useCallback(
-    (h: Highlight) => {
+    (h: Pick<Highlight, "chapter" | "paragraphIndex">) => {
       if (!book) return;
       setCurrentChapter(h.chapter);
       setResumeParagraph(h.paragraphIndex);
@@ -893,6 +980,7 @@ export function SourceStreamReader({
     currentChapter,
     paragraphIndex,
     highlights,
+    bookmarks,
   };
 
   return (
@@ -928,11 +1016,13 @@ export function SourceStreamReader({
             resumeOffset={resumeOffset}
             jumpNonce={jumpNonce}
             onChapterChange={onChapterChange}
-            onParagraphChange={onParagraphChange}
+            onParagraphChange={reportFrom.mobile}
             onCreateHighlight={onCreateHighlight}
             onDeleteHighlight={onDeleteHighlight}
             onUpdateHighlightNote={onUpdateHighlightNote}
+            onUpdateHighlightColor={onUpdateHighlightColor}
             onJumpToHighlight={onJumpToHighlight}
+            onBookmarksChange={setBookmarks}
             tocVolumes={tocVolumes}
             nextChapterAvailability={nextAvailability}
             onBack={onClose}
@@ -952,11 +1042,13 @@ export function SourceStreamReader({
             resumeOffset={resumeOffset}
             jumpNonce={jumpNonce}
             onChapterChange={onChapterChange}
-            onParagraphChange={onParagraphChange}
+            onParagraphChange={reportFrom.desktop}
             onCreateHighlight={onCreateHighlight}
             onDeleteHighlight={onDeleteHighlight}
             onUpdateHighlightNote={onUpdateHighlightNote}
+            onUpdateHighlightColor={onUpdateHighlightColor}
             onJumpToHighlight={onJumpToHighlight}
+            onBookmarksChange={setBookmarks}
             tocVolumes={tocVolumes}
             nextChapterAvailability={nextAvailability}
             activePanel={activePanel}
@@ -1281,53 +1373,6 @@ function spliceChapter(
   const nextChapters = prev.chapters.slice();
   nextChapters[idx] = nextChapter;
   return { ...prev, chapters: nextChapters };
-}
-
-// ── persistence ────────────────────────────────────────────────────────────
-
-interface PersistedState {
-  currentChapter: number;
-  paragraphIndex: number;
-  paragraphOffset?: number;
-  highlights: Highlight[];
-  /** This novel's reader theme. Absent on older saves → the reader seeds one
-   *  from the app appearance on open. */
-  readerTheme?: ReaderThemeSelection;
-}
-
-function streamStateKey(sourceId: string, novelUrl: string): string {
-  return `riwaq:stream-state:${sourceId}:${novelUrl}`;
-}
-
-function readPersisted(key: string): PersistedState | null {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (typeof parsed?.currentChapter !== "number") return null;
-    return {
-      currentChapter: parsed.currentChapter,
-      paragraphIndex:
-        typeof parsed.paragraphIndex === "number" ? parsed.paragraphIndex : 0,
-      paragraphOffset:
-        typeof parsed.paragraphOffset === "number" ? parsed.paragraphOffset : 0,
-      highlights: Array.isArray(parsed.highlights) ? parsed.highlights : [],
-      readerTheme:
-        parsed.readerTheme && typeof parsed.readerTheme === "object"
-          ? sanitizeReaderTheme(parsed.readerTheme)
-          : undefined,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function writePersisted(key: string, state: PersistedState): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(state));
-  } catch {
-    // out of space or unavailable — skip silently
-  }
 }
 
 // ── overlay panes ──────────────────────────────────────────────────────────

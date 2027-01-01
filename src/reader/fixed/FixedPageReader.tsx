@@ -11,6 +11,10 @@
 // Both readers therefore share one panel surface AND one settings body
 // (panels/SettingsPanel.tsx) — see its `variant` prop.
 
+import { type Bookmark, lineFrom } from "../bookmarks";
+import { Ribbon } from "../chrome/Ribbon";
+import { useToggleBookmark } from "../useBookmarks";
+import { BookmarkList } from "../../panels/BookmarkList";
 import {
   cloneElement,
   useCallback,
@@ -30,6 +34,7 @@ import {
   type Theme,
   type ThemeKey,
   Z,
+  Z_LOCAL,
 } from "../../styles/tokens";
 import type { ReaderThemeSelection } from "../../styles/readerThemes";
 import { useReducedMotion } from "../../styles/motion";
@@ -82,7 +87,7 @@ import { ReaderProgressBar } from "../chrome/ReaderProgressBar";
 import { ReaderBottomBar } from "../chrome/ReaderBottomBar";
 import { DesktopReaderBar } from "../chrome/DesktopReaderBar";
 import { LoadingRing } from "../../components/LoadingRing";
-import { PanelSwitcher } from "../chrome/PanelSwitcher";
+import { PanelSwitcher, TabRow } from "../chrome/PanelSwitcher";
 import { barHasListen, contentsPanels } from "../chrome/barStyles";
 import { ReaderIconButton } from "../chrome/ReaderIconButton";
 import { SettingsPanel } from "../../panels/SettingsPanel";
@@ -97,6 +102,7 @@ import { DOCK_QUERY, shouldDockContents } from "../chrome/dockContents";
 import { sidePanelEdge, sidePanelFrame } from "../chrome/panelFrame";
 import { useI18n } from "../../i18n/useI18n";
 import { formatNum } from "../../i18n";
+import { openQuote } from "../../quote/quoteStore";
 
 type SetTweak = <K extends keyof Tweaks>(key: K, value: Tweaks[K]) => void;
 type Panel = null | "toc" | "highlights" | "progress" | "settings";
@@ -111,6 +117,8 @@ export interface NewFixedHighlight {
   groupId?: string;
   fixed: DocxHighlightAnchor | PdfHighlightAnchor;
 }
+
+const NO_BOOKMARKS: Bookmark[] = [];
 
 /** How solid the bars are over a fixed page. They wear the app's theme while
  *  the page wears its own, so a dark bar can lie over a white page, and at the
@@ -136,6 +144,9 @@ export interface FixedPageReaderProps {
   onCreateHighlight: (h: NewFixedHighlight) => void;
   onDeleteHighlight: (highlightId: string) => void;
   onUpdateHighlightNote: (highlightId: string, note: string) => void;
+  onUpdateHighlightColor: (highlightId: string, color: HighlightColor) => void;
+  /** Keep this list as the book's bookmarks. */
+  onBookmarksChange: (next: Bookmark[]) => void;
   layout: "mobile" | "desktop";
   /** Chrome (UI) direction — follows the app language. */
   uiDir: "ltr" | "rtl";
@@ -188,6 +199,8 @@ export function FixedPageReader(props: FixedPageReaderProps) {
     onCreateHighlight,
     onDeleteHighlight,
     onUpdateHighlightNote,
+    onUpdateHighlightColor,
+    onBookmarksChange,
     layout,
     uiDir,
     createSource,
@@ -250,6 +263,23 @@ export function FixedPageReader(props: FixedPageReaderProps) {
     setSel(null);
   };
 
+  // No words around it: a page's text isn't laid out as paragraphs.
+  const quotePassage = (text: string, page: number) =>
+    openQuote({
+      text,
+      bookId: book.id,
+      title: book.title,
+      author: book.author,
+      chapter: tr("highlights.pageLabel", { n: formatNum(page + 1, locale) }),
+    });
+  const quoteHl = (h: Highlight) =>
+    quotePassage(
+      highlights
+        .filter((x) => x === h || (h.groupId && x.groupId === h.groupId))
+        .map((x) => x.text.trim())
+        .join("\n"),
+      h.fixed?.fmt === "pdf" ? h.fixed.page : progress.page,
+    );
   const createFromSelection = (color: HighlightColor, note?: string) => {
     if (!sel) return;
     // One highlight per page (PDF) or block (DOCX) the selection crossed, each
@@ -575,6 +605,44 @@ export function FixedPageReader(props: FixedPageReaderProps) {
     return { page: state.currentPage ?? 0, pageOffset: state.pageOffset ?? 0 };
   }, [state.fixedAnchor, state.currentPage, state.pageOffset, source]);
 
+  // ── Bookmarks ─────────────────────────────────────────────────────────────
+  // One to a page. A DOCX's is found by its block, whose page moves.
+  const bookmarks = state.bookmarks ?? NO_BOOKMARKS;
+  const pageOf = (b: Bookmark) =>
+    (b.blockId ? source?.pageForBlock?.(b.blockId) : undefined) ?? b.page ?? 0;
+  const pageMarked = bookmarks.some((b) => pageOf(b) === progress.page);
+  const toggleBookmark = useToggleBookmark(
+    bookmarks,
+    onBookmarksChange,
+    tr("bookmarks.addedPage"),
+  );
+  const togglePage = async () => {
+    const page = progress.page;
+    // The words first: a page that has none is still bookmarked.
+    const text = pageMarked
+      ? []
+      : await source?.speechParagraphs?.(page).catch(() => []);
+    toggleBookmark(
+      (b) => pageOf(b) === page,
+      () => ({
+        chapter: 0,
+        paragraphIndex: 0,
+        page,
+        blockId: source?.blockForPage?.(page),
+        line: lineFrom(text ?? [], 0),
+      }),
+    );
+  };
+  const bookmarkButton = (
+    <ReaderIconButton
+      theme={theme}
+      icon="bookmark"
+      label={tr(pageMarked ? "bookmarks.remove" : "bookmarks.addPage")}
+      onClick={() => void togglePage()}
+      filled={pageMarked}
+    />
+  );
+
   const openPanel = (p: Exclude<Panel, null>) => {
     // A selection does not outlive the reader turning to a panel — it used to
     // stay drawn (natively, toolbar and all) over the sheet.
@@ -620,6 +688,15 @@ export function FixedPageReader(props: FixedPageReaderProps) {
           <OutlinePanel
             theme={panelTheme}
             outline={source ? source.outline : []}
+            bookmarks={[...bookmarks]
+              .map((bookmark) => ({ bookmark, page: pageOf(bookmark) }))
+              .sort((a, b) => a.page - b.page)}
+            onRemoveBookmark={(b) =>
+              toggleBookmark(
+                (x) => x.id === b.id,
+                () => b,
+              )
+            }
             title={book.title}
             current={progress.page}
             onJump={jumpToPage}
@@ -638,6 +715,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
             onJump={jumpToFixedHighlight}
             onDelete={onDeleteHighlight}
             onUpdateNote={onUpdateHighlightNote}
+            onQuote={quoteHl}
             side={side}
             width={width}
           />
@@ -871,6 +949,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
                       active={readAloudOn}
                     />
                   )}
+                  {bookmarkButton}
                   <ReaderIconButton
                     theme={theme}
                     icon="focus"
@@ -880,6 +959,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
                 </>
               ) : (
                 <>
+                  {bookmarkButton}
                   <ReaderIconButton
                     theme={theme}
                     icon="headphones"
@@ -952,6 +1032,15 @@ export function FixedPageReader(props: FixedPageReaderProps) {
             minWidth: 0,
           }}
         >
+          <Ribbon
+            theme={theme}
+            on={pageMarked}
+            style={{
+              top: chromeHidden || focus.floating ? 0 : pageInsets.top,
+              insetInlineEnd: isMobile ? 18 : 26,
+              zIndex: Z_LOCAL.raised,
+            }}
+          />
           {source ? (
             <FixedPageViewer
               ref={viewerRef}
@@ -1227,6 +1316,10 @@ export function FixedPageReader(props: FixedPageReaderProps) {
           onPick={(color) => createFromSelection(color)}
           onAddNote={(color, note) => createFromSelection(color, note)}
           onCopy={() => copyText(sel.text)}
+          onQuote={() => {
+            quotePassage(sel.text, progress.page);
+            dismissSelection();
+          }}
           onDismiss={dismissSelection}
         />
       )}
@@ -1251,6 +1344,11 @@ export function FixedPageReader(props: FixedPageReaderProps) {
                 onUpdateHighlightNote(hl.id, note);
                 setActiveHl(null);
               }}
+              onQuote={() => {
+                quoteHl(hl);
+                setActiveHl(null);
+              }}
+              onUpdateColor={(color) => onUpdateHighlightColor(hl.id, color)}
               onDismiss={() => setActiveHl(null)}
             />
           ) : null;
@@ -1268,6 +1366,8 @@ function OutlinePanel({
   outline,
   title,
   current,
+  bookmarks,
+  onRemoveBookmark,
   onJump,
   onClose,
   side,
@@ -1277,12 +1377,17 @@ function OutlinePanel({
   outline: TocEntry[];
   title: string;
   current: number;
+  /** In page order. */
+  bookmarks: { bookmark: Bookmark; page: number }[];
+  onRemoveBookmark: (b: Bookmark) => void;
   onJump: (page: number) => void;
   onClose: () => void;
   side?: "left" | "right";
   width?: number | string;
 }) {
   const { tr, locale } = useI18n();
+  const [tab, setTab] = useState<"contents" | "bookmarks">("contents");
+  const count = formatNum(bookmarks.length, locale);
   return (
     <PanelShell
       theme={theme}
@@ -1292,61 +1397,94 @@ function OutlinePanel({
       side={side}
       width={width}
     >
-      <div style={{ padding: "8px 6px" }}>
-        {outline.length === 0 && (
-          <div
-            style={{
-              padding: "32px 18px",
-              textAlign: "center",
-              color: theme.muted,
-              fontSize: 12.5,
-              lineHeight: 1.5,
-            }}
-          >
-            {locale === "ar"
-              ? "لا يحتوي هذا المستند على فهرس."
-              : "This document has no contents."}
-          </div>
-        )}
-        {outline.map((entry, i) => {
-          const page = entry.dest.fmt === "page" ? entry.dest.page : 0;
-          const active = page === current;
-          return (
-            <button
-              key={i}
-              onClick={() => onJump(page)}
+      <TabRow
+        theme={theme}
+        tabs={[
+          { id: "contents", label: tr("bookmarks.contents") },
+          {
+            id: "bookmarks",
+            label:
+              bookmarks.length > 0
+                ? tr("bookmarks.tabCount", { n: count })
+                : tr("bookmarks.title"),
+          },
+        ]}
+        active={tab}
+        onSelect={setTab}
+      />
+      {tab === "bookmarks" ? (
+        <BookmarkList
+          theme={theme}
+          items={bookmarks.map(({ bookmark, page }) => ({
+            bookmark,
+            title: tr("reader.pageNumber", {
+              n: formatNum(page + 1, locale),
+            }),
+            current: page === current,
+          }))}
+          empty={tr("bookmarks.emptyPage")}
+          onJump={(b) =>
+            onJump(bookmarks.find((x) => x.bookmark === b)?.page ?? 0)
+          }
+          onRemove={onRemoveBookmark}
+        />
+      ) : (
+        <div style={{ padding: "8px 6px" }}>
+          {outline.length === 0 && (
+            <div
               style={{
-                width: "100%",
-                textAlign: "start",
-                border: "none",
-                background: active ? theme.hover : "transparent",
-                padding: "11px 14px",
-                borderRadius: 8,
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "baseline",
-                gap: 12,
-                color: theme.ink,
-                paddingInlineStart: 14 + entry.level * 14,
+                padding: "32px 18px",
+                textAlign: "center",
+                color: theme.muted,
+                fontSize: 12.5,
+                lineHeight: 1.5,
               }}
             >
-              <span
+              {locale === "ar"
+                ? "لا يحتوي هذا المستند على فهرس."
+                : "This document has no contents."}
+            </div>
+          )}
+          {outline.map((entry, i) => {
+            const page = entry.dest.fmt === "page" ? entry.dest.page : 0;
+            const active = page === current;
+            return (
+              <button
+                key={i}
+                onClick={() => onJump(page)}
                 style={{
-                  fontFamily: FONT_SERIF_DISPLAY,
-                  fontSize: 14.5,
-                  fontStyle: "normal",
-                  fontWeight: active ? 500 : 400,
+                  width: "100%",
+                  textAlign: "start",
+                  border: "none",
+                  background: active ? theme.hover : "transparent",
+                  padding: "11px 14px",
+                  borderRadius: 8,
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "baseline",
+                  gap: 12,
                   color: theme.ink,
-                  flex: 1,
-                  lineHeight: 1.3,
+                  paddingInlineStart: 14 + entry.level * 14,
                 }}
               >
-                {entry.title}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+                <span
+                  style={{
+                    fontFamily: FONT_SERIF_DISPLAY,
+                    fontSize: 14.5,
+                    fontStyle: "normal",
+                    fontWeight: active ? 500 : 400,
+                    color: theme.ink,
+                    flex: 1,
+                    lineHeight: 1.3,
+                  }}
+                >
+                  {entry.title}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </PanelShell>
   );
 }

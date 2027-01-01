@@ -3823,6 +3823,7 @@ dependencies = [
  "gtk",
  "jni",
  "ndarray",
+ "notify-rust",
  "objc2-app-kit",
  "objc2-foundation",
  "ort",

@@ -128,6 +128,7 @@ function open(paragraph: number, offset: number) {
           onCreateHighlight={() => {}}
           onDeleteHighlight={() => {}}
           onUpdateHighlightNote={() => {}}
+          onUpdateHighlightColor={() => {}}
           onJumpToHighlight={() => {}}
           onBack={() => {}}
         />

@@ -53,6 +53,7 @@ const common = {
   onCreateHighlight: () => {},
   onDeleteHighlight: () => {},
   onUpdateHighlightNote: () => {},
+  onUpdateHighlightColor: () => {},
   onJumpToHighlight: () => {},
   onBack: () => {},
 };

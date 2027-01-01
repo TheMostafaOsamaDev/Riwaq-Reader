@@ -70,6 +70,7 @@ export function desktopReader({
         onCreateHighlight={() => {}}
         onDeleteHighlight={() => {}}
         onUpdateHighlightNote={() => {}}
+        onUpdateHighlightColor={() => {}}
         onJumpToHighlight={() => {}}
         activePanel={null}
         setActivePanel={() => {}}

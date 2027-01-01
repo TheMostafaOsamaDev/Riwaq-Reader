@@ -55,6 +55,7 @@ export function themeVars(theme: Theme): CSSProperties {
     "--pf-chrome": theme.chrome,
     "--pf-chrome-ink": theme.chromeInk,
     "--pf-hover": theme.hover,
+    "--pf-card": theme.raised,
     "--pf-dashed": dashedEdge(theme),
     "--pf-danger": theme.danger,
     "--pf-accent": theme.accent,
@@ -63,6 +64,8 @@ export function themeVars(theme: Theme): CSSProperties {
     "--pf-control": theme.control,
     // An empty day, on the page and in a dialog alike.
     "--pf-cell": theme.pressed,
+    // A passage, set as it would be in a book.
+    "--pf-serif": FONT_STACKS.markazi,
   };
   return { ...vars, fontFamily: FONT_STACKS.sans } as CSSProperties;
 }

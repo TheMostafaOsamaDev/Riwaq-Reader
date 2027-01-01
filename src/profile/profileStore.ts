@@ -4,6 +4,7 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { appDataDir, join } from "@tauri-apps/api/path";
 import { BaseDirectory, mkdir, remove, writeFile } from "@tauri-apps/plugin-fs";
+import { encodeCanvas, fromBase64 } from "../store/canvasFile";
 import { thumbSize } from "../store/coverThumb";
 import { ROOT } from "../store/paths";
 import { createStore } from "../store/updateStore";
@@ -280,16 +281,21 @@ async function dropImage(name: string): Promise<void> {
 const BOX = { picture: 720, cover: 2160 } as const;
 
 /** Shrink a picked image, or null when it isn't one the app can draw. */
-export async function prepareImage(
-  kind: keyof typeof BOX,
+export const prepareImage = (kind: keyof typeof BOX, bytes: Uint8Array) =>
+  shrinkImage(bytes, BOX[kind]);
+
+/** The image with its longest side at most `box`, as a JPEG; null when it
+ *  isn't one the app can draw. */
+export async function shrinkImage(
   bytes: Uint8Array,
+  box: number,
 ): Promise<PreparedImage | null> {
   const url = URL.createObjectURL(new Blob([bytes.slice().buffer]));
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const size = thumbSize(img.naturalWidth, img.naturalHeight, BOX[kind]);
+    const size = thumbSize(img.naturalWidth, img.naturalHeight, box);
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
     if (!size || !ctx) return null;
@@ -299,10 +305,8 @@ export async function prepareImage(
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, size.width, size.height);
     ctx.drawImage(img, 0, 0, size.width, size.height);
-    const blob = await new Promise<Blob | null>((done) =>
-      canvas.toBlob(done, "image/jpeg", 0.86),
-    );
-    return blob && { blob, ext: "jpg" };
+    const bytes = fromBase64(encodeCanvas(canvas, "image/jpeg", 0.86));
+    return { blob: new Blob([bytes], { type: "image/jpeg" }), ext: "jpg" };
   } catch {
     return null;
   } finally {

@@ -9,22 +9,6 @@ export function clamp01(n: number): number {
   return n < 0 ? 0 : n > 1 ? 1 : n;
 }
 
-/** Fraction (0..1) of the current chapter scrolled through, in scroll mode.
- *  When there's nothing to scroll — the chapter fits on screen, or (commonly)
- *  its body hasn't laid out yet because a streamed chapter's content loads
- *  async — the reader is still at the top, so this is 0. Returning a full bar
- *  here is wrong: it makes every freshly-opened chapter flash 100% until the
- *  first scroll. The bar grows toward 1 as the user scrolls to the end. */
-export function chapterScrollFraction(
-  scrollTop: number,
-  scrollHeight: number,
-  clientHeight: number,
-): number {
-  const scrollable = scrollHeight - clientHeight;
-  if (scrollable <= 0) return 0;
-  return clamp01(scrollTop / scrollable);
-}
-
 /** Fraction (0..1) of the way the viewport top sits INTO a paragraph.
  *  0 = the paragraph's top is at the viewport top; 1 = its bottom. Normalized
  *  to the paragraph, so it survives reflow (font size / column width changes)
@@ -46,6 +30,22 @@ export function restoreScrollTop(
   offset: number,
 ): number {
   return paragraphTop + clamp01(offset) * paragraphHeight;
+}
+
+/** Where to scroll for a place in the chapter. A saved one goes back to
+ *  exactly where it was measured. A jump to the start of a paragraph (a
+ *  highlight, a bookmark) stops short by the room kept for the top bar, which
+ *  would otherwise cover the lines asked for. That is measured as part of the
+ *  paragraph before, so it is not shifted again when it is saved. */
+export function placeScrollTop(
+  scroller: HTMLElement,
+  paragraph: HTMLElement,
+  offset: number,
+): number {
+  const { offsetTop, offsetHeight } = paragraph;
+  if (offset > 0) return restoreScrollTop(offsetTop, offsetHeight, offset);
+  const bar = Number.parseFloat(getComputedStyle(scroller).paddingTop) || 0;
+  return Math.max(0, offsetTop - bar);
 }
 
 /** Fraction (0..1) of the chapter consumed in paginated mode; last page = 1. */

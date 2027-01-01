@@ -1,3 +1,6 @@
+import type { Bookmark } from "../reader/bookmarks";
+import { Ribbon } from "../reader/chrome/Ribbon";
+import { useChapterBookmarks } from "../reader/useBookmarks";
 import {
   useCallback,
   useEffect,
@@ -21,14 +24,12 @@ import {
   INSET_VAR_TOP,
   useInsetGlide,
 } from "../reader/chrome/useInsetGlide";
-import { ReaderTopBar } from "../reader/chrome/ReaderTopBar";
+import { READER_BAR_HEIGHT, ReaderTopBar } from "../reader/chrome/ReaderTopBar";
 import {
-  MAX_TICKS,
   ReaderProgressBar,
   type ReaderProgressBarProps,
 } from "../reader/chrome/ReaderProgressBar";
 import { DesktopReaderBar } from "../reader/chrome/DesktopReaderBar";
-import { useFontSettle } from "../hooks/useFontSettle";
 import { useMinutesLeft } from "../hooks/useMinutesLeft";
 import { ReaderIconButton } from "../reader/chrome/ReaderIconButton";
 import { BookBody, readingGutter } from "./BookBody";
@@ -42,12 +43,7 @@ import {
 import { readerChrome } from "../readAloud/chrome";
 import { ChapterEndCard, ChapterStartLink } from "./ChapterEnd";
 import { PaginatedView, type PaginatedAPI } from "./PaginatedView";
-import {
-  chapterScrollFraction,
-  restoreScrollTop,
-  landingAppliesTo,
-} from "./readerProgress";
-import { usePositionReporter } from "../reader/scroll/usePositionReporter";
+import { placeScrollTop, landingAppliesTo } from "./readerProgress";
 import { ReaderDiagnostics } from "./ReaderDiagnostics";
 import { jumpScrollTop } from "./scrollJump";
 import { ReaderLogMarker } from "./ReaderLogMarker";
@@ -91,6 +87,7 @@ import {
   readingStack,
   onPanel,
   themeScope,
+  Z_LOCAL,
 } from "../styles/tokens";
 import type { ReaderThemeSelection } from "../styles/readerThemes";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -110,9 +107,19 @@ import { SettingsPanel } from "../panels/SettingsPanel";
 import { TOCPanel } from "../panels/TOCPanel";
 import type { Tap } from "../reader/chrome/focusGesture";
 import { pagedTouchTurn } from "../reader/pagedTouch";
-import type { ActivePanel, TocVolume, Tweaks } from "../types/reader";
+import type {
+  ActivePanel,
+  OnParagraphChange,
+  PositionReport,
+  TocVolume,
+  Tweaks,
+} from "../types/reader";
 import { isTextEntry } from "../lib/isTextEntry";
 import { attachSmoothWheel } from "../reader/scroll/smoothWheel";
+import { chapterReadFraction } from "../reader/scroll/usePositionReporter";
+import { holdPosition } from "../reader/scroll/holdPosition";
+import { useReadingProgress } from "../reader/useReadingProgress";
+import { quoteFromBook, quoteHighlight } from "../quote/quoteStore";
 
 interface Props {
   theme: Theme;
@@ -133,9 +140,7 @@ interface Props {
    *  didn't change. */
   jumpNonce: number;
   onChapterChange: (order: number) => void;
-  /** `final` = the reader is going away and the position must be written now
-   *  rather than debounced. See usePositionReporter. */
-  onParagraphChange: (idx: number, offset?: number, final?: boolean) => void;
+  onParagraphChange: OnParagraphChange;
   onCreateHighlight: (input: {
     chapter: number;
     paragraphIndex: number;
@@ -148,7 +153,13 @@ interface Props {
   }) => void;
   onDeleteHighlight: (id: string) => void;
   onUpdateHighlightNote: (id: string, note: string) => void;
-  onJumpToHighlight: (h: Highlight) => void;
+  onUpdateHighlightColor: (id: string, color: HighlightColor) => void;
+  /** To a highlight's place, or a bookmark's. */
+  onJumpToHighlight: (
+    place: Pick<Highlight, "chapter" | "paragraphIndex">,
+  ) => void;
+  /** Keep this list as the book's bookmarks. Omitted, the reader offers none. */
+  onBookmarksChange?: (next: Bookmark[]) => void;
   /** Volume ranges for the Contents panel, when the book's origin knows them
    *  (source novels). Omit for local EPUBs — Contents stays ungrouped. */
   tocVolumes?: TocVolume[];
@@ -189,7 +200,9 @@ export function DesktopReader({
   onCreateHighlight,
   onDeleteHighlight,
   onUpdateHighlightNote,
+  onUpdateHighlightColor,
   onJumpToHighlight,
+  onBookmarksChange,
   tocVolumes,
   nextChapterAvailability,
   activePanel,
@@ -291,7 +304,6 @@ export function DesktopReader({
   // modes mid-chapter lands the user on the same paragraph they were
   // reading, not on the chapter's resume hint (which only updates on
   // chapter switch / highlight jump).
-  const fontRev = useFontSettle(book.id);
   const livePara = useRef(resumeParagraph);
   // Sub-paragraph scroll offset (0..1) to resume at, kept in sync with
   // livePara — re-seeded from resumeOffset on the same chapter/jump changes.
@@ -328,10 +340,10 @@ export function DesktopReader({
   const landAtStartRef = useRef<number | null>(null);
 
   const handleParagraphChange = useCallback(
-    (idx: number, offset?: number, final?: boolean) => {
+    (idx: number, offset?: number, report?: PositionReport) => {
       livePara.current = idx;
       if (offset !== undefined) liveOffset.current = offset;
-      onParagraphChange(idx, offset, final);
+      onParagraphChange(idx, offset, report);
     },
     [onParagraphChange],
   );
@@ -340,6 +352,13 @@ export function DesktopReader({
   const onParagraphChangeRef = useRef(handleParagraphChange);
   onParagraphChangeRef.current = handleParagraphChange;
   const chapter = book.chapters[currentChapter] ?? book.chapters[0];
+  const bookmarks = useChapterBookmarks({
+    bookmarks: state.bookmarks,
+    onChange: onBookmarksChange,
+    chapters: book.chapters,
+    current: currentChapter,
+    paragraphHere: () => firstVisibleParagraph(CHROME_INSET_TOP),
+  });
   const readAloudOn = readAloud.useSelect((r) => r.active);
   // While read aloud runs its player stands in for the bottom bar, and
   // follows it in and out of focus mode (readAloud/chrome.ts).
@@ -448,25 +467,29 @@ export function DesktopReader({
     const target = el.querySelector<HTMLElement>(
       `[data-p-index="${livePara.current}"]`,
     );
-    if (target) {
-      jumpScrollTop(
-        el,
-        restoreScrollTop(
-          target.offsetTop,
-          target.offsetHeight,
-          liveOffset.current,
-        ),
-      );
-      logEvent("position:restore", {
-        targetOffsetTop: target.offsetTop,
-        scrollTopAfter: Math.round(el.scrollTop),
-      });
-    } else {
+    if (!target) {
       jumpScrollTop(el, 0);
       logEvent("position:noTarget", {
         scrollTopAfter: Math.round(el.scrollTop),
       });
+      return;
     }
+    // Captured now: livePara follows every report, and a report taken while
+    // the page is still settling is exactly the slid position to undo.
+    const paragraph = livePara.current;
+    const offset = liveOffset.current;
+    const place = () => {
+      const at = el.querySelector<HTMLElement>(`[data-p-index="${paragraph}"]`);
+      if (at) jumpScrollTop(el, placeScrollTop(el, at, offset));
+    };
+    place();
+    logEvent("position:restore", {
+      targetOffsetTop: target.offsetTop,
+      scrollTopAfter: Math.round(el.scrollTop),
+    });
+    // And keep it there while the page settles: the reading font arrives
+    // after this and the text grows under the scrollTop. See holdPosition.
+    return holdPosition(el, place);
     // book.chapters[currentChapter]?.id changes when a streamed chapter's
     // content is spliced in (its `#0` → `#<n>` id bump), re-running this so
     // resume fires once the paragraphs are actually in the DOM.
@@ -477,17 +500,27 @@ export function DesktopReader({
     mode,
     jumpNonce,
     book.chapters[currentChapter]?.id,
-    fontRev,
   ]);
 
-  // Where the reader is, bubbled up to App for persistence. Scroll mode
-  // only; paginated mode reports paragraphs through PaginatedView.
-  usePositionReporter({
+  // Reports where the reader is to App (scroll mode; the paginated modes
+  // report paragraphs through PaginatedView), and holds the book progress the
+  // footer, the status line and the Progress panel show.
+  const progress = useReadingProgress({
     scrollRef,
-    enabled: mode === "scroll",
-    onReport: (at, final) =>
-      onParagraphChangeRef.current(at.paragraph, at.offset, final),
+    scrolling: mode === "scroll",
+    currentChapter,
+    chapterCount,
+    onParagraphChange: handleParagraphChange,
   });
+  // Stable, so PaginatedView's progress effect only re-fires on page changes.
+  const { reportChapterRead } = progress;
+  const onPaginatedProgress = useCallback(
+    (f: number) => {
+      paintProgress(f);
+      reportChapterRead(f);
+    },
+    [paintProgress, reportChapterRead],
+  );
 
   // Live within-chapter progress for the header bar. Separate from the 250ms
   // paragraph listener (too coarse for a smooth bar) and written imperatively
@@ -499,9 +532,7 @@ export function DesktopReader({
     let raf = 0;
     const paint = () => {
       raf = 0;
-      paintProgress(
-        chapterScrollFraction(el.scrollTop, el.scrollHeight, el.clientHeight),
-      );
+      paintProgress(chapterReadFraction(el));
     };
     const onScroll = () => {
       if (raf) return;
@@ -783,25 +814,9 @@ export function DesktopReader({
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  // Chapter landmarks on the bottom progress bar. The bar's fraction is
-  // `chapter / (count - 1)` — chapter 0 at the start, the last chapter at the
-  // end — so it round-trips through a seek and a landmark sits exactly where
-  // its chapter begins. The first and last are the track's own ends, so they
-  // are dropped rather than drawn under the caps.
-  const chapterAt = (f: number) =>
-    Math.min(
-      chapterCount - 1,
-      Math.max(0, Math.round(f * Math.max(0, chapterCount - 1))),
-    );
-  const barFraction =
-    chapterCount > 1 ? currentChapter / (chapterCount - 1) : 0;
-  const ticks =
-    chapterCount > 2 && chapterCount - 2 <= MAX_TICKS
-      ? Array.from(
-          { length: chapterCount - 2 },
-          (_, i) => (i + 1) / (chapterCount - 1),
-        )
-      : [];
+  // The bar's position, landmarks and seeks, on the scale every progress
+  // readout shares (reader/bookProgress.ts).
+  const { chapterAt, ticks, fraction: barFraction } = progress;
 
   // "8 min left" for the Status line style, in scroll mode — the paginated
   // modes have no scroll position inside the chapter to count from.
@@ -946,6 +961,7 @@ export function DesktopReader({
     setSelAnchor(null);
     window.getSelection()?.removeAllRanges();
   };
+  const quoteHl = (h: Highlight) => quoteHighlight(book, h, state.highlights);
   const createFromSelection = (color: HighlightColor, note?: string) => {
     if (!selAnchor) return;
     // Multi-paragraph selections become N highlights that share one
@@ -1042,6 +1058,17 @@ export function DesktopReader({
             }
             trailing={
               <>
+                {bookmarks && (
+                  <ReaderIconButton
+                    theme={theme}
+                    icon="bookmark"
+                    label={tr(
+                      bookmarks.here ? "bookmarks.remove" : "bookmarks.add",
+                    )}
+                    onClick={bookmarks.toggleHere}
+                    filled={bookmarks.here}
+                  />
+                )}
                 <ReaderIconButton
                   theme={theme}
                   icon="headphones"
@@ -1128,6 +1155,17 @@ export function DesktopReader({
               currentChapter={currentChapter}
               volumes={tocVolumes}
               width={DOCK_WIDTH}
+              bookmarks={
+                bookmarks
+                  ? {
+                      ...bookmarks,
+                      onJump: (b) => {
+                        onJumpToHighlight(b);
+                        if (!tocDocked) setActivePanel(null);
+                      },
+                    }
+                  : undefined
+              }
               onJump={(order) => {
                 onChapterChange(order);
                 // A docked panel isn't in the way, so it stays open: you can
@@ -1150,6 +1188,7 @@ export function DesktopReader({
               }}
               onDelete={onDeleteHighlight}
               onUpdateNote={onUpdateHighlightNote}
+              onQuote={quoteHl}
             />
           )}
           {activePanel === "settings" && (
@@ -1187,6 +1226,7 @@ export function DesktopReader({
               <ProgressOverlay
                 bare
                 theme={panelTheme}
+                percent={progress.percent}
                 currentChapter={currentChapter}
                 chapterCount={chapterCount}
                 chapterTitle={chapter.title}
@@ -1204,6 +1244,17 @@ export function DesktopReader({
             minWidth: 0,
           }}
         >
+          {bookmarks && (
+            <Ribbon
+              theme={theme}
+              on={bookmarks.here}
+              style={{
+                top: focus.floating ? 0 : READER_BAR_HEIGHT,
+                insetInlineEnd: 26,
+                zIndex: Z_LOCAL.base,
+              }}
+            />
+          )}
           {isPaginated ? (
             <div
               ref={paginatedWrapRef}
@@ -1234,7 +1285,7 @@ export function DesktopReader({
                 onApi={onPaginatedApi}
                 // Stable, so PaginatedView's progress effect only re-fires
                 // on page changes, not on every re-render.
-                onChapterProgress={paintProgress}
+                onChapterProgress={onPaginatedProgress}
                 pageTurnAnimation={t.pageTurnAnimation}
               >
                 <div key={chapter.id}>
@@ -1458,6 +1509,10 @@ export function DesktopReader({
           onPick={(color) => createFromSelection(color)}
           onAddNote={(color, note) => createFromSelection(color, note)}
           onCopy={() => copySelection(selAnchor)}
+          onQuote={() => {
+            quoteFromBook(book, currentChapter, selAnchor.segments);
+            dismissSelection();
+          }}
           onDismiss={dismissSelection}
         />
       )}
@@ -1477,6 +1532,17 @@ export function DesktopReader({
           onUpdateNote={(note) => {
             onUpdateHighlightNote(activeHl.highlight.id, note);
             setActiveHl(null);
+          }}
+          onQuote={() => {
+            quoteHl(activeHl.highlight);
+            setActiveHl(null);
+          }}
+          onUpdateColor={(color) => {
+            onUpdateHighlightColor(activeHl.highlight.id, color);
+            setActiveHl({
+              ...activeHl,
+              highlight: { ...activeHl.highlight, color },
+            });
           }}
           onDismiss={() => setActiveHl(null)}
         />

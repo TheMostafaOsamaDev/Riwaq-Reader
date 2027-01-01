@@ -88,6 +88,7 @@ beforeEach(() => {
           onCreateHighlight={() => {}}
           onDeleteHighlight={() => {}}
           onUpdateHighlightNote={() => {}}
+          onUpdateHighlightColor={() => {}}
           onJumpToHighlight={() => {}}
           onBack={() => {}}
         />

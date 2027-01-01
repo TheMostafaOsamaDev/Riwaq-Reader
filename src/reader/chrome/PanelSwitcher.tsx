@@ -25,12 +25,31 @@ export function PanelSwitcher({
   onSelect: (p: ReaderPanel) => void;
 }) {
   const { tr } = useI18n();
-  const shown = panels.length >= 2 && !!active && panels.includes(active);
-  // The segment slides between tabs, like the library's filter pills.
-  const slide = useSlidingIndicator<ReaderPanel, HTMLDivElement>(
-    shown ? active : null,
+  if (panels.length < 2 || !active || !panels.includes(active)) return null;
+  return (
+    <TabRow
+      theme={theme}
+      tabs={panels.map((p) => ({ id: p, label: tr(PANEL_LABEL[p]) }))}
+      active={active}
+      onSelect={onSelect}
+    />
   );
-  if (!shown) return null;
+}
+
+/** A row of equal tabs; the segment slides between them, like the library's
+ *  filter pills. */
+export function TabRow<K extends string>({
+  theme,
+  tabs,
+  active,
+  onSelect,
+}: {
+  theme: Theme;
+  tabs: readonly { id: K; label: string }[];
+  active: K;
+  onSelect: (id: K) => void;
+}) {
+  const slide = useSlidingIndicator<K, HTMLDivElement>(active);
   return (
     <div
       ref={slide.containerRef}
@@ -38,7 +57,7 @@ export function PanelSwitcher({
       style={{
         position: "relative",
         display: "grid",
-        gridTemplateColumns: `repeat(${panels.length}, minmax(0, 1fr))`,
+        gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))`,
         gap: 2,
         margin: "4px 16px 8px",
         padding: 3,
@@ -58,16 +77,16 @@ export function PanelSwitcher({
           boxShadow: `0 1px 3px ${theme.shadow}`,
         }}
       />
-      {panels.map((p) => {
-        const on = p === active;
+      {tabs.map(({ id, label }) => {
+        const on = id === active;
         return (
           <button
-            key={p}
-            ref={slide.register(p)}
+            key={id}
+            ref={slide.register(id)}
             type="button"
             role="tab"
             aria-selected={on}
-            onClick={() => onSelect(p)}
+            onClick={() => onSelect(id)}
             style={{
               height: 36,
               border: "none",
@@ -85,7 +104,7 @@ export function PanelSwitcher({
               textOverflow: "ellipsis",
             }}
           >
-            {tr(PANEL_LABEL[p])}
+            {label}
           </button>
         );
       })}

@@ -1,3 +1,6 @@
+import type { Bookmark } from "../reader/bookmarks";
+import { Ribbon } from "../reader/chrome/Ribbon";
+import { useChapterBookmarks } from "../reader/useBookmarks";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type {
@@ -18,19 +21,10 @@ import { readerChrome } from "../readAloud/chrome";
 import { ChapterEndCard, ChapterStartLink } from "./ChapterEnd";
 import { jumpScrollTop } from "./scrollJump";
 import { ChapterProgressBar } from "./ChapterProgressBar";
-import {
-  chapterScrollFraction,
-  landingAppliesTo,
-  restoreScrollTop,
-} from "./readerProgress";
-import { usePositionReporter } from "../reader/scroll/usePositionReporter";
+import { landingAppliesTo, placeScrollTop } from "./readerProgress";
 import { MobileSheet } from "./MobileSheet";
-import { useFontSettle } from "../hooks/useFontSettle";
 import { useMediaQuery } from "../hooks/useMediaQuery";
-import {
-  MAX_TICKS,
-  ReaderProgressBar,
-} from "../reader/chrome/ReaderProgressBar";
+import { ReaderProgressBar } from "../reader/chrome/ReaderProgressBar";
 import { ReaderBottomBar } from "../reader/chrome/ReaderBottomBar";
 import { PanelSwitcher } from "../reader/chrome/PanelSwitcher";
 import { barHasListen, contentsPanels } from "../reader/chrome/barStyles";
@@ -50,6 +44,9 @@ import {
 } from "../reader/chrome/pageTap";
 import { glassBar, phoneBarMotion } from "../reader/chrome/glass";
 import { attachSmoothWheel } from "../reader/scroll/smoothWheel";
+import { chapterReadFraction } from "../reader/scroll/usePositionReporter";
+import { holdPosition } from "../reader/scroll/holdPosition";
+import { useReadingProgress } from "../reader/useReadingProgress";
 import {
   attachTouchPanFallback,
   movesThePage,
@@ -101,7 +98,13 @@ import { HighlightsPanel } from "../panels/HighlightsPanel";
 import { ProgressOverlay } from "../panels/ProgressOverlay";
 import { SettingsPanel } from "../panels/SettingsPanel";
 import { TOCPanel } from "../panels/TOCPanel";
-import type { ActivePanel, TocVolume, Tweaks } from "../types/reader";
+import type {
+  ActivePanel,
+  OnParagraphChange,
+  TocVolume,
+  Tweaks,
+} from "../types/reader";
+import { quoteFromBook, quoteHighlight } from "../quote/quoteStore";
 
 // ---- Custom selection helpers --------------------------------------
 // We replace native text selection on mobile with a hand-rolled
@@ -173,9 +176,7 @@ interface Props {
    *  didn't change. */
   jumpNonce: number;
   onChapterChange: (order: number) => void;
-  /** `final` = the reader is going away and the position must be written now
-   *  rather than debounced. See usePositionReporter. */
-  onParagraphChange: (idx: number, offset?: number, final?: boolean) => void;
+  onParagraphChange: OnParagraphChange;
   onCreateHighlight: (input: {
     chapter: number;
     paragraphIndex: number;
@@ -188,7 +189,13 @@ interface Props {
   }) => void;
   onDeleteHighlight: (id: string) => void;
   onUpdateHighlightNote: (id: string, note: string) => void;
-  onJumpToHighlight: (h: Highlight) => void;
+  onUpdateHighlightColor: (id: string, color: HighlightColor) => void;
+  /** To a highlight's place, or a bookmark's. */
+  onJumpToHighlight: (
+    place: Pick<Highlight, "chapter" | "paragraphIndex">,
+  ) => void;
+  /** Keep this list as the book's bookmarks. Omitted, the reader offers none. */
+  onBookmarksChange?: (next: Bookmark[]) => void;
   /** Volume ranges for the Contents sheet, when the book's origin knows them
    *  (source novels). Omit for local EPUBs — Contents stays ungrouped. */
   tocVolumes?: TocVolume[];
@@ -279,7 +286,9 @@ export function MobileReader({
   onCreateHighlight,
   onDeleteHighlight,
   onUpdateHighlightNote,
+  onUpdateHighlightColor,
   onJumpToHighlight,
+  onBookmarksChange,
   tocVolumes,
   nextChapterAvailability,
   onOpenFullSettings,
@@ -473,7 +482,6 @@ export function MobileReader({
   const contentTheme: Theme = theme;
   const textInk = resolveBookTextColor(theme, themeKey, t.textColor);
 
-  const fontRev = useFontSettle(book.id);
   // useLayoutEffect, not useEffect: positioning has to happen before the
   // browser paints the new chapter. Painting at the top and scrolling
   // afterwards leaves the revealed region unpainted in WKWebView — a chapter
@@ -518,30 +526,30 @@ export function MobileReader({
     // top padding cleared the bar. The save never added it back, so every
     // reopen landed a bar higher than the last and saved THAT, and the drift
     // compounded. See mobileReaderResume.test.tsx.
-    jumpScrollTop(
-      el,
-      restoreScrollTop(
-        target.offsetTop,
-        target.offsetHeight,
-        resumeOffsetRef.current,
-      ),
-    );
+    const paragraph = resumeRef.current;
+    const offset = resumeOffsetRef.current;
+    const place = () => {
+      const at = el.querySelector<HTMLElement>(`[data-p-index="${paragraph}"]`);
+      if (at) jumpScrollTop(el, placeScrollTop(el, at, offset));
+    };
+    place();
+    // And keep it there while the page settles: the reading font arrives
+    // after this and the text grows under the scrollTop. See holdPosition.
+    return holdPosition(el, place);
     // book.chapters[currentChapter]?.id changes when a streamed chapter's
     // content is spliced in (its `#0` → `#<n>` id bump), re-running this so
     // resume fires once the paragraphs are actually in the DOM.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    currentChapter,
-    book.id,
-    jumpNonce,
-    book.chapters[currentChapter]?.id,
-    fontRev,
-  ]);
+  }, [currentChapter, book.id, jumpNonce, book.chapters[currentChapter]?.id]);
 
-  usePositionReporter({
+  // Reports where the reader is to the host, and holds the book progress the
+  // footer, the status line and the Progress panel show.
+  const progress = useReadingProgress({
     scrollRef,
-    enabled: true,
-    onReport: (at, final) => onParagraphChange(at.paragraph, at.offset, final),
+    scrolling: true,
+    currentChapter,
+    chapterCount: book.chapters.length,
+    onParagraphChange,
   });
 
   // Live within-chapter progress for the header bar. Separate from the 250ms
@@ -553,9 +561,7 @@ export function MobileReader({
     let raf = 0;
     const paint = () => {
       raf = 0;
-      paintProgress(
-        chapterScrollFraction(el.scrollTop, el.scrollHeight, el.clientHeight),
-      );
+      paintProgress(chapterReadFraction(el));
     };
     const onScroll = () => {
       if (raf) return;
@@ -584,28 +590,18 @@ export function MobileReader({
       ? stopReadAloud()
       : void startReadAloud(book, currentChapter, firstVisibleParagraph());
   const chapterCount = book.chapters.length;
+  const bookmarks = useChapterBookmarks({
+    bookmarks: state.bookmarks,
+    onChange: onBookmarksChange,
+    chapters: book.chapters,
+    current: currentChapter,
+    paragraphHere: () => firstVisibleParagraph(READING_INSET_TOP),
+  });
 
-  // Chapter landmarks and the bar's own position. The fraction is
-  // `chapter / (count - 1)` — chapter 0 at the start, the last chapter at the
-  // end — so it round-trips through a seek and a landmark sits exactly where
-  // its chapter begins. The drag itself now lives in ReaderProgressBar, which
-  // previews under the finger and commits on release; this reader used to
-  // carry its own copy of that logic, and the desktop one carried a different
-  // copy that committed on every move.
-  const chapterAt = (f: number) =>
-    Math.min(
-      chapterCount - 1,
-      Math.max(0, Math.round(f * Math.max(0, chapterCount - 1))),
-    );
-  const barFraction =
-    chapterCount > 1 ? currentChapter / (chapterCount - 1) : 0;
-  const ticks =
-    chapterCount > 2 && chapterCount - 2 <= MAX_TICKS
-      ? Array.from(
-          { length: chapterCount - 2 },
-          (_, i) => (i + 1) / (chapterCount - 1),
-        )
-      : [];
+  // The bar's position, landmarks and seeks, on the scale every progress
+  // readout shares (reader/bookProgress.ts). The drag itself lives in
+  // ReaderProgressBar, which previews under the finger and commits on release.
+  const { chapterAt, ticks, fraction: barFraction } = progress;
 
   /** "Chapter 5 — The Long Night": what a slider position would open. */
   const chapterLabelAt = (f: number) =>
@@ -1161,6 +1157,7 @@ export function MobileReader({
     handleDragRef.current = null;
     setSelDragging(false);
   };
+  const quoteHl = (h: Highlight) => quoteHighlight(book, h, state.highlights);
   const createFromSelection = (color: HighlightColor, note?: string) => {
     if (!selAnchor) return;
     // Multi-paragraph selections become N highlights that share one
@@ -1335,6 +1332,32 @@ export function MobileReader({
             <Icon name="headphones" size={16} />
           </button>
         )}
+        {bookmarks && (
+          <button
+            onClick={bookmarks.toggleHere}
+            aria-label={tr(
+              bookmarks.here ? "bookmarks.remove" : "bookmarks.add",
+            )}
+            aria-pressed={bookmarks.here}
+            style={{
+              ...mobileTab(theme),
+              width: 36,
+              height: 36,
+              padding: 4,
+              margin: -4,
+              marginInlineEnd: 4,
+              boxSizing: "content-box",
+              flexShrink: 0,
+              color: bookmarks.here ? theme.accentText : theme.chromeInk,
+            }}
+          >
+            <Icon
+              name="bookmark"
+              size={16}
+              fill={bookmarks.here ? "currentColor" : undefined}
+            />
+          </button>
+        )}
         <button
           onClick={() => {
             setFocusOn(true);
@@ -1407,6 +1430,17 @@ export function MobileReader({
         // in a mode meant to have none. The desktop reader opts out too.
         data-no-overlay-scrollbar
       >
+        {/* On the page, not over it: it scrolls away with the chapter's top. */}
+        {bookmarks && (
+          <Ribbon
+            theme={theme}
+            on={bookmarks.here}
+            style={{
+              top: `calc(env(safe-area-inset-top, 12px) + ${READING_INSET_TOP - CHROME_CLEARANCE}px)`,
+              insetInlineEnd: 18,
+            }}
+          />
+        )}
         {currentChapter > 0 ? (
           <ChapterStartLink
             theme={theme}
@@ -1549,7 +1583,7 @@ export function MobileReader({
             n: currentChapter + 1,
             total: chapterCount,
           }),
-          percent: `${formatNum(Math.round(barFraction * 100), locale)}%`,
+          percent: `${formatNum(progress.percent, locale)}%`,
           detail:
             minLeft === null
               ? undefined
@@ -1609,6 +1643,17 @@ export function MobileReader({
               chapters={book.chapters}
               currentChapter={currentChapter}
               volumes={tocVolumes}
+              bookmarks={
+                bookmarks
+                  ? {
+                      ...bookmarks,
+                      onJump: (b) => {
+                        onJumpToHighlight(b);
+                        setSheet(null);
+                      },
+                    }
+                  : undefined
+              }
               onJump={(order) => {
                 onChapterChange(order);
                 setSheet(null);
@@ -1633,6 +1678,7 @@ export function MobileReader({
               }}
               onDelete={onDeleteHighlight}
               onUpdateNote={onUpdateHighlightNote}
+              onQuote={quoteHl}
               width="100%"
               side={undefined}
             />
@@ -1672,6 +1718,7 @@ export function MobileReader({
             >
               <ProgressOverlay
                 theme={panelTheme}
+                percent={progress.percent}
                 currentChapter={currentChapter}
                 chapterCount={chapterCount}
                 chapterTitle={chapter.title}
@@ -1700,6 +1747,10 @@ export function MobileReader({
           onPick={(color) => createFromSelection(color)}
           onAddNote={(color, note) => createFromSelection(color, note)}
           onCopy={() => copySelection(selAnchor)}
+          onQuote={() => {
+            quoteFromBook(book, currentChapter, selAnchor.segments);
+            dismissSelection();
+          }}
           onDismiss={dismissSelection}
         />
       )}
@@ -1720,6 +1771,17 @@ export function MobileReader({
           onUpdateNote={(note) => {
             onUpdateHighlightNote(activeHl.highlight.id, note);
             setActiveHl(null);
+          }}
+          onQuote={() => {
+            quoteHl(activeHl.highlight);
+            setActiveHl(null);
+          }}
+          onUpdateColor={(color) => {
+            onUpdateHighlightColor(activeHl.highlight.id, color);
+            setActiveHl({
+              ...activeHl,
+              highlight: { ...activeHl.highlight, color },
+            });
           }}
           onDismiss={() => setActiveHl(null)}
         />

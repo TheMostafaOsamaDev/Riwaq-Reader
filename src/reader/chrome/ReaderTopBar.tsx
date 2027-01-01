@@ -14,6 +14,9 @@ import { ReaderIconButton } from "./ReaderIconButton";
 import { glassBar } from "./glass";
 import type { IconProps } from "../../components/Icon";
 
+/** The bar's height, without a notch. */
+export const READER_BAR_HEIGHT = 65;
+
 interface Props {
   theme: Theme;
   onBack: () => void;

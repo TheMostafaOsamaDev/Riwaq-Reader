@@ -38,6 +38,8 @@ export const ICONS = {
   clock: "M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2",
   home: "M3 12l9-9 9 9M5 10v10h14V10",
   plus: "M12 5v14M5 12h14",
+  copy: "M9 9h11v12H9zM5 15H4V3h11v2",
+  share: "M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7",
   chevronR: "M9 18l6-6-6-6",
   chevronD: "M6 9l6 6 6-6",
   /** Expand-all / collapse-all pair for accordion groups. */

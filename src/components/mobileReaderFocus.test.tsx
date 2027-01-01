@@ -95,6 +95,7 @@ function Harness({
         onCreateHighlight={() => {}}
         onDeleteHighlight={() => {}}
         onUpdateHighlightNote={() => {}}
+        onUpdateHighlightColor={() => {}}
         onJumpToHighlight={() => {}}
         onBack={() => {}}
       />

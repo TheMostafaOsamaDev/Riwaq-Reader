@@ -1,3 +1,4 @@
+import { type Bookmark, bridgeDocxBookmarks } from "./reader/bookmarks";
 import {
   Suspense,
   lazy,
@@ -30,6 +31,7 @@ import { DropOverlay } from "./components/DropOverlay";
 import { ImportProgress } from "./components/ImportProgress";
 import { BackgroundImportNotice } from "./components/notices/BackgroundImportNotice";
 import { NoticeHost } from "./components/notices/NoticeHost";
+import { QuoteHost } from "./quote/QuoteHost";
 import { ImportSheet } from "./components/importSheet/ImportSheet";
 import { Library } from "./components/library/Library";
 import { Lightbox } from "./components/Lightbox";
@@ -80,12 +82,15 @@ import {
   setDocxReadingMode,
   loadFixedBook,
   markBookOpened,
+  saveBookmarks,
   saveHighlight,
+  updateHighlightColor,
   updateHighlightNote,
   updatePagePosition,
   updateFixedZoom,
   updateReaderTheme,
   updatePageProgress,
+  updateBookProgress,
   updateParagraphPosition,
   updateReadingPosition,
   type BookState,
@@ -95,6 +100,8 @@ import {
   type PdfHighlightAnchor,
 } from "./store/library";
 import { createPositionSaver } from "./store/positionSaver";
+import { wholePercent } from "./reader/bookProgress";
+import { recolorHighlight } from "./reader/recolorHighlight";
 import { MOTION, setReduceMotionOverride } from "./styles/motion";
 import { installOverlayScrollbar } from "./styles/overlayScrollbar";
 import { alertBox } from "./styles/surfaces";
@@ -117,7 +124,11 @@ import {
   resolveReaderTheme,
   type ReaderThemeSelection,
 } from "./styles/readerThemes";
-import type { ActivePanel } from "./types/reader";
+import type {
+  ActivePanel,
+  OnParagraphChange,
+  PositionReport,
+} from "./types/reader";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { detectLocale, DIR_FOR, makeTr } from "./i18n";
 import { useUpdateCheck } from "./hooks/useUpdateCheck";
@@ -781,9 +792,10 @@ function App() {
         // text is visible here and the panel can jump to it. Costs one parse
         // of content.html, on open of a DOCX that has highlights at all.
         if (!flow && fixed && entry?.kind === "docx") {
-          const needsBridge = fixed.state.highlights.some(
-            (h) => !h.fixed && h.charEnd > h.charStart,
-          );
+          const needsBridge =
+            fixed.state.highlights.some(
+              (h) => !h.fixed && h.charEnd > h.charStart,
+            ) || fixed.state.bookmarks?.some((b) => !b.blockId);
           if (needsBridge) {
             try {
               const [{ bridgeDocxHighlights }, blockMap] = await Promise.all([
@@ -794,6 +806,10 @@ function App() {
                 ...fixed.state,
                 highlights: bridgeDocxHighlights(
                   fixed.state.highlights,
+                  blockMap,
+                ),
+                bookmarks: bridgeDocxBookmarks(
+                  fixed.state.bookmarks ?? [],
                   blockMap,
                 ),
               };
@@ -931,10 +947,28 @@ function App() {
   // Where the open book's reader is, written once scrolling has been still for
   // 600ms, or at once when the reader is going away. Each position carries its
   // own book, so closing the book doesn't drop the one still waiting.
-  const positionSaver = useMemo(
-    () => createPositionSaver(updateParagraphPosition, 600),
-    [],
-  );
+  //
+  // The library card's progress goes with it. library.json is rewritten only
+  // when the card's whole percent changes: a position save happens at nearly
+  // every pause in scrolling, and the index is shared by every book.
+  const positionSaver = useMemo(() => {
+    const cardPercent = new Map<string, number>();
+    return createPositionSaver(
+      async ({ bookId, paragraph, offset, progress }) => {
+        const percent = progress === undefined ? null : wholePercent(progress);
+        const writeCard =
+          percent !== null && cardPercent.get(bookId) !== percent;
+        if (writeCard) cardPercent.set(bookId, percent);
+        await Promise.all([
+          updateParagraphPosition(bookId, paragraph, offset),
+          writeCard && progress !== undefined
+            ? updateBookProgress(bookId, progress)
+            : undefined,
+        ]);
+      },
+      600,
+    );
+  }, []);
 
   const changeChapter = useCallback(
     (order: number) => {
@@ -979,7 +1013,7 @@ function App() {
   const loadedRef = useRef(loaded);
   loadedRef.current = loaded;
   const onParagraphChange = useCallback(
-    (bookId: string, idx: number, offset = 0, final = false) => {
+    (bookId: string, idx: number, offset = 0, report?: PositionReport) => {
       const l = loadedRef.current;
       if (l?.book.id === bookId) {
         livePara.current = {
@@ -990,8 +1024,13 @@ function App() {
           off: offset,
         };
       }
-      positionSaver.schedule(bookId, idx, offset);
-      if (final) positionSaver.flush();
+      positionSaver.schedule({
+        bookId,
+        paragraph: idx,
+        offset,
+        progress: report?.bookFraction,
+      });
+      if (report?.final) positionSaver.flush();
     },
     [positionSaver],
   );
@@ -1008,14 +1047,15 @@ function App() {
   const reportingBookId = loaded?.book.id;
   const reportFrom = useMemo(() => {
     const report =
-      (fromMobile: boolean) =>
-      (idx: number, offset?: number, final?: boolean) => {
+      (fromMobile: boolean): OnParagraphChange =>
+      (idx, offset, detail) => {
         if (!reportingBookId || isMobileRef.current !== fromMobile) return;
-        onParagraphChange(reportingBookId, idx, offset, final);
+        onParagraphChange(reportingBookId, idx, offset, detail);
       };
     return { mobile: report(true), desktop: report(false) };
   }, [onParagraphChange, reportingBookId]);
 
+  // Leaving the app altogether: write what's pending rather than drop it.
   useEffect(() => {
     // Hidden or closing, the app may be ended before the timer runs: save now.
     const onHide = () => {
@@ -1122,7 +1162,10 @@ function App() {
       groupId?: string;
     }) => {
       if (!loaded) return;
-      const saved = await saveHighlight(loaded.book.id, input);
+      const saved = await saveHighlight(loaded.book.id, {
+        ...input,
+        chapterTitle: loaded.book.chapters[input.chapter]?.title,
+      });
       setLoaded((prev) =>
         prev
           ? {
@@ -1240,6 +1283,29 @@ function App() {
     [loadedFixed],
   );
 
+  const editFixedHighlightColor = useCallback(
+    async (highlightId: string, color: HighlightColor) => {
+      if (!loadedFixed) return;
+      await updateHighlightColor(loadedFixed.book.id, highlightId, color);
+      setLoadedFixed((prev) =>
+        prev
+          ? {
+              ...prev,
+              state: {
+                ...prev.state,
+                highlights: recolorHighlight(
+                  prev.state.highlights,
+                  highlightId,
+                  color,
+                ),
+              },
+            }
+          : prev,
+      );
+    },
+    [loadedFixed],
+  );
+
   const editFixedHighlightNote = useCallback(
     async (highlightId: string, note: string) => {
       if (!loadedFixed) return;
@@ -1262,6 +1328,29 @@ function App() {
       );
     },
     [loadedFixed],
+  );
+
+  const editHighlightColor = useCallback(
+    async (highlightId: string, color: HighlightColor) => {
+      if (!loaded) return;
+      await updateHighlightColor(loaded.book.id, highlightId, color);
+      setLoaded((prev) =>
+        prev
+          ? {
+              ...prev,
+              state: {
+                ...prev.state,
+                highlights: recolorHighlight(
+                  prev.state.highlights,
+                  highlightId,
+                  color,
+                ),
+              },
+            }
+          : prev,
+      );
+    },
+    [loaded],
   );
 
   const editHighlightNote = useCallback(
@@ -1288,11 +1377,30 @@ function App() {
     [loaded],
   );
 
+  const changeBookmarks = useCallback(
+    (bookmarks: Bookmark[]) => {
+      const id = loaded?.book.id ?? loadedFixed?.book.id;
+      if (!id) return;
+      const put = <T extends { book: { id: string }; state: BookState }>(
+        prev: T | null,
+      ) =>
+        prev?.book.id === id
+          ? { ...prev, state: { ...prev.state, bookmarks } }
+          : prev;
+      setLoaded(put);
+      setLoadedFixed(put);
+      saveBookmarks(id, bookmarks).catch((e) =>
+        setError(e instanceof Error ? e.message : String(e)),
+      );
+    },
+    [loaded?.book.id, loadedFixed?.book.id],
+  );
+
   // Jump from the sidebar to a highlight's exact spot. Reuses the
   // existing chapter-mount scroll-to-paragraph effect by setting the
   // resumeParagraph alongside the chapter switch.
   const jumpToHighlight = useCallback(
-    (h: Highlight) => {
+    (h: Pick<Highlight, "chapter" | "paragraphIndex">) => {
       if (!loaded) return;
       void updateReadingPosition(
         loaded.book.id,
@@ -1567,6 +1675,8 @@ function App() {
                 onCreateHighlight={createFixedHighlight}
                 onDeleteHighlight={removeFixedHighlight}
                 onUpdateHighlightNote={editFixedHighlightNote}
+                onUpdateHighlightColor={editFixedHighlightColor}
+                onBookmarksChange={changeBookmarks}
                 layout={isMobile ? "mobile" : "desktop"}
                 uiDir={uiDir}
                 createSource={(signal) => {
@@ -1633,7 +1743,9 @@ function App() {
                   onCreateHighlight={createHighlight}
                   onDeleteHighlight={removeHighlight}
                   onUpdateHighlightNote={editHighlightNote}
+                  onUpdateHighlightColor={editHighlightColor}
                   onJumpToHighlight={jumpToHighlight}
+                  onBookmarksChange={changeBookmarks}
                   nextChapterAvailability="device"
                   onOpenFullSettings={openSettings}
                   onBack={closeBook}
@@ -1663,7 +1775,9 @@ function App() {
                   onCreateHighlight={createHighlight}
                   onDeleteHighlight={removeHighlight}
                   onUpdateHighlightNote={editHighlightNote}
+                  onUpdateHighlightColor={editHighlightColor}
                   onJumpToHighlight={jumpToHighlight}
+                  onBookmarksChange={changeBookmarks}
                   nextChapterAvailability="device"
                   activePanel={activePanel}
                   setActivePanel={setActivePanel}
@@ -1704,6 +1818,11 @@ function App() {
         {/* Status for a book opened from outside (Open with, share, drop),
             on whatever screen is up — the import runs in the background. */}
         <BackgroundImportNotice onOpenBook={(id) => void openBook(id)} />
+        {/* A picture made of a passage, from the reader or the profile. */}
+        <QuoteHost
+          theme={frontTheme}
+          layout={isMobile ? "mobile" : "desktop"}
+        />
         {/* Every passing message, from any screen (store/notices.ts). In a
             book it wears the book's theme, which can differ from the app's. */}
         <NoticeHost

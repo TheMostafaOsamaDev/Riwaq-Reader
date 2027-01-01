@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import type { BookIndexEntry } from "../../store/library";
-import type { StorePage } from "../../store/navigation";
+import type { StorePage, ProfileSubPage } from "../../store/navigation";
 import type { Shelf } from "../../store/shelves";
 import type { Theme, ThemeKey } from "../../styles/tokens";
 import type { HeroStyle, HomeBarStyle } from "../../types/reader";
 import type { LibraryTab } from "./tabs";
 
-export type ProfileRoute = "main" | "favorites";
+export type ProfileRoute = "main" | ProfileSubPage;
 
 export interface LayoutProps {
   theme: Theme;

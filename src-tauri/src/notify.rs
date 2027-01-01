@@ -7,7 +7,7 @@
 //     command on non-Android anyway, so the no-op is just a safety
 //     net).
 //
-//   notification_icon — the icon a desktop notification should carry.
+//   notify_linux — a desktop notification on Linux.
 //
 //   consume_launch_intent — drain the launch-intent extra stashed by
 //     MainActivity. Returns Some("queue") or None. Used by the
@@ -19,37 +19,58 @@
 
 use tauri::AppHandle;
 
-/// The icon to name in a desktop notification, or None to leave it to the OS.
+/// Show a notification on the Linux desktop. False anywhere else, where the
+/// notification plugin does it.
 ///
-/// Linux only: macOS and Windows take it from the installed app. Left alone,
-/// the notification plugin guesses an icon called after the executable, which
-/// no install of ours puts in the icon theme, so the desktop showed a question
-/// mark. A file works everywhere, whatever the package, so the app writes its
-/// own once. Flatpak is the exception: the desktop can't see the sandbox's
-/// files, but it does have our icon, under the app's id.
+/// On Linux the plugin sends from inside an async task, and waiting there for
+/// the desktop's answer panics: the file window's XDG portal support puts the
+/// shared D-Bus library on Tokio, which refuses to block its own threads. So
+/// this one waits on a thread of its own.
+///
+/// The icon has to be named too. The plugin guesses one called after the
+/// executable, which no install of ours puts in the icon theme, so the desktop
+/// showed a question mark. A file works everywhere, whatever the package, so
+/// the app writes its own once. Flatpak is the exception: the desktop can't see
+/// the sandbox's files, but it does have our icon, under the app's id.
 #[tauri::command]
-pub fn notification_icon(app: AppHandle) -> Option<String> {
+pub fn notify_linux(app: AppHandle, title: String, body: String) -> bool {
     #[cfg(target_os = "linux")]
     {
-        use tauri::Manager;
-        if let Ok(id) = std::env::var("FLATPAK_ID") {
-            return Some(id);
-        }
-        const ICON: &[u8] = include_bytes!("../icons/128x128.png");
-        let dir = app.path().app_cache_dir().ok()?;
-        let file = dir.join("notification-icon.png");
-        // Compared, so a new app icon replaces the old file.
-        if std::fs::read(&file).ok().as_deref() != Some(ICON) {
-            std::fs::create_dir_all(&dir).ok()?;
-            std::fs::write(&file, ICON).ok()?;
-        }
-        file.to_str().map(str::to_owned)
+        let icon = linux_icon(&app);
+        std::thread::spawn(move || {
+            let mut n = notify_rust::Notification::new();
+            n.appname("Riwaq").summary(&title).body(&body);
+            if let Some(icon) = icon {
+                n.icon(&icon);
+            }
+            if let Err(e) = n.show() {
+                eprintln!("[notify] {e}");
+            }
+        });
+        true
     }
     #[cfg(not(target_os = "linux"))]
     {
-        let _ = app;
-        None
+        let _ = (app, title, body);
+        false
     }
+}
+
+#[cfg(target_os = "linux")]
+fn linux_icon(app: &AppHandle) -> Option<String> {
+    use tauri::Manager;
+    if let Ok(id) = std::env::var("FLATPAK_ID") {
+        return Some(id);
+    }
+    const ICON: &[u8] = include_bytes!("../icons/128x128.png");
+    let dir = app.path().app_cache_dir().ok()?;
+    let file = dir.join("notification-icon.png");
+    // Compared, so a new app icon replaces the old file.
+    if std::fs::read(&file).ok().as_deref() != Some(ICON) {
+        std::fs::create_dir_all(&dir).ok()?;
+        std::fs::write(&file, ICON).ok()?;
+    }
+    file.to_str().map(str::to_owned)
 }
 
 #[cfg(target_os = "android")]
