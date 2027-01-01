@@ -3,9 +3,10 @@
 // instant from the cache) and played on its own audio element. Reading
 // aloud pauses for the sample and picks up again after it.
 
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { invoke } from "@tauri-apps/api/core";
 import { createStore } from "../store/updateStore";
 import { isEdgeRef, isSystemVoice, type VoiceRef } from "../store/voices";
+import { clipUrl, releaseClip } from "./clipUrl";
 import {
   holdEngine,
   pauseReadAloud,
@@ -78,9 +79,14 @@ export async function togglePreview(
         text: PREVIEW_TEXT[lang],
       });
       if (mine !== seq) return;
+      const url = await clipUrl(clip.path);
+      if (mine !== seq) {
+        releaseClip(url);
+        return;
+      }
       audio ??= new Audio();
       const a = audio;
-      a.src = convertFileSrc(clip.path);
+      a.src = url;
       preview.set({ phase: "playing" });
       await new Promise<void>((resolve) => {
         const done = () => {
@@ -94,6 +100,7 @@ export async function togglePreview(
         ctl.signal.addEventListener("abort", done, { once: true });
         void a.play().catch(done);
       });
+      releaseClip(url);
     }
   } catch (e) {
     if (mine === seq) preview.set({ error: String(e) });
