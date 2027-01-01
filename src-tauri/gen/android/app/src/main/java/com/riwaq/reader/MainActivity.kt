@@ -680,13 +680,14 @@ class MainActivity : TauriActivity() {
         }
 
         /** The splash theme for a page colour (values-v31/themes.xml, and
-         *  `bg` in src/styles/tokens.ts); the default for any other. */
+         *  `bg` in src/styles/palettes.ts); the default for any other. */
         private fun splashTheme(background: Int): Int =
             when (background and 0xFFFFFF) {
                 0xF4ECD8 -> R.style.Theme_Riwaq_Splash_Sepia
                 0xFAF8F3 -> R.style.Theme_Riwaq_Splash_Light
                 0x1A1614 -> R.style.Theme_Riwaq_Splash_Dark
                 0x000000 -> R.style.Theme_Riwaq_Splash_Oled
+                0xFFFFFF -> R.style.Theme_Riwaq_Splash_Contrast
                 else -> R.style.Theme_Riwaq
             }
 
