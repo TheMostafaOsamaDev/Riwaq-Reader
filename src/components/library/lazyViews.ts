@@ -59,6 +59,9 @@ export const ProfilePage = lazy(() =>
 export const FavoritesPage = lazy(() =>
   loadProfileViews().then((m) => ({ default: m.FavoritesPage })),
 );
+export const HighlightsPage = lazy(() =>
+  loadProfileViews().then((m) => ({ default: m.HighlightsPage })),
+);
 export const BookStatsDialog = lazy(() =>
   loadProfileViews().then((m) => ({ default: m.BookStatsDialog })),
 );

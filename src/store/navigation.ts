@@ -54,13 +54,16 @@ export type LibraryView =
       libraryEntryId?: string;
     };
 
+export type ProfileSubPage = "favorites" | "highlights";
+
 /** Full-screen destination shown by App's top-level view swap. */
 export type BaseLocation =
   | { screen: "library"; view: LibraryView }
   | { screen: "reader"; bookId: string }
   // The Profile page, in the Settings row's old place; Settings opens from it.
-  // `favorites` is its page with every favorite book.
-  | { screen: "profile"; page?: "favorites" }
+  // `favorites` is its page with every favorite book, `highlights` the one
+  // with every highlight and note.
+  | { screen: "profile"; page?: ProfileSubPage }
   // `category` is the phone's drill-down into one settings section: in
   // history, so the back gesture steps from a section to the list rather
   // than out of Settings. The desktop sidebar replaces the entry instead, so
@@ -451,7 +454,7 @@ export function goReader(bookId: string, opts?: { replace?: boolean }): void {
 }
 
 export function goProfile(
-  page?: "favorites",
+  page?: ProfileSubPage,
   opts?: { replace?: boolean },
 ): void {
   goBase(page ? { screen: "profile", page } : { screen: "profile" }, opts);

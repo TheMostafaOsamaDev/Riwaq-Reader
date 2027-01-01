@@ -5,6 +5,7 @@ import {
   NovelDetailView,
   ProfilePage,
   Store,
+  HighlightsPage,
 } from "./lazyViews";
 import { Icon } from "../Icon";
 import { Button } from "../Button";
@@ -222,9 +223,18 @@ export function DesktopLibrary({
                   onStats={onOpenStats}
                   onContextMenu={onCardContextMenu}
                 />
+              ) : profilePage === "highlights" ? (
+                <HighlightsPage
+                  theme={theme}
+                  themeKey={themeKey}
+                  layout="desktop"
+                  books={books}
+                  covers={covers}
+                />
               ) : (
                 <ProfilePage
                   theme={theme}
+                  themeKey={themeKey}
                   layout="desktop"
                   books={books}
                   covers={covers}

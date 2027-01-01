@@ -1078,3 +1078,185 @@
     flex-basis: 260px;
   }
 }
+
+/* ── highlights and notes ── */
+.pf-passage-stats {
+  display: flex;
+  gap: 30px;
+  margin-bottom: 18px;
+}
+.pf-passage-stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.pf-passage-stats dd {
+  font-size: 26px;
+  line-height: 1.3;
+}
+.pf-passages {
+  columns: 320px;
+  column-gap: 16px;
+}
+.pf-phone .pf-passages {
+  columns: auto;
+}
+/* Inline, or WebKit carries a card's margin to the top of the next column. */
+.pf-passage {
+  display: inline-block;
+  width: 100%;
+  box-sizing: border-box;
+  vertical-align: top;
+  break-inside: avoid;
+  margin-bottom: 16px;
+  padding: 18px 18px 8px;
+  border: 1px solid var(--pf-rule);
+  border-radius: 16px;
+  background: var(--pf-card);
+}
+.pf .pf-passage > .pf-plain {
+  display: block;
+  width: 100%;
+}
+.pf-passage-text {
+  font-family: var(--pf-serif);
+  /* At its own size: evened out with the app's faces (global.css), the marked
+     lines run into each other. */
+  font-size: 22.5px;
+  font-size-adjust: none;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.pf-passage-text mark {
+  padding: 0.02em 0.2em;
+  border-radius: 0.16em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.pf .pf-passage-note {
+  margin-top: 14px;
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.pf-passage-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+  min-height: 46px;
+  font-size: 12.5px;
+}
+.pf-passage-foot > div {
+  flex: 1;
+  min-width: 0;
+  padding-inline-start: 8px;
+}
+.pf-passage-foot > div > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pf-passage-foot > div > div:first-child {
+  font-weight: 500;
+}
+.pf-passage-cover {
+  flex: none;
+  width: 26px;
+}
+.pf-passage-cover .pf-mini {
+  border-radius: 2px;
+}
+.pf-passage-page {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.pf-phone .pf-passage-page {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.pf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.pf .pf-chips button {
+  min-height: 40px;
+  padding: 0 15px;
+  border: 1px solid var(--pf-rule-strong);
+  border-radius: 22px;
+  background: none;
+  cursor: pointer;
+}
+.pf-phone .pf-chips button {
+  min-height: 44px;
+}
+.pf .pf-chips button[aria-pressed="true"] {
+  background: var(--pf-ink);
+  border-color: var(--pf-ink);
+  color: var(--pf-bg);
+}
+.pf .pf-passage-books button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px;
+  border-radius: 12px;
+}
+.pf .pf-passage-books button[aria-pressed="true"] {
+  background: var(--pf-hover);
+}
+.pf-passage-books .pf-passage-cover {
+  width: 34px;
+}
+.pf-passage-book {
+  flex: 1;
+  min-width: 0;
+}
+.pf-passage-book > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+.pf-passage-book > span:first-child {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+/* phone: the books are a strip of covers */
+.pf-phone .pf-passage-books {
+  display: flex;
+  gap: 13px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -20px;
+  padding: 6px 20px;
+}
+.pf-phone .pf-passage-books::-webkit-scrollbar {
+  display: none;
+}
+.pf .pf-phone .pf-passage-books button,
+.pf-phone.pf .pf-passage-books button {
+  width: auto;
+  padding: 0;
+  border-radius: 4px;
+  flex: none;
+  background: none;
+}
+.pf-phone .pf-passage-books .pf-passage-cover {
+  width: 46px;
+}
+.pf-phone.pf .pf-passage-books button[aria-pressed="true"] {
+  outline: 2px solid var(--pf-accent);
+  outline-offset: 2px;
+}
+.pf-passage-none {
+  padding: 30px 0;
+}

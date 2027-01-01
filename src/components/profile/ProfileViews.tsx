@@ -30,7 +30,7 @@ import {
 } from "../../store/navigation";
 import { paletteForId } from "../../store/palette";
 import { attentionDot } from "../../store/updateFlow";
-import type { Theme } from "../../styles/tokens";
+import type { Theme, ThemeKey } from "../../styles/tokens";
 import { BookCover } from "../BookCover";
 import { Button } from "../Button";
 import { Icon } from "../Icon";
@@ -65,11 +65,14 @@ import {
   heatLevel,
   readingSince,
 } from "./profileData";
+import { HighlightsSection } from "./HighlightsPage";
 
 export { BookStatsDialog } from "./dialogs";
+export { HighlightsPage } from "./HighlightsPage";
 
 interface PageProps {
   theme: Theme;
+  themeKey: ThemeKey;
   layout: Layout;
   books: BookIndexEntry[];
   covers: Record<string, string>;
@@ -101,6 +104,7 @@ let left: PageView = FRESH;
 
 export function ProfilePage({
   theme,
+  themeKey,
   layout,
   books,
   covers,
@@ -308,6 +312,13 @@ export function ProfilePage({
           patch={patch}
         />
 
+        <HighlightsSection
+          theme={theme}
+          themeKey={themeKey}
+          layout={layout}
+          books={books}
+          covers={covers}
+        />
         <Favorites
           layout={layout}
           books={books}
@@ -893,7 +904,7 @@ export function FavoritesPage({
   covers,
   onStats,
   onContextMenu,
-}: PageProps) {
+}: Omit<PageProps, "themeKey">) {
   const { tr, dir, locale } = useI18n();
   const f = useFormat();
   const [sort, setSort] = useState<"added" | "title">("added");

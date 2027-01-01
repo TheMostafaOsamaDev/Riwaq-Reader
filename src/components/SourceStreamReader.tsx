@@ -32,7 +32,6 @@
 // through localStorage. The callbacks have the same signature, so
 // DesktopReader doesn't know the difference.
 
-import { type Bookmark, parseBookmarks } from "../reader/bookmarks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DesktopReader } from "./DesktopReader";
 import { MobileReader } from "./MobileReader";
@@ -91,7 +90,6 @@ import type { HighlightColor } from "../styles/tokens";
 import {
   categoryDefault,
   resolveReaderTheme,
-  sanitizeReaderTheme,
   type ReaderThemeSelection,
 } from "../styles/readerThemes";
 import { LoadingRing } from "./LoadingRing";
@@ -106,6 +104,12 @@ import {
 } from "../readAloud/controller";
 import { ReadAloudLayer } from "../readAloud/ReadAloudLayer";
 import { goSettingsCategory } from "../store/navigation";
+import type { Bookmark } from "../reader/bookmarks";
+import {
+  readStreamState,
+  streamStateKey,
+  writeStreamState,
+} from "../store/streamState";
 
 interface Props {
   themeKey: ThemeKey;
@@ -170,7 +174,7 @@ export function SourceStreamReader({
     () => {
       const key = streamStateKey(sourceId, novelUrl);
       migrateStorageKey(key);
-      return readPersisted(key)?.readerTheme ?? categoryDefault(themeKey);
+      return readStreamState(key)?.readerTheme ?? categoryDefault(themeKey);
     },
   );
   const { theme: readerTheme, themeKey: readerThemeKey } =
@@ -339,7 +343,7 @@ export function SourceStreamReader({
       : undefined;
 
     migrateStorageKey(persistKey);
-    const persisted = readPersisted(persistKey);
+    const persisted = readStreamState(persistKey);
 
     // Build the reader from a chapter listing, restore the saved position,
     // and stamp the library entry. `fullCount` is the denominator for
@@ -669,7 +673,7 @@ export function SourceStreamReader({
   // ── persistence ────────────────────────────────────────────────────────
   useEffect(() => {
     if (!book) return;
-    writePersisted(persistKey, {
+    writeStreamState(persistKey, {
       currentChapter,
       paragraphIndex,
       paragraphOffset,
@@ -779,7 +783,7 @@ export function SourceStreamReader({
         // that unmounts this component — and the state above is then dropped
         // before the persistence effect can write it. Write it straight
         // through, with the library card's progress (reader/bookProgress.ts).
-        writePersisted(persistKey, {
+        writeStreamState(persistKey, {
           currentChapter,
           paragraphIndex: idx,
           paragraphOffset: offset,
@@ -860,9 +864,17 @@ export function SourceStreamReader({
         typeof crypto !== "undefined" && "randomUUID" in crypto
           ? crypto.randomUUID()
           : `h-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      setHighlights((prev) => [...prev, { ...input, id, ts: Date.now() }]);
+      setHighlights((prev) => [
+        ...prev,
+        {
+          ...input,
+          chapterTitle: flat[input.chapter]?.title,
+          id,
+          ts: Date.now(),
+        },
+      ]);
     },
-    [],
+    [flat],
   );
 
   const onDeleteHighlight = useCallback((id: string) => {
@@ -1361,55 +1373,6 @@ function spliceChapter(
   const nextChapters = prev.chapters.slice();
   nextChapters[idx] = nextChapter;
   return { ...prev, chapters: nextChapters };
-}
-
-// ── persistence ────────────────────────────────────────────────────────────
-
-interface PersistedState {
-  currentChapter: number;
-  paragraphIndex: number;
-  paragraphOffset?: number;
-  highlights: Highlight[];
-  bookmarks: Bookmark[];
-  /** This novel's reader theme. Absent on older saves → the reader seeds one
-   *  from the app appearance on open. */
-  readerTheme?: ReaderThemeSelection;
-}
-
-function streamStateKey(sourceId: string, novelUrl: string): string {
-  return `riwaq:stream-state:${sourceId}:${novelUrl}`;
-}
-
-function readPersisted(key: string): PersistedState | null {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (typeof parsed?.currentChapter !== "number") return null;
-    return {
-      currentChapter: parsed.currentChapter,
-      paragraphIndex:
-        typeof parsed.paragraphIndex === "number" ? parsed.paragraphIndex : 0,
-      paragraphOffset:
-        typeof parsed.paragraphOffset === "number" ? parsed.paragraphOffset : 0,
-      highlights: Array.isArray(parsed.highlights) ? parsed.highlights : [],
-      bookmarks: parseBookmarks(parsed.bookmarks),
-      readerTheme:
-        parsed.readerTheme && typeof parsed.readerTheme === "object"
-          ? sanitizeReaderTheme(parsed.readerTheme)
-          : undefined,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function writePersisted(key: string, state: PersistedState): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(state));
-  } catch {
-    // out of space or unavailable — skip silently
-  }
 }
 
 // ── overlay panes ──────────────────────────────────────────────────────────
