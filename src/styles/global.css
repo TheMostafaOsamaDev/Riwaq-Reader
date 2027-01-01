@@ -369,6 +369,13 @@ textarea.riwaq-field:focus-visible,
   outline: none;
 }
 
+/* Chromium and WebKit put a cross of their own in a search field, in their own
+   colour. Ours (components/SearchBox.tsx) is the only one. */
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  display: none;
+}
+
 /* Selected text: each theme's own colour (palettes.ts, `selection`), so the words on it stay
    readable (the pair is measured in palettes.test.ts). */
 ::selection {

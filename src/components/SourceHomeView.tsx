@@ -470,6 +470,7 @@ function SearchInput({
         value={searchInput}
         onChange={setSearchInput}
         label={tr("store.searchPlaceholder")}
+        clearLabel={tr("store.clear")}
         inputRef={inputRef}
         onKeyDown={(e) => {
           if (e.key === "Enter") {

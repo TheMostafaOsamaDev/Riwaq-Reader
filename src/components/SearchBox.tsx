@@ -9,8 +9,10 @@ interface Props {
   onChange: (value: string) => void;
   /** The hint in the empty box, and its name for a screen reader. */
   label: string;
-  /** What the clear button is called. No name, no button. */
-  clearLabel?: string;
+  /** What the clear button is called. */
+  clearLabel: string;
+  /** Which way the box is written, when the page around it does not say. */
+  dir?: "ltr" | "rtl";
   iconSize?: number;
   /** The box: its size, padding and corners. */
   style?: CSSProperties;
@@ -27,6 +29,7 @@ export function SearchBox({
   onChange,
   label,
   clearLabel,
+  dir,
   iconSize = 14,
   style,
   inputStyle,
@@ -34,7 +37,8 @@ export function SearchBox({
   onKeyDown,
 }: Props) {
   return (
-    <div
+    // A label, so a click on the magnifier or the padding lands in the field.
+    <label
       className={FIELD_CLASS}
       style={{
         ...fieldBox(theme),
@@ -44,6 +48,7 @@ export function SearchBox({
         padding: "6px 10px",
         borderRadius: 9,
         boxSizing: "border-box",
+        cursor: "text",
         ...style,
       }}
     >
@@ -55,6 +60,7 @@ export function SearchBox({
       <input
         ref={inputRef}
         type="search"
+        dir={dir}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
@@ -70,31 +76,36 @@ export function SearchBox({
           fontFamily: "inherit",
           fontSize: 13,
           padding: "4px 0",
-          // The engine's own clear button would sit beside ours.
           appearance: "none",
           WebkitAppearance: "none",
           ...inputStyle,
         }}
       />
-      {clearLabel && value && (
+      {value && (
         <button
           type="button"
           onClick={() => onChange("")}
           aria-label={clearLabel}
+          title={clearLabel}
           style={{
             display: "flex",
             alignItems: "center",
+            justifyContent: "center",
             flexShrink: 0,
-            padding: 4,
+            // 32px to hit, without making the box any taller.
+            width: 32,
+            height: 32,
+            marginBlock: -8,
+            marginInlineEnd: -8,
             border: "none",
             background: "transparent",
             color: theme.muted,
             cursor: "pointer",
           }}
         >
-          <Icon name="close" size={iconSize - 2} />
+          <Icon name="close" size={iconSize} />
         </button>
       )}
-    </div>
+    </label>
   );
 }

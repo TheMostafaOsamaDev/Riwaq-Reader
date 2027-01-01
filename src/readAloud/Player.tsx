@@ -1136,6 +1136,7 @@ function PanelBody({
                 st.lang === "ar" ? "readAloud.lang.ar" : "readAloud.lang.en",
               ),
             })}
+            clearLabel={tr("toc.clearSearch")}
             style={{
               flex: 1,
               height: 34,
