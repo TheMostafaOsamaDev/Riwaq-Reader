@@ -86,6 +86,7 @@ import {
   updateFixedZoom,
   updateReaderTheme,
   updatePageProgress,
+  updateBookProgress,
   updateParagraphPosition,
   updateReadingPosition,
   type BookState,
@@ -95,6 +96,7 @@ import {
   type PdfHighlightAnchor,
 } from "./store/library";
 import { createPositionSaver } from "./store/positionSaver";
+import { wholePercent } from "./reader/bookProgress";
 import { MOTION, setReduceMotionOverride } from "./styles/motion";
 import { installOverlayScrollbar } from "./styles/overlayScrollbar";
 import { alertBox } from "./styles/surfaces";
@@ -117,7 +119,11 @@ import {
   resolveReaderTheme,
   type ReaderThemeSelection,
 } from "./styles/readerThemes";
-import type { ActivePanel } from "./types/reader";
+import type {
+  ActivePanel,
+  OnParagraphChange,
+  PositionReport,
+} from "./types/reader";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { detectLocale, DIR_FOR, makeTr } from "./i18n";
 import { useUpdateCheck } from "./hooks/useUpdateCheck";
@@ -931,10 +937,28 @@ function App() {
   // Where the open book's reader is, written once scrolling has been still for
   // 600ms, or at once when the reader is going away. Each position carries its
   // own book, so closing the book doesn't drop the one still waiting.
-  const positionSaver = useMemo(
-    () => createPositionSaver(updateParagraphPosition, 600),
-    [],
-  );
+  //
+  // The library card's progress goes with it. library.json is rewritten only
+  // when the card's whole percent changes: a position save happens at nearly
+  // every pause in scrolling, and the index is shared by every book.
+  const positionSaver = useMemo(() => {
+    const cardPercent = new Map<string, number>();
+    return createPositionSaver(
+      async ({ bookId, paragraph, offset, progress }) => {
+        const percent = progress === undefined ? null : wholePercent(progress);
+        const writeCard =
+          percent !== null && cardPercent.get(bookId) !== percent;
+        if (writeCard) cardPercent.set(bookId, percent);
+        await Promise.all([
+          updateParagraphPosition(bookId, paragraph, offset),
+          writeCard && progress !== undefined
+            ? updateBookProgress(bookId, progress)
+            : undefined,
+        ]);
+      },
+      600,
+    );
+  }, []);
 
   const changeChapter = useCallback(
     (order: number) => {
@@ -979,7 +1003,7 @@ function App() {
   const loadedRef = useRef(loaded);
   loadedRef.current = loaded;
   const onParagraphChange = useCallback(
-    (bookId: string, idx: number, offset = 0, final = false) => {
+    (bookId: string, idx: number, offset = 0, report?: PositionReport) => {
       const l = loadedRef.current;
       if (l?.book.id === bookId) {
         livePara.current = {
@@ -990,8 +1014,13 @@ function App() {
           off: offset,
         };
       }
-      positionSaver.schedule(bookId, idx, offset);
-      if (final) positionSaver.flush();
+      positionSaver.schedule({
+        bookId,
+        paragraph: idx,
+        offset,
+        progress: report?.bookFraction,
+      });
+      if (report?.final) positionSaver.flush();
     },
     [positionSaver],
   );
@@ -1008,14 +1037,15 @@ function App() {
   const reportingBookId = loaded?.book.id;
   const reportFrom = useMemo(() => {
     const report =
-      (fromMobile: boolean) =>
-      (idx: number, offset?: number, final?: boolean) => {
+      (fromMobile: boolean): OnParagraphChange =>
+      (idx, offset, detail) => {
         if (!reportingBookId || isMobileRef.current !== fromMobile) return;
-        onParagraphChange(reportingBookId, idx, offset, final);
+        onParagraphChange(reportingBookId, idx, offset, detail);
       };
     return { mobile: report(true), desktop: report(false) };
   }, [onParagraphChange, reportingBookId]);
 
+  // Leaving the app altogether: write what's pending rather than drop it.
   useEffect(() => {
     // Hidden or closing, the app may be ended before the timer runs: save now.
     const onHide = () => {

@@ -18,19 +18,10 @@ import { readerChrome } from "../readAloud/chrome";
 import { ChapterEndCard, ChapterStartLink } from "./ChapterEnd";
 import { jumpScrollTop } from "./scrollJump";
 import { ChapterProgressBar } from "./ChapterProgressBar";
-import {
-  chapterScrollFraction,
-  landingAppliesTo,
-  restoreScrollTop,
-} from "./readerProgress";
-import { usePositionReporter } from "../reader/scroll/usePositionReporter";
+import { landingAppliesTo, restoreScrollTop } from "./readerProgress";
 import { MobileSheet } from "./MobileSheet";
-import { useFontSettle } from "../hooks/useFontSettle";
 import { useMediaQuery } from "../hooks/useMediaQuery";
-import {
-  MAX_TICKS,
-  ReaderProgressBar,
-} from "../reader/chrome/ReaderProgressBar";
+import { ReaderProgressBar } from "../reader/chrome/ReaderProgressBar";
 import { ReaderBottomBar } from "../reader/chrome/ReaderBottomBar";
 import { PanelSwitcher } from "../reader/chrome/PanelSwitcher";
 import { barHasListen, contentsPanels } from "../reader/chrome/barStyles";
@@ -50,6 +41,9 @@ import {
 } from "../reader/chrome/pageTap";
 import { glassBar, phoneBarMotion } from "../reader/chrome/glass";
 import { attachSmoothWheel } from "../reader/scroll/smoothWheel";
+import { chapterReadFraction } from "../reader/scroll/usePositionReporter";
+import { holdPosition } from "../reader/scroll/holdPosition";
+import { useReadingProgress } from "../reader/useReadingProgress";
 import {
   attachTouchPanFallback,
   movesThePage,
@@ -101,7 +95,12 @@ import { HighlightsPanel } from "../panels/HighlightsPanel";
 import { ProgressOverlay } from "../panels/ProgressOverlay";
 import { SettingsPanel } from "../panels/SettingsPanel";
 import { TOCPanel } from "../panels/TOCPanel";
-import type { ActivePanel, TocVolume, Tweaks } from "../types/reader";
+import type {
+  ActivePanel,
+  OnParagraphChange,
+  TocVolume,
+  Tweaks,
+} from "../types/reader";
 
 // ---- Custom selection helpers --------------------------------------
 // We replace native text selection on mobile with a hand-rolled
@@ -173,9 +172,7 @@ interface Props {
    *  didn't change. */
   jumpNonce: number;
   onChapterChange: (order: number) => void;
-  /** `final` = the reader is going away and the position must be written now
-   *  rather than debounced. See usePositionReporter. */
-  onParagraphChange: (idx: number, offset?: number, final?: boolean) => void;
+  onParagraphChange: OnParagraphChange;
   onCreateHighlight: (input: {
     chapter: number;
     paragraphIndex: number;
@@ -473,7 +470,6 @@ export function MobileReader({
   const contentTheme: Theme = theme;
   const textInk = resolveBookTextColor(theme, themeKey, t.textColor);
 
-  const fontRev = useFontSettle(book.id);
   // useLayoutEffect, not useEffect: positioning has to happen before the
   // browser paints the new chapter. Painting at the top and scrolling
   // afterwards leaves the revealed region unpainted in WKWebView — a chapter
@@ -518,30 +514,34 @@ export function MobileReader({
     // top padding cleared the bar. The save never added it back, so every
     // reopen landed a bar higher than the last and saved THAT, and the drift
     // compounded. See mobileReaderResume.test.tsx.
-    jumpScrollTop(
-      el,
-      restoreScrollTop(
-        target.offsetTop,
-        target.offsetHeight,
-        resumeOffsetRef.current,
-      ),
-    );
+    const paragraph = resumeRef.current;
+    const offset = resumeOffsetRef.current;
+    const place = () => {
+      const at = el.querySelector<HTMLElement>(`[data-p-index="${paragraph}"]`);
+      if (at)
+        jumpScrollTop(
+          el,
+          restoreScrollTop(at.offsetTop, at.offsetHeight, offset),
+        );
+    };
+    place();
+    // And keep it there while the page settles: the reading font arrives
+    // after this and the text grows under the scrollTop. See holdPosition.
+    return holdPosition(el, place);
     // book.chapters[currentChapter]?.id changes when a streamed chapter's
     // content is spliced in (its `#0` → `#<n>` id bump), re-running this so
     // resume fires once the paragraphs are actually in the DOM.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    currentChapter,
-    book.id,
-    jumpNonce,
-    book.chapters[currentChapter]?.id,
-    fontRev,
-  ]);
+  }, [currentChapter, book.id, jumpNonce, book.chapters[currentChapter]?.id]);
 
-  usePositionReporter({
+  // Reports where the reader is to the host, and holds the book progress the
+  // footer, the status line and the Progress panel show.
+  const progress = useReadingProgress({
     scrollRef,
-    enabled: true,
-    onReport: (at, final) => onParagraphChange(at.paragraph, at.offset, final),
+    scrolling: true,
+    currentChapter,
+    chapterCount: book.chapters.length,
+    onParagraphChange,
   });
 
   // Live within-chapter progress for the header bar. Separate from the 250ms
@@ -553,9 +553,7 @@ export function MobileReader({
     let raf = 0;
     const paint = () => {
       raf = 0;
-      paintProgress(
-        chapterScrollFraction(el.scrollTop, el.scrollHeight, el.clientHeight),
-      );
+      paintProgress(chapterReadFraction(el));
     };
     const onScroll = () => {
       if (raf) return;
@@ -585,27 +583,10 @@ export function MobileReader({
       : void startReadAloud(book, currentChapter, firstVisibleParagraph());
   const chapterCount = book.chapters.length;
 
-  // Chapter landmarks and the bar's own position. The fraction is
-  // `chapter / (count - 1)` — chapter 0 at the start, the last chapter at the
-  // end — so it round-trips through a seek and a landmark sits exactly where
-  // its chapter begins. The drag itself now lives in ReaderProgressBar, which
-  // previews under the finger and commits on release; this reader used to
-  // carry its own copy of that logic, and the desktop one carried a different
-  // copy that committed on every move.
-  const chapterAt = (f: number) =>
-    Math.min(
-      chapterCount - 1,
-      Math.max(0, Math.round(f * Math.max(0, chapterCount - 1))),
-    );
-  const barFraction =
-    chapterCount > 1 ? currentChapter / (chapterCount - 1) : 0;
-  const ticks =
-    chapterCount > 2 && chapterCount - 2 <= MAX_TICKS
-      ? Array.from(
-          { length: chapterCount - 2 },
-          (_, i) => (i + 1) / (chapterCount - 1),
-        )
-      : [];
+  // The bar's position, landmarks and seeks, on the scale every progress
+  // readout shares (reader/bookProgress.ts). The drag itself lives in
+  // ReaderProgressBar, which previews under the finger and commits on release.
+  const { chapterAt, ticks, fraction: barFraction } = progress;
 
   /** "Chapter 5 — The Long Night": what a slider position would open. */
   const chapterLabelAt = (f: number) =>
@@ -1549,7 +1530,7 @@ export function MobileReader({
             n: currentChapter + 1,
             total: chapterCount,
           }),
-          percent: `${formatNum(Math.round(barFraction * 100), locale)}%`,
+          percent: `${formatNum(progress.percent, locale)}%`,
           detail:
             minLeft === null
               ? undefined
@@ -1672,6 +1653,7 @@ export function MobileReader({
             >
               <ProgressOverlay
                 theme={panelTheme}
+                percent={progress.percent}
                 currentChapter={currentChapter}
                 chapterCount={chapterCount}
                 chapterTitle={chapter.title}

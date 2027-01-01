@@ -5,10 +5,21 @@
  *  been still for `delayMs`. The debounce alone loses the last position
  *  whenever the reader goes away inside that window — back to the library,
  *  or Android freezing a backgrounded app — so the reader asks for a flush at
- *  those moments and the pending position is written at once. */
+ *  those moments and the pending position is written at once. See
+ *  reader/scroll/usePositionReporter.ts. */
+
+/** One saved reading position, and the book progress it stands for when
+ *  known (reader/bookProgress.ts). */
+export interface SavedPosition {
+  bookId: string;
+  paragraph: number;
+  offset: number;
+  progress?: number;
+}
+
 export interface PositionSaver {
   /** Queue a position; it is written once nothing newer arrives for the delay. */
-  schedule(bookId: string, paragraph: number, offset: number): void;
+  schedule(position: SavedPosition): void;
   /** Write the queued position now. */
   flush(): void;
   /** Drop the queued position unwritten. For when something else is about to
@@ -18,11 +29,10 @@ export interface PositionSaver {
 }
 
 export function createPositionSaver(
-  write: (bookId: string, paragraph: number, offset: number) => Promise<void>,
+  write: (position: SavedPosition) => Promise<void>,
   delayMs: number,
 ): PositionSaver {
-  let pending: { bookId: string; paragraph: number; offset: number } | null =
-    null;
+  let pending: SavedPosition | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   // What is already on disk, per book, so an unchanged position isn't
   // rewritten every time the reader stops on it.
@@ -41,14 +51,14 @@ export function createPositionSaver(
     const key = `${p.paragraph}:${p.offset}`;
     if (written.get(p.bookId) === key) return;
     written.set(p.bookId, key);
-    void write(p.bookId, p.paragraph, p.offset);
+    void write(p);
   };
 
   return {
-    schedule(bookId, paragraph, offset) {
+    schedule(position) {
       // Another book's position must not be lost to this one replacing it.
-      if (pending && pending.bookId !== bookId) flush();
-      pending = { bookId, paragraph, offset };
+      if (pending && pending.bookId !== position.bookId) flush();
+      pending = position;
       clear();
       timer = setTimeout(flush, delayMs);
     },

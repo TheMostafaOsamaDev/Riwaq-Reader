@@ -2,22 +2,19 @@
 import { act, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  type ReadingPosition,
-  usePositionReporter,
-} from "./usePositionReporter";
+import { type ReadPosition, usePositionReporter } from "./usePositionReporter";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-type Report = { anchor: ReadingPosition; final: boolean; attached: boolean };
+type Report = { anchor: ReadPosition; final: boolean; attached: boolean };
 
 function Reader({
   onReport,
   enabled = true,
 }: {
-  onReport: (a: ReadingPosition, final: boolean) => void;
+  onReport: (a: ReadPosition, final: boolean) => void;
   enabled?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -39,7 +36,7 @@ function ModeSwitchReader({
   scrolling,
   reuse,
 }: {
-  onReport: (a: ReadingPosition, final: boolean) => void;
+  onReport: (a: ReadPosition, final: boolean) => void;
   scrolling: boolean;
   reuse: boolean;
 }) {
@@ -187,8 +184,8 @@ describe("usePositionReporter", () => {
     // zero: the LAST paragraph wins) or holds the paginated view's columns.
     // Either measurement, sent as final, would be saved as the position.
     const seen: number[] = [];
-    const onReport = (a: ReadingPosition) => {
-      seen.push(a.paragraph);
+    const onReport = (a: ReadPosition) => {
+      seen.push(a.idx);
     };
     act(() =>
       root.render(
@@ -208,12 +205,13 @@ describe("usePositionReporter", () => {
     expect(seen).toEqual([]);
   });
 
-  it("has nothing to add when the last scroll was already reported", () => {
+  it("says it is leaving even when the last scroll was already reported", () => {
+    // A web novel writes its card's progress only on the final report.
     mount();
     scroll();
     vi.advanceTimersByTime(250);
     act(() => root.unmount());
-    expect(reports.map((r) => r.final)).toEqual([false]);
+    expect(reports.map((r) => r.final)).toEqual([false, true]);
     root = createRoot(host);
   });
 
