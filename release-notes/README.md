@@ -61,12 +61,12 @@ differs, and this is settled — do not re-decide it per release:
 
 | Artifact | Languages |
 |---|---|
-| The **GitHub release body** (`render-release-notes.mjs`) | An English section, then an Arabic one, with the pictures. |
+| The **GitHub release body** (`render-release-notes.mjs`) | An English section, then an Arabic one, each with a row of screenshots. |
 | The in-app What's new sheet (`whats-new.json`) | English and Arabic. |
 | `fastlane/.../changelogs/<versionCode>.txt` | One file per language, as the stores expect. |
 
-Both are open on the release page, each under its own heading, and the
-highlight and the stories are shown there with their pictures. (It was English
+Each has its own heading on the release page: a list of what is new, one row of
+phone screenshots, and the improvements and fixes folded away. (It was English
 only up to 0.8.2.)
 
 A cover at `docs/assets/releases/<version>.png` is put at the top of the release
