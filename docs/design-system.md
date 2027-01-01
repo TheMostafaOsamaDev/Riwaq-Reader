@@ -93,7 +93,9 @@ nudging a neighbour.
   smooth while it is busy. `color` and layout properties don't.
 - For something appearing, use a transition rather than a keyframe that runs on
   mount, which WebKit can get stuck on.
-- Respect reduced motion (`useReducedMotion`).
+- Respect reduced motion. CSS animations, transitions and blur stop by
+  themselves: `data-calm` on `<html>` turns them off in `global.css`. Motion
+  started by script has to ask (`useReducedMotion`, `isReducedMotion`).
 
 ## Touch
 
