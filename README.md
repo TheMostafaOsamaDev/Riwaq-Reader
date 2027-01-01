@@ -1,9 +1,6 @@
 <div align="center">
 
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/assets/app-icon-dark.webp"/>
-<img src="docs/assets/app-icon.webp" width="128" alt="Riwaq"/>
-</picture>
+<img src="docs/assets/cover.webp" width="100%" alt="Riwaq on a computer and a phone: your novels and books, read aloud to you. Free and open source, for Android, Windows, macOS and Linux."/>
 
 # رواق · Riwaq
 
@@ -21,8 +18,6 @@ analytics.
 submitted yet; badges go up as each store goes live.</sub>
 
 </div>
-
-![The Riwaq library on desktop](docs/screenshots/desktop/01-library.png)
 
 Riwaq (رواق) reads the books you already own: EPUBs, scanned PDFs, `.docx` drafts,
 translated web novels, whatever language they happen to be written in. Arabic gets the same
@@ -153,7 +148,7 @@ you chose too, at a fixed ratio to the body.
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/desktop/15-downloads.png" alt="Downloads"/><br/><b>Downloads</b></td>
-    <td width="50%"><img src="docs/screenshots/desktop/04-typography.png" alt="Type"/><br/><b>Type</b></td>
+    <td width="50%"><img src="docs/screenshots/desktop/01-library.png" alt="The library"/><br/><b>The library</b></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/desktop/16-dark-reader.png" alt="Dark"/><br/><b>Dark</b></td>
