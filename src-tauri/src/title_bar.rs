@@ -41,11 +41,11 @@ pub use linux::install;
 #[cfg(target_os = "linux")]
 mod linux {
     use super::Look;
-    use gtk::{cairo, gdk, prelude::*};
+    use gtk::{cairo, gdk, glib::translate::ToGlibPtr, prelude::*};
     use std::{cell::RefCell, f64::consts::PI};
 
-    #[derive(Clone, Copy, PartialEq, Debug)]
-    pub(super) enum Kind {
+    #[derive(Clone, Copy)]
+    enum Kind {
         Minimize,
         Maximize,
         Close,
@@ -68,30 +68,59 @@ mod linux {
     const PRIORITY: u32 = 900;
     const NAME: &str = "riwaq-main";
 
-    /// The desktop's order of window buttons ("icon:minimize,maximize,close"),
-    /// as the ones before the title and the ones after it.
-    pub(super) fn parse_layout(layout: &str) -> (Vec<Kind>, Vec<Kind>) {
-        let side = |s: &str| {
-            s.split(',')
-                .filter_map(|name| match name.trim() {
-                    "minimize" => Some(Kind::Minimize),
-                    "maximize" => Some(Kind::Maximize),
-                    "close" => Some(Kind::Close),
-                    // The app's icon and its menu.
-                    _ => None,
-                })
-                .collect::<Vec<_>>()
-        };
-        let (start, end) = layout.split_once(':').unwrap_or((layout, ""));
-        let (start, end) = (side(start), side(end));
-        if start.is_empty() && end.is_empty() {
-            return (vec![], vec![Kind::Minimize, Kind::Maximize, Kind::Close]);
-        }
-        (start, end)
+    /// Whether the desktop keeps the window buttons on the left, from its
+    /// layout ("close,minimize:menu"). Only the side is taken: GTK's default
+    /// names no button but close, even where the desktop shows all three.
+    pub(super) fn buttons_on_left(layout: &str) -> bool {
+        layout
+            .split_once(':')
+            .is_some_and(|(left, _)| left.split(',').any(|name| name.trim() == "close"))
     }
 
-    /// Give the window its title bar. Before the window is first shown.
+    /// Whether the desktop leaves the bar to an app that draws its own.
+    /// Anywhere it does not, the window would have two.
+    fn desktop_allows() -> bool {
+        // gtk3-nocsd puts the system's bar back on every GTK window.
+        if std::env::var("LD_PRELOAD").is_ok_and(|libs| has_nocsd(&libs)) {
+            return false;
+        }
+        let (Some(display), Some(screen)) = (gdk::Display::default(), gdk::Screen::default())
+        else {
+            return false;
+        };
+        // On Wayland GTK tells the compositor itself.
+        if display.backend().is_wayland() {
+            return true;
+        }
+        if !display.backend().is_x11() {
+            return false;
+        }
+        // On X11 a window manager that knows such windows says so. i3 and
+        // other small ones don't, and put their own bar on top.
+        extern "C" {
+            // In libgdk-3, which the gtk crate links.
+            fn gdk_x11_screen_supports_net_wm_hint(
+                screen: *mut gdk::ffi::GdkScreen,
+                property: gdk::ffi::GdkAtom,
+            ) -> gtk::glib::ffi::gboolean;
+        }
+        let hint = gdk::Atom::intern("_GTK_FRAME_EXTENTS");
+        // SAFETY: a live X11 screen and an atom, both only read.
+        unsafe {
+            gdk_x11_screen_supports_net_wm_hint(screen.to_glib_none().0, hint.to_glib_none().0) != 0
+        }
+    }
+
+    pub(super) fn has_nocsd(preload: &str) -> bool {
+        preload.contains("gtk3-nocsd")
+    }
+
+    /// Give the window its title bar, where the desktop allows it. Before the
+    /// window is first shown.
     pub fn install(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+        if !desktop_allows() {
+            return Ok(());
+        }
         let window = window.gtk_window()?;
         window.set_widget_name(NAME);
         let bar = gtk::Box::new(gtk::Orientation::Horizontal, 2);
@@ -101,17 +130,21 @@ mod linux {
         let layout = gtk::Settings::default()
             .and_then(|s| s.gtk_decoration_layout())
             .unwrap_or_default();
-        let (start, end) = parse_layout(&layout);
+        let left = buttons_on_left(&layout);
         let mut buttons = Vec::new();
-        for kind in start {
+        // From the window's corner inwards.
+        let kinds = if left {
+            [Kind::Close, Kind::Minimize, Kind::Maximize]
+        } else {
+            [Kind::Close, Kind::Maximize, Kind::Minimize]
+        };
+        for kind in kinds {
             let button = make_button(&window, kind);
-            bar.pack_start(&button, false, false, 0);
-            buttons.push((kind, button));
-        }
-        // Packed from the outside in.
-        for kind in end.into_iter().rev() {
-            let button = make_button(&window, kind);
-            bar.pack_end(&button, false, false, 0);
+            if left {
+                bar.pack_start(&button, false, false, 0);
+            } else {
+                bar.pack_end(&button, false, false, 0);
+            }
             buttons.push((kind, button));
         }
 
@@ -293,21 +326,35 @@ window#{NAME} .titlebar:backdrop button {{ opacity: 0.45; }}
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
-    use super::linux::{parse_layout, Kind::*};
+    use super::linux::{buttons_on_left, has_nocsd};
 
     #[test]
-    fn keeps_the_desktops_order_without_the_icon() {
-        assert_eq!(
-            parse_layout("icon:minimize,maximize,close"),
-            (vec![], vec![Minimize, Maximize, Close])
-        );
-        assert_eq!(parse_layout("close,minimize:menu").0, [Close, Minimize]);
-        assert_eq!(parse_layout("appmenu:close"), (vec![], vec![Close]));
+    fn keeps_the_desktops_side() {
+        assert!(!buttons_on_left("icon:minimize,maximize,close"));
+        assert!(!buttons_on_left("menu:close"));
+        assert!(!buttons_on_left(""));
+        assert!(buttons_on_left("close,minimize,maximize:"));
     }
 
     #[test]
-    fn always_has_buttons() {
-        assert_eq!(parse_layout("").1, [Minimize, Maximize, Close]);
-        assert_eq!(parse_layout("icon:").1, [Minimize, Maximize, Close]);
+    fn leaves_the_bar_to_gtk3_nocsd() {
+        assert!(has_nocsd("/usr/lib/libgtk3-nocsd.so.0"));
+        assert!(!has_nocsd("/usr/lib/libjemalloc.so"));
+    }
+
+    /// Linux has its own copy of the window's settings: the merge replaces
+    /// whole lists. Only `visible` may differ.
+    #[test]
+    fn the_linux_window_matches_the_others() {
+        let window = |text: &str| {
+            let mut config: serde_json::Value = serde_json::from_str(text).unwrap();
+            let mut windows = config["app"]["windows"].take();
+            windows[0].as_object_mut().unwrap().remove("visible");
+            windows
+        };
+        assert_eq!(
+            window(include_str!("../tauri.linux.conf.json")),
+            window(include_str!("../tauri.conf.json"))
+        );
     }
 }
