@@ -53,6 +53,7 @@ export const DEFAULT_TWEAKS: Tweaks = {
   fixedFit: "width",
   fixedPageTint: "none",
   updateOverMobile: "ask",
+  betaUpdates: false,
 };
 
 const UPDATE_OVER_MOBILE: readonly unknown[] = ["ask", "always", "wifi"];
@@ -102,7 +103,7 @@ export function loadTweaks(): Tweaks {
       else if (parsed.columns === 1) parsed.readingMode = "scroll";
       delete parsed.columns;
     }
-    // The "Check for updates" toggle was removed (2026-10-02): the daily
+    // The "Check for updates" toggle was removed (2026-10-02): the
     // check is always on. Strip a stored `false` so it can't resurface.
     if (parsed && typeof parsed === "object") {
       delete parsed.autoCheckUpdates;

@@ -5,7 +5,7 @@ import {
   pick,
   type ReleaseNotes,
 } from "../../store/releaseNotes";
-import { RELEASES_PAGE_URL } from "../../store/updates";
+import { releasePageUrl } from "../../store/updates";
 import type { Theme } from "../../styles/tokens";
 import { Icon } from "../Icon";
 
@@ -70,11 +70,11 @@ export function NotesView({
           {tr("whatsNew.noNotes", { v: fallbackVersion ?? "" })}
         </p>
         <a
-          href={RELEASES_PAGE_URL}
+          href={releasePageUrl(fallbackVersion ?? "")}
           onClick={(e) => {
             e.preventDefault();
             void import("@tauri-apps/plugin-opener").then((m) =>
-              m.openUrl(RELEASES_PAGE_URL),
+              m.openUrl(releasePageUrl(fallbackVersion ?? "")),
             );
           }}
           style={{

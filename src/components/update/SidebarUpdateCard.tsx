@@ -18,7 +18,13 @@ import { FONT_STACKS, type Theme, TOUCH_TARGET_MIN } from "../../styles/tokens";
 import { Button } from "../Button";
 import { Icon } from "../Icon";
 import { Spinner } from "../Spinner";
-import { IconBadge, ProgressBar, progressText, VISUALLY_HIDDEN } from "./parts";
+import {
+  BetaTag,
+  IconBadge,
+  ProgressBar,
+  progressText,
+  VISUALLY_HIDDEN,
+} from "./parts";
 
 const TRANSITION = "background-color 150ms ease, border-color 150ms ease";
 
@@ -152,6 +158,9 @@ function CardBody({ theme, card }: { theme: Theme; card: NonNullable<Card> }) {
               >
                 {tr("update.action.whatsNew")}
                 <Icon name="chevronR" size={12} className="rtl-flip-x" />
+                <span style={{ marginInlineStart: 6, display: "inline-flex" }}>
+                  <BetaTag version={v} theme={theme} />
+                </span>
               </span>
             ) : (
               <>

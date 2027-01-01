@@ -140,6 +140,7 @@ function configure(over: Partial<Parameters<typeof store.configure>[0]> = {}) {
     running: "0.5.3",
     skipped: undefined,
     pref: "ask",
+    betas: true,
     saveSkipped,
     ...over,
   });
@@ -259,14 +260,53 @@ describe("androidUpdate store", () => {
     expect(calls("android_update_install")).toHaveLength(1);
   });
 
-  it("a store-assisted install opens that store, never the in-app download", async () => {
-    fakeNative({ installer: "com.orion.store", storeInstalled: true });
+  it("an Obtainium install updates in the app, never by opening Obtainium", async () => {
+    fakeNative({ installer: "dev.imranr.obtainium", storeInstalled: true });
     configure();
     await store.offer({ version: "0.6.0" });
-    expect(store.getState().channel?.kind).toBe("store-assisted");
+    expect(store.getState().channel).toEqual({ kind: "in-app" });
     await store.startDownload({ allowMetered: true });
-    expect(calls("open_store")).toEqual([{ pkg: "com.orion.store" }]);
-    expect(calls("android_update_start")).toHaveLength(0);
+    expect(calls("open_store")).toHaveLength(0);
+    expect(calls("android_update_start")).toHaveLength(1);
+  });
+
+  it("turning betas off takes a beta back and deletes its download", async () => {
+    fakeNative({ status: { state: "ready", version: "0.6.0-beta2" } });
+    configure();
+    await store.offer({ version: "0.6.0-beta2" });
+    expect(store.getState().native.state).toBe("ready");
+    configure({ betas: false });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.getState().offer).toBeNull();
+    expect(calls("android_update_cancel")).toHaveLength(1);
+    // A release stays on offer whatever the setting says.
+    await store.offer({ version: "0.6.0" });
+    configure({ betas: false });
+    expect(store.getState().offer?.version).toBe("0.6.0");
+  });
+
+  it("Later covers the version it was said of, not the next one", async () => {
+    fakeNative();
+    configure();
+    await store.offer({ version: "0.6.0" });
+    store.later();
+    await store.offer({ version: "0.6.0" });
+    expect(store.getState().later).toBe(true);
+    await store.offer({ version: "0.6.1" });
+    expect(store.getState().later).toBe(false);
+  });
+
+  it("asks for the APK's details again on return, after one dropped request", async () => {
+    const f = fakeNative({ apkGate: Promise.reject(new Error("offline")) });
+    configure();
+    await store.offer({ version: "0.6.0" });
+    expect(store.getState().unverified).toBe(true);
+    f.apkGate = undefined;
+    setVisible("hidden");
+    setVisible("visible");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.getState().unverified).toBe(false);
+    expect(store.getState().apk).not.toBeNull();
   });
 
   it("a failed installer lookup, or unreadable JSON, means the manual channel", async () => {
@@ -316,10 +356,10 @@ describe("androidUpdate store", () => {
     expect(store.getState().channel?.kind).toBe("manual");
     expect(fetched()).toHaveLength(0);
 
-    // The controls: in-app and store-assisted fetch both, once.
+    // The controls: in-app installs fetch both, once.
     for (const over of [
       {},
-      { installer: "com.orion.store", storeInstalled: true },
+      { installer: "dev.imranr.obtainium", storeInstalled: true },
     ]) {
       store.__resetForTests();
       h.invoke.mockClear();

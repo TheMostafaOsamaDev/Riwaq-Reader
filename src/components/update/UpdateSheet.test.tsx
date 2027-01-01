@@ -104,6 +104,7 @@ async function setup(f: Partial<Fake> = {}) {
     running: "0.5.3",
     skipped: undefined,
     pref: "ask",
+    betas: true,
     saveSkipped: () => {},
   });
   await act(async () => {
@@ -160,20 +161,30 @@ describe("UpdateSheet", () => {
     expect(button("تخطَّ هذا الإصدار")).toBeTruthy();
   });
 
-  it("store-assisted: the primary reads Update in Orion Store and opens it", async () => {
+  it("installed by Obtainium: the primary updates here, not in Obtainium", async () => {
     await setup({
-      installer: "com.orion.store",
-      label: "Orion Store",
+      installer: "dev.imranr.obtainium",
+      label: "Obtainium",
       storeInstalled: true,
     });
     await sheet();
     await act(async () => store.openSheet("notes"));
-    const b = button("Update in Orion Store");
-    expect(b).toBeTruthy();
-    await act(async () => b?.click());
-    expect(h.invoke).toHaveBeenCalledWith("open_store", {
-      pkg: "com.orion.store",
-    });
+    expect(button("Update · 18.3 MB")).toBeTruthy();
+    expect(text()).not.toContain("Obtainium");
+  });
+
+  it("a beta is tagged and explained everywhere; a release is not", async () => {
+    await setup();
+    await render(<UpdatePill theme={THEMES.sepia} />);
+    expect(document.querySelector("[data-beta-tag]")).toBeNull();
+    await act(async () => store.offer({ version: "0.7.0-beta2" }));
+    expect(document.querySelector("[data-beta-tag]")?.textContent).toBe("Beta");
+    await act(async () => root?.unmount());
+    await sheet();
+    await act(async () => store.openSheet("notes"));
+    expect(document.querySelector("h2 [data-beta-tag]")).toBeTruthy();
+    expect(text()).toContain("This is a beta");
+    expect(text()).toContain("deletes your library");
   });
 
   it("mobile: the warning with the size, and both choices", async () => {
@@ -509,7 +520,7 @@ describe("SettingsUpdateCard", () => {
 
   it("managed, store gone, no label: your app store, and GitHub", async () => {
     await setup({
-      installer: "com.example.x",
+      installer: "com.aurora.store",
       label: "",
       storeInstalled: false,
     });
@@ -581,6 +592,7 @@ describe("ManualUpdateBanner (Android, install source unknown)", () => {
       running: "0.5.3",
       skipped: undefined,
       pref: "ask",
+      betas: true,
       saveSkipped: () => {},
     });
     let pending!: Promise<void>;

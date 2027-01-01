@@ -95,7 +95,7 @@ interface Props {
   applyTweaks: (partial: Partial<Tweaks>) => void;
   layout: "mobile" | "desktop";
   onClose: () => void;
-  /** Run an update check now, bypassing both the toggle and the 24h throttle
+  /** Run an update check now, bypassing both the toggle and the hourly throttle
    *  — pressing the button IS the consent the toggle otherwise withholds.
    *  Threaded from App so this page shares the one check, rather than
    *  running a second, independent one. */
@@ -109,6 +109,8 @@ interface Props {
   android?: boolean;
   /** Desktop: Settings → About shows the desktop update card. */
   desktopUpdates?: boolean;
+  /** False where a store updates this install (Flatpak): nothing to choose. */
+  updatesItself?: boolean;
   /** Phone: the open section, from the navigation history. The phone draws
    *  Settings as a tab of the home shell, under its bottom bar: the list has
    *  a tab title and no back arrow, and a section is a history entry with a
@@ -130,6 +132,7 @@ export function SettingsPage({
   onOpenWhatsNew,
   android = false,
   desktopUpdates = false,
+  updatesItself = true,
   category,
 }: Props) {
   const { tr, locale } = useI18n();
@@ -797,6 +800,31 @@ export function SettingsPage({
           </Field>
         ),
       },
+      ...((
+        android
+          ? androidChannel?.kind === "in-app"
+          : desktopUpdates && updatesItself
+      )
+        ? [
+            {
+              id: "betaUpdates",
+              label: tr("settings.updates.beta"),
+              node: (
+                <ToggleField
+                  theme={theme}
+                  label={tr("settings.updates.beta")}
+                  hint={
+                    android
+                      ? `${tr("settings.updates.beta.hint")} ${tr("update.beta.noReturn")}`
+                      : tr("settings.updates.beta.hint")
+                  }
+                  value={t.betaUpdates}
+                  onChange={(on) => setTweak("betaUpdates", on)}
+                />
+              ),
+            },
+          ]
+        : []),
       ...(onOpenWhatsNew
         ? [
             {

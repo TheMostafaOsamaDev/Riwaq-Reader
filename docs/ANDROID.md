@@ -171,7 +171,7 @@ manifest does declare:
 
 | Permission | Why |
 |---|---|
-| `INTERNET` | sources, book downloads, and the daily update check |
+| `INTERNET` | sources, book downloads, and the update check |
 | `ACCESS_NETWORK_STATE` | "Over mobile data" for updates: `isActiveNetworkMetered` and the wait-for-Wi-Fi callback |
 | `POST_NOTIFICATIONS` | download progress and "Riwaq x.y.z is installed" |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `WAKE_LOCK` | `TaskService` (book downloads) and `UpdateService` (the update APK) |
@@ -189,14 +189,12 @@ Riwaq looks up (Android 11+ package visibility).
 (`getInstallSourceInfo`, API 30+). `androidChannel()` in `src/store/updateFlow.ts`
 maps it:
 
-- **in-app**: no installer, `com.android.shell` (adb), the system package
-  installer, or Riwaq itself (after one in-app update). The full flow below.
-- **store-assisted**: `com.orion.store`, `dev.imranr.obtainium[.fdroid]`. The
-  pill and notes as usual, but the button opens that store. If the store app is
-  gone, Android clears the installer of record and the install is in-app again.
-- **managed**: F-Droid clients, Play, any other installer. No pill, no prompt,
-  and nothing fetched beyond the daily `latest.json`; Settings → About names the
-  store.
+- **in-app**: everything not named below, including a tapped APK, adb, a
+  browser or file manager, Obtainium, Orion Store, and Riwaq itself (after one
+  in-app update). The full flow below.
+- **managed**: the stores in `STORES` (F-Droid clients, Play, Aurora). No pill,
+  no prompt, and nothing fetched beyond `latest.json`; Settings → About names
+  the store.
 - **manual**: the lookup threw. The old release-page banner.
 
 What actually matters is keyed on the **running version**, never the installer:
@@ -205,8 +203,10 @@ per running version whoever did the update.
 
 ### The flow
 
-1. The daily check (Rust, `check_update_manifest`) finds a newer `latest.json`.
-   Only then, and only for an **in-app** or **store-assisted** install, the
+1. The check (Rust, `check_update_manifest`) finds a newer `latest.json`. It
+   runs at launch and when the app comes back, at most once an hour; a launch
+   inside that hour offers what the last check found.
+   Only then, and only for an **in-app** install, the
    store's `offer()` asks Rust for that release's `whats-new.json` + highlight
    image (held in memory as a `data:` URL), its `SHA256SUMS` line for
    `app-universal-release.apk`, and the APK's size (HEAD). A managed or manual
@@ -219,7 +219,7 @@ per running version whoever did the update.
    `Range: bytes=<part size>-`, so a dropped connection costs nothing already
    downloaded.
 4. Verify: SHA-256 against `SHA256SUMS`, then package name, a higher
-   `versionCode`, and the same signing certificate as the installed app. Any
+   `versionCode` (or the same one, going from a beta to its release), and the same signing certificate as the installed app. Any
    mismatch deletes the file.
 5. **Install now** → (first time only) Android's "Install unknown apps" screen;
    coming back with the switch on continues by itself → a `PackageInstaller`
@@ -232,6 +232,16 @@ per running version whoever did the update.
 State lives in `cacheDir/updates/state.json` and the UI polls it
 (`android_update_status`, every 500 ms while something is moving and the page is
 visible).
+
+### Betas
+
+Settings → About → **Beta versions** (off by default) also asks for
+`releases.atom` and the newest published beta's `latest.json`
+(`check_beta_manifest`). A beta is offered only while it is newer than the
+newest release, and is tagged Beta wherever it shows. Turning the setting off
+withdraws a beta on offer and deletes its download. Every beta has its
+release's `versionCode`, so the version name decides between them
+(`supersedes()` in `updateFlow.ts`, mirrored in `AppUpdater`).
 
 ### Where the files live, and when they go
 
@@ -271,7 +281,7 @@ and `build.frontendDist` at it), so nothing in the repo changes. Serve
 
 Two traps:
 - `adb install -i <pkg>` records **no** installer unless `<pkg>` is installed.
-  To test the F-Droid or Orion channels, install a stub APK with that package
+  To test the F-Droid channel, install a stub APK with that package
   name first.
 - Airplane mode does not stop traffic through `adb reverse`; to test a failing
   download, make the server fail.

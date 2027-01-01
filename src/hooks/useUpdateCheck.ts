@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { onScreen } from "../lib/onScreen";
 import type { Tweaks } from "../types/reader";
-import type { ChannelEnv } from "../store/updateChannel";
+import { type ChannelEnv, resolveChannel } from "../store/updateChannel";
+import { isPrerelease } from "../store/updateVersion";
 import { shouldCheck } from "../store/updateThrottle";
-import {
-  type CheckResult,
-  fetchManifestVersion,
-  resolveCheck,
-} from "../store/updates";
+import { type CheckResult, fetchLatest, resolveCheck } from "../store/updates";
 
 /** Ask the platform what it is.
  *
@@ -48,7 +46,12 @@ async function readEnv(): Promise<ChannelEnv> {
   }
 }
 
-/** Check once per session (subject to the 24h throttle), plus on demand.
+/** Check at launch and whenever the app is looked at again (subject to the
+ *  hourly throttle), plus on demand. Launch alone is not enough: Android
+ *  keeps the app alive for days, and a desktop window can stay open as long.
+ *
+ *  Inside the throttle, a launch still offers what the last check found.
+ *  Without that the update showed once, then not again until the next check.
  *
  *  Deliberately does not block or delay launch: it is fired from an effect
  *  and nothing waits on it. */
@@ -67,55 +70,115 @@ export function useUpdateCheck(
   // does — otherwise the launch effect would want to re-fire.
   const latest = useRef(t);
   latest.current = t;
+  // This session has an answer, from GitHub or from the last check's.
+  const answered = useRef(false);
 
+  const runRef = useRef<((manual: boolean) => Promise<void>) | null>(null);
   const run = useCallback(
     async (manual: boolean) => {
       if (inFlight.current) return;
       const tw = latest.current;
-      if (
-        !shouldCheck({
-          lastCheck: tw.lastUpdateCheck,
-          now: Date.now(),
-          manual,
-        })
-      ) {
-        return;
-      }
+      const due = shouldCheck({
+        lastCheck: tw.lastUpdateCheck,
+        now: Date.now(),
+        manual,
+      });
+      const betas = tw.betaUpdates;
+      const remembered = tw.foundUpdateVersion;
+      // A beta found before betas were turned off is no longer on offer.
+      const found =
+        remembered && !betas && isPrerelease(remembered)
+          ? undefined
+          : remembered;
+      if (!due && (answered.current || !found)) return;
       inFlight.current = true;
-      setChecking(true);
+      if (due) setChecking(true);
       try {
         const { invoke } = await import("@tauri-apps/api/core");
-        const [manifest, env, current] = await Promise.all([
-          fetchManifestVersion(invoke),
+        const [env, current] = await Promise.all([
           readEnv(),
           import("@tauri-apps/api/app")
             .then((m) => m.getVersion())
             .catch(() => ""),
         ]);
+        const manifest =
+          due || !found
+            ? await fetchLatest(invoke, { betas, current })
+            : { version: found };
+        // The choice changed while GitHub was being asked: this answers the
+        // old one. The finally below asks again.
+        if (latest.current.betaUpdates !== betas) return;
         const r = resolveCheck({ latest: manifest, current, env });
-        setResult(r);
+        if (!due) {
+          // Already on it (or past it) says nothing about today's newest.
+          if (r.kind === "update") setResult(r);
+          answered.current = true;
+          return;
+        }
+        // A failed check nobody asked for must not take away a known update.
+        setResult((prev) =>
+          r.kind === "failed" && !manual && prev ? prev : r,
+        );
         // Stamp whenever GitHub actually answered, update or not: the
         // throttle is about how often we ask. But NOT on a failure — an
-        // offline launch should try again next launch, not a day later.
-        if (r.kind !== "failed") setTweak("lastUpdateCheck", Date.now());
+        // offline launch should try again as soon as it can.
+        if (r.kind !== "failed") {
+          answered.current = true;
+          setTweak("lastUpdateCheck", Date.now());
+          setTweak(
+            "foundUpdateVersion",
+            r.kind === "update" ? r.info.version : undefined,
+          );
+        }
       } catch {
-        setResult({ kind: "failed" });
+        setResult((prev) => (!manual && prev ? prev : { kind: "failed" }));
       } finally {
         inFlight.current = false;
         setChecking(false);
+        if (latest.current.betaUpdates !== betas) void runRef.current?.(true);
       }
     },
     [setTweak],
   );
 
+  runRef.current = run;
+
+  // Turning betas on or off asks GitHub at once: the reader is looking at
+  // the setting, and an answer to the other choice no longer stands.
+  const betasWere = useRef(t.betaUpdates);
+  useEffect(() => {
+    if (betasWere.current === t.betaUpdates) return;
+    betasWere.current = t.betaUpdates;
+    setDismissed(false);
+    void run(true);
+  }, [t.betaUpdates, run]);
+
+  // False in a Flatpak, where the store decides what to offer.
+  const [updatesItself, setUpdatesItself] = useState(true);
+  useEffect(() => {
+    void readEnv().then((e) => setUpdatesItself(resolveChannel(e) !== "none"));
+  }, []);
+
   useEffect(() => {
     void run(false);
+    const again = () => {
+      if (onScreen()) void run(false);
+    };
+    document.addEventListener("visibilitychange", again);
+    window.addEventListener("focus", again);
+    window.addEventListener("online", again);
+    return () => {
+      document.removeEventListener("visibilitychange", again);
+      window.removeEventListener("focus", again);
+      window.removeEventListener("online", again);
+    };
   }, [run]);
 
   return {
     info: !dismissed && result?.kind === "update" ? result.info : null,
     result,
     checking,
+    updatesItself,
     // A manual check un-dismisses: pressing "Check now" is asking to be told,
     // so an update found by it must show even after an earlier "Later".
     check: useCallback(() => {

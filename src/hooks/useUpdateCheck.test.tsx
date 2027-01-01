@@ -31,16 +31,25 @@ function Probe({ t }: { t: Tweaks }) {
   return null;
 }
 
-async function mount() {
+async function mount(over: Partial<Tweaks> = {}) {
   await act(async () => {
     root.render(
-      <Probe t={{ ...DEFAULT_TWEAKS, lastUpdateCheck: undefined }} />,
+      <Probe t={{ ...DEFAULT_TWEAKS, lastUpdateCheck: undefined, ...over }} />,
     );
   });
-  // Let the dynamic imports and the invoke promise settle.
+  await settle();
+}
+
+/** Let the dynamic imports and the invoke promise settle. */
+async function settle() {
   await act(async () => {
     await new Promise((r) => setTimeout(r, 0));
   });
+}
+
+async function comeBack() {
+  document.dispatchEvent(new Event("visibilitychange"));
+  await settle();
 }
 
 beforeEach(() => {
@@ -83,7 +92,7 @@ describe("useUpdateCheck", () => {
     await mount();
     expect(hook.result).toEqual({ kind: "failed" });
     expect(hook.info).toBeNull();
-    // Stamping here would turn one offline launch into a day of silence.
+    // Stamping here would turn one offline launch into an hour of silence.
     expect(setTweak).not.toHaveBeenCalledWith(
       "lastUpdateCheck",
       expect.anything(),
@@ -94,5 +103,105 @@ describe("useUpdateCheck", () => {
     invoke.mockResolvedValue({ version: "0.5.0" });
     await mount();
     expect(hook.result).toEqual({ kind: "upToDate", current: "0.5.0" });
+  });
+
+  it("remembers what it found, and forgets it once there is nothing", async () => {
+    invoke.mockResolvedValue({ version: "0.6.0" });
+    await mount();
+    expect(setTweak).toHaveBeenCalledWith("foundUpdateVersion", "0.6.0");
+    invoke.mockResolvedValue({ version: "0.5.0" });
+    await act(async () => hook.check());
+    await settle();
+    expect(setTweak).toHaveBeenLastCalledWith("foundUpdateVersion", undefined);
+  });
+
+  it("offers a known update again on the next launch, without asking GitHub", async () => {
+    // The bug: found once, then hidden until the throttle ran out.
+    await mount({
+      lastUpdateCheck: Date.now() - 1000,
+      foundUpdateVersion: "0.6.0",
+    });
+    expect(hook.info?.version).toBe("0.6.0");
+    expect(invoke).not.toHaveBeenCalledWith("check_update_manifest");
+    expect(setTweak).not.toHaveBeenCalled();
+  });
+
+  it("does not offer a remembered version that is already installed", async () => {
+    await mount({
+      lastUpdateCheck: Date.now() - 1000,
+      foundUpdateVersion: "0.5.0",
+    });
+    expect(hook.info).toBeNull();
+  });
+
+  it("checks again when the app comes back, for a session that lasts days", async () => {
+    invoke.mockRejectedValueOnce("offline");
+    await mount();
+    expect(hook.info).toBeNull();
+    invoke.mockResolvedValue({ version: "0.6.0" });
+    await comeBack();
+    expect(hook.info?.version).toBe("0.6.0");
+    // A later check that fails on its own does not take the update away.
+    invoke.mockRejectedValue("offline");
+    await comeBack();
+    expect(hook.info?.version).toBe("0.6.0");
+  });
+
+  it("coming back inside the throttle asks nothing", async () => {
+    await mount({ lastUpdateCheck: Date.now() - 1000 });
+    await comeBack();
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  describe("betas", () => {
+    const github = () =>
+      invoke.mockImplementation(async (cmd: string) =>
+        cmd === "check_beta_manifest"
+          ? { version: "0.7.0-beta2" }
+          : { version: "0.5.0" },
+      );
+
+    it("are off by default, and never asked about", async () => {
+      expect(DEFAULT_TWEAKS.betaUpdates).toBe(false);
+      github();
+      await mount();
+      expect(hook.result?.kind).toBe("upToDate");
+      expect(invoke).not.toHaveBeenCalledWith("check_beta_manifest");
+    });
+
+    it("turning them on checks at once, inside the throttle; off takes it back", async () => {
+      github();
+      const lastUpdateCheck = Date.now() - 1000;
+      await mount({ lastUpdateCheck });
+      expect(hook.info).toBeNull();
+      await mount({ lastUpdateCheck, betaUpdates: true });
+      expect(hook.info?.version).toBe("0.7.0-beta2");
+      await mount({ lastUpdateCheck, betaUpdates: false });
+      expect(hook.info).toBeNull();
+    });
+
+    it("a remembered beta is not offered once they are off", async () => {
+      await mount({
+        lastUpdateCheck: Date.now() - 1000,
+        foundUpdateVersion: "0.7.0-beta2",
+      });
+      expect(hook.info).toBeNull();
+    });
+
+    it("drops an answer that arrives after the choice changed, and asks again", async () => {
+      let answer!: (v: unknown) => void;
+      invoke.mockImplementation((cmd: string) =>
+        cmd === "check_beta_manifest"
+          ? new Promise((r) => {
+              answer = r;
+            })
+          : Promise.resolve({ version: "0.5.0" }),
+      );
+      await mount({ betaUpdates: true });
+      await mount({ betaUpdates: false });
+      await act(async () => answer({ version: "0.7.0-beta2" }));
+      await settle();
+      expect(hook.result?.kind).toBe("upToDate");
+    });
   });
 });

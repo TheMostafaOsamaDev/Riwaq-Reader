@@ -98,13 +98,15 @@ F-Droid requires it, none affecting the APK's contents:
 
 One manifest serves the GitHub APK and the F-Droid build (they must be
 byte-identical), so the F-Droid build declares `REQUEST_INSTALL_PACKAGES` too.
-It is **never used** there. At launch Riwaq reads its installer of record. Any
-installer that is not the system installer, adb, Riwaq itself, Obtainium or
-Orion is "managed", which covers every F-Droid client (`org.fdroid.fdroid`,
-`org.fdroid.basic`, `com.looker.droidify`, `com.machiav3lli.fdroid`, …):
+It is **never used** there. At launch Riwaq reads its installer of record. The
+stores in `STORES` (`src/store/updateFlow.ts`) are "managed": the F-Droid
+clients `org.fdroid.fdroid` (and its privileged extension), `org.fdroid.basic`,
+`com.looker.droidify`, `com.machiav3lli.fdroid` and
+`in.sunilpaulmathew.izzyondroid`, plus Play and Aurora. A new F-Droid client
+has to be added there. For these:
 
 - no update prompt, no download, no install session, ever;
-- nothing fetched beyond the daily `latest.json` check (not the release notes,
+- nothing fetched beyond the `latest.json` check (not the release notes,
   not `SHA256SUMS`, not the APK);
 - Settings → About says "Updates for this install come from F-Droid" with an
   **Open F-Droid** button.
@@ -121,7 +123,7 @@ F-Droid installs, and F-Droid's build is our GitHub APK, so stripping the
 permission would break reproducibility.
 
 **Anti-features, reviewed 2026-10-02:** no change. `NonFreeNet` (the Store)
-stays. The daily check is one unauthenticated GET of a static file on the
+stays. The update check is one unauthenticated GET of a static file on the
 project's own GitHub release, with no identifiers, so it is not `Tracking`.
 Nothing non-free is downloaded or run for F-Droid installs, so no
 `NonFreeAdd`/`NonFreeDep`/`UpstreamNonFree` applies.

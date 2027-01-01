@@ -11,7 +11,8 @@ import {
 import { AnimatedDialog } from "../AnimatedDialog";
 import { Button } from "../Button";
 import { NotesView } from "./NotesView";
-import { NotesLoading, useDialogKeys } from "./parts";
+import { isPrerelease } from "../../store/updateVersion";
+import { BetaTag, NotesLoading, useDialogKeys } from "./parts";
 import { dialogCard } from "../../styles/surfaces";
 
 type Notes = { notes: ReleaseNotes | null; highlightImage?: string };
@@ -109,7 +110,8 @@ export function DesktopNotesDialog({
               color: theme.ink,
             }}
           >
-            {tr("whatsNew.title", { v: version })}
+            {tr("whatsNew.title", { v: version })}{" "}
+            <BetaTag version={version} theme={theme} />
           </div>
         </div>
         <div
@@ -120,6 +122,18 @@ export function DesktopNotesDialog({
             flex: "1 1 auto",
           }}
         >
+          {isPrerelease(version) && (
+            <p
+              style={{
+                margin: "0 0 12px",
+                fontSize: 13,
+                lineHeight: 1.5,
+                color: theme.ink,
+              }}
+            >
+              {tr("update.beta.body")}
+            </p>
+          )}
           {body && (
             <p
               style={{

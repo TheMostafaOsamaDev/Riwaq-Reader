@@ -2,9 +2,10 @@ import { useState } from "react";
 import type { Theme } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
 import { Button } from "./Button";
-import { RELEASES_PAGE_URL, type UpdateInfo } from "../store/updates";
+import { releasePageUrl, type UpdateInfo } from "../store/updates";
 import { Z } from "../styles/tokens";
 import { DesktopNotesDialog } from "./update/DesktopNotesDialog";
+import { BetaTag } from "./update/parts";
 
 type Phase = "idle" | "working" | "failed";
 
@@ -33,7 +34,7 @@ export function UpdateBanner({
     try {
       if (info.channel === "manual") {
         const { openUrl } = await import("@tauri-apps/plugin-opener");
-        await openUrl(RELEASES_PAGE_URL);
+        await openUrl(releasePageUrl(info.version));
         onDismiss();
         return;
       }
@@ -67,7 +68,7 @@ export function UpdateBanner({
     // so the button switches channel rather than retrying what just failed.
     if (failed) {
       const { openUrl } = await import("@tauri-apps/plugin-opener");
-      await openUrl(RELEASES_PAGE_URL);
+      await openUrl(releasePageUrl(info.version));
       onDismiss();
       return;
     }
@@ -103,7 +104,8 @@ export function UpdateBanner({
         >
           {failed
             ? tr("update.failed")
-            : tr("update.available", { v: info.version })}
+            : tr("update.available", { v: info.version })}{" "}
+          {!failed && <BetaTag version={info.version} theme={theme} />}
         </span>
         <Button theme={theme} variant="ghost" size="sm" onClick={onDismiss}>
           {tr("update.action.later")}

@@ -410,7 +410,9 @@ object AppUpdater {
                 val flags = PackageManager.GET_SIGNING_CERTIFICATES
                 val archive = pm.getPackageArchiveInfo(f.path, flags) ?: return false
                 val mine = pm.getPackageInfo(ctx.packageName, flags)
-                if (archive.packageName != ctx.packageName || archive.longVersionCode <= mine.longVersionCode) {
+                if (archive.packageName != ctx.packageName ||
+                    !supersedes(archive.longVersionCode, archive.versionName, mine.longVersionCode, mine.versionName)
+                ) {
                     return false
                 }
                 val theirs = archive.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
@@ -427,7 +429,9 @@ object AppUpdater {
                 val archive = pm.getPackageArchiveInfo(f.path, legacy) ?: return false
                 val mine = pm.getPackageInfo(ctx.packageName, legacy)
                 @Suppress("DEPRECATION")
-                val newer = archive.versionCode > mine.versionCode
+                val newer = supersedes(
+                    archive.versionCode.toLong(), archive.versionName, mine.versionCode.toLong(), mine.versionName,
+                )
                 val theirs = legacySigners(archive)
                 archive.packageName == ctx.packageName && newer &&
                     !theirs.isNullOrEmpty() && theirs == legacySigners(mine)
@@ -437,16 +441,47 @@ object AppUpdater {
         }
     }
 
+    /** Mirrors supersedes() in src/store/updateFlow.ts, which is the tested
+     *  specification: a higher versionCode, or the same one and a newer
+     *  version (every beta shares its release's versionCode). */
+    private fun supersedes(apkCode: Long, apkName: String?, code: Long, name: String?): Boolean =
+        if (apkCode != code) apkCode > code
+        else (compareVersions(apkName ?: "", name ?: "") ?: 0) > 0
+
     @Suppress("DEPRECATION")
     private fun legacySigners(info: android.content.pm.PackageInfo?): Set<String>? =
         info?.signatures?.map { it.toCharsString() }?.toSet()
 
-    /** versionCode() in src/store/updateFlow.ts: major*1e6 + minor*1e3 + patch,
-     *  -1 for anything else. */
-    private fun code(v: String): Long =
-        Regex("""^(\d+)\.(\d+)\.(\d+)$""").find(v)?.destructured?.let { (a, b, c) ->
-            a.toLong() * 1_000_000 + b.toLong() * 1_000 + c.toLong()
-        } ?: -1
+    private val VERSION = Regex("""^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$""")
+    private val RUNS = Regex("""\d+|[A-Za-z]+""")
+
+    /** Mirrors compareVersions() in src/store/updateVersion.ts, which is the
+     *  tested specification: null when either is not a version; a beta before
+     *  its release; beta2 before beta10. */
+    private fun compareVersions(a: String, b: String): Int? {
+        val x = VERSION.find(a.trim())?.groupValues ?: return null
+        val y = VERSION.find(b.trim())?.groupValues ?: return null
+        for (i in 1..3) {
+            val c = x[i].toBigInteger().compareTo(y[i].toBigInteger())
+            if (c != 0) return c
+        }
+        if (x[4].isEmpty() || y[4].isEmpty()) {
+            return (if (x[4].isEmpty()) 1 else 0) - (if (y[4].isEmpty()) 1 else 0)
+        }
+        val p = RUNS.findAll(x[4]).map { it.value }.toList()
+        val q = RUNS.findAll(y[4]).map { it.value }.toList()
+        for ((s, t) in p.zip(q)) {
+            val sn = s[0] in '0'..'9'
+            val tn = t[0] in '0'..'9'
+            val c = when {
+                sn && tn -> s.toBigInteger().compareTo(t.toBigInteger())
+                sn != tn -> if (sn) -1 else 1
+                else -> s.compareTo(t)
+            }
+            if (c != 0) return c
+        }
+        return p.size - q.size
+    }
 
     /** Mirrors staleStatusDecision() in src/store/updateFlow.ts, which is the
      *  tested specification: what [status] does with a state.json this
@@ -473,7 +508,7 @@ object AppUpdater {
                 } catch (_: Exception) {
                     ""
                 }
-                if (cached.isNotEmpty() && code(running) >= code(cached)) {
+                if ((compareVersions(running, cached) ?: -1) >= 0) {
                     synchronized(lock) {
                         if (!isWorking()) dir(app).listFiles()?.forEach { it.delete() }
                     }

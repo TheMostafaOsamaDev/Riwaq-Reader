@@ -82,6 +82,11 @@
       "ar": "ثلاثة أنماط لشريط الصفحة الرئيسية على الهاتف، في الإعدادات تحت المظهر."
     },
     {
+      "kind": "new",
+      "en": "Try beta versions before everyone else: turn them on in Settings under About. They are off unless you do.",
+      "ar": "جرّب الإصدارات التجريبية قبل غيرك: فعّلها من قسم «حول» في الإعدادات، وهي متوقفة ما لم تفعّلها."
+    },
+    {
       "kind": "improved",
       "en": "A new panel for a selected passage: a low bar on the phone and one line on the computer, with every colour in reach.",
       "ar": "لوحة جديدة للمقطع المحدد: شريط منخفض على الهاتف وسطر واحد على الحاسوب، وكل الألوان في متناولك."
@@ -117,9 +122,19 @@
       "ar": "أيقونة جديدة للتطبيق: عنقاء أبسط تبقى واضحة في الأحجام الصغيرة."
     },
     {
+      "kind": "improved",
+      "en": "On Android, Riwaq now updates itself even if you installed it with Obtainium or Orion Store.",
+      "ar": "على أندرويد، صار رواق يحدّث نفسه حتى لو ثبّتّه عبر Obtainium أو Orion Store."
+    },
+    {
       "kind": "fixed",
       "en": "Some EPUBs opened with missing text or poems, or completely empty. They read in full now; add the book again to get the missing text.",
       "ar": "كانت بعض ملفات EPUB تُفتح بنص أو قصائد ناقصة، أو فارغة تمامًا. صارت تُقرأ كاملة، وأضف الكتاب من جديد ليظهر ما كان ناقصًا."
+    },
+    {
+      "kind": "fixed",
+      "en": "A new version could show once and then not again until the next day. Riwaq now checks whenever you open it, at most once an hour, and keeps showing the update.",
+      "ar": "كان الإصدار الجديد يظهر مرة ثم يختفي حتى اليوم التالي. صار رواق يتحقق كلما فتحته، مرة كل ساعة على الأكثر، ويبقى التحديث ظاهرًا."
     },
     {
       "kind": "fixed",

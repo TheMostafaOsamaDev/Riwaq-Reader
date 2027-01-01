@@ -401,9 +401,16 @@ function App() {
       running: appVersion,
       skipped: t.skippedUpdateVersion,
       pref: t.updateOverMobile,
+      betas: t.betaUpdates,
       saveSkipped: (v) => setTweak("skippedUpdateVersion", v),
     });
-  }, [isAndroid, t.skippedUpdateVersion, t.updateOverMobile, setTweak]);
+  }, [
+    isAndroid,
+    t.skippedUpdateVersion,
+    t.updateOverMobile,
+    t.betaUpdates,
+    setTweak,
+  ]);
   // Who updates this install, for Settings → About, whether or not an
   // update is offered.
   useEffect(() => {
@@ -418,9 +425,10 @@ function App() {
     configureDesktopUpdate({
       running: appVersion,
       skipped: t.skippedUpdateVersion,
+      betas: t.betaUpdates,
       saveSkipped: (v) => setTweak("skippedUpdateVersion", v),
     });
-  }, [dropCapable, t.skippedUpdateVersion, setTweak]);
+  }, [dropCapable, t.skippedUpdateVersion, t.betaUpdates, setTweak]);
   useEffect(() => {
     if (dropCapable && update.info) void offerDesktopUpdate(update.info);
   }, [dropCapable, update.info]);
@@ -1470,6 +1478,7 @@ function App() {
     onCheckUpdates: update.check,
     updateChecking: update.checking,
     updateResult: update.result,
+    updatesItself: update.updatesItself,
     onOpenWhatsNew: bundledNotes ? () => setWhatsNewOpen(true) : undefined,
     android: isAndroid,
     desktopUpdates: dropCapable,

@@ -225,11 +225,11 @@ Versions 0.5.3 and older can't see the update. If you have one of those,
 download the new APK from this page and install it by hand once; updates arrive
 in the app from then on.
 
-Installed through a store, the store stays in charge, and Riwaq never installs over it:
+How you first installed it matters only for F-Droid:
 
 - **[Obtainium](https://github.com/ImranR98/Obtainium)** and **Orion Store**
-  install the same APK from this repository. Riwaq still tells you about a new
-  version, and its button opens Obtainium or Orion to do the update.
+  install the same APK from this repository, so Riwaq updates itself as above.
+  Updating from either of them still works too.
 - **F-Droid** builds update through F-Droid only. Riwaq shows no update prompt;
   Settings → About says where updates come from.
 
@@ -293,7 +293,7 @@ Every release ships a `SHA256SUMS` manifest. Put it next to your download and ch
 
 ### Updates
 
-Riwaq asks GitHub, at most once a day, whether a newer version exists. That is a
+When you open it, and at most once an hour, Riwaq asks GitHub whether a newer version exists. That is a
 single unauthenticated GET for one static file, `latest.json`. **Nothing about
 you or your books is sent**: no identifiers, no library contents, no reading
 data.
@@ -303,7 +303,11 @@ Riwaq also fetches that release's notes (`whats-new.json` and its picture) so it
 can show you what changed. On Android it also fetches the release's `SHA256SUMS`
 and the APK's size. They are files from the same release, fetched the same way,
 still with no identifiers. Nothing is downloaded until you tap Update. A store
-install (F-Droid, Flathub) makes only the daily check.
+install (F-Droid, Flathub) makes only that check.
+
+To try versions early, turn on **Beta versions** in Settings → About. It is off
+by default. Riwaq then also reads this repository's public list of releases, and
+marks a beta as one wherever it offers it.
 
 The check is always on. It is how an installed copy hears about fixes. If you
 would rather it never ran, block github.com for Riwaq in your firewall; the app
@@ -314,8 +318,7 @@ How the update is installed depends on how you installed Riwaq:
 | Install | Update |
 |---|---|
 | Windows, macOS, Linux AppImage | In the app: **Update** in the sidebar, then **Restart now** when you are ready. |
-| Android APK from this page | In the app: download, verify, then Android's installer ([details](#android-get-updates)). |
-| Obtainium, Orion Store | Riwaq tells you; the store installs it. |
+| Android: APK from this page, Obtainium, Orion Store | In the app: download, verify, then Android's installer ([details](#android-get-updates)). |
 | F-Droid, Flathub | The store updates Riwaq. No prompt in the app. |
 | Linux `.deb` / `.rpm` | Riwaq tells you and opens the download page; a system package can't replace itself. |
 

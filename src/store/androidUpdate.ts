@@ -30,6 +30,7 @@ import {
   type NativeStatus,
   parseNativeStatus,
 } from "./updateFlow";
+import { isPrerelease } from "./updateVersion";
 import {
   createSkip,
   createStore,
@@ -249,6 +250,9 @@ async function onVisibility() {
     return;
   }
   await refresh();
+  // One dropped request while fetching the checksum must not hide the update
+  // until the next check.
+  if (store.state.unverified) void offer(store.state.offer);
   // "Riwaq continues automatically": back from Android's install-permission
   // screen with the switch now on, carry straight on to the install.
   if (
@@ -273,9 +277,25 @@ export function configure(c: {
   running: string;
   skipped: string | undefined;
   pref: MobilePref;
+  /** "Beta versions" in Settings. Turned off, a beta on offer goes. */
+  betas: boolean;
   saveSkipped: (v: string | undefined) => void;
 }): void {
   skips.setSave(c.saveSkipped);
+  if (!c.betas && isPrerelease(store.state.offer?.version ?? "")) {
+    bump();
+    notesFor = null;
+    setState({
+      offer: null,
+      apk: null,
+      notes: null,
+      fetchError: null,
+      unverified: false,
+      sheet: "closed",
+    });
+    // Its download or APK too, at once (the storage rule above).
+    void call("android_update_cancel").then(refresh);
+  }
   if (
     c.running !== store.state.running ||
     c.skipped !== store.state.skipped ||
@@ -309,19 +329,20 @@ export async function offer(info: { version: string } | null): Promise<void> {
       apk: null,
       fetchError: null,
       unverified: false,
+      // "Later" was said of the older version.
+      later: false,
     });
   }
   skips.reconcile();
   // First: a file left for an older offer is deleted before anything else.
   await refresh();
   // The notes and the APK's size exist for the pill, the sheet and the
-  // Settings card, which only an in-app or store-assisted install shows. A
+  // Settings card, which only an in-app install shows. A
   // managed install (F-Droid, Play) or a failed lookup (manual) would fetch
   // three files from the release for nothing, once a day: say nothing, ask
   // nothing.
   await loadChannel();
-  const kind = store.state.channel?.kind;
-  if (kind !== "in-app" && kind !== "store-assisted") return;
+  if (store.state.channel?.kind !== "in-app") return;
   const work: Promise<unknown>[] = [];
   if (notesFor !== info.version) {
     notesFor = info.version;
@@ -338,7 +359,7 @@ export async function offer(info: { version: string } | null): Promise<void> {
     const v = info.version;
     work.push(
       loadApk(v).then((apk) => {
-        if (!apk && kind === "in-app" && store.state.offer?.version === v) {
+        if (!apk && store.state.offer?.version === v) {
           setState({ unverified: true });
         }
       }),
@@ -415,10 +436,6 @@ export async function startDownload(
 ): Promise<void> {
   const version = store.state.offer?.version;
   if (!version) return;
-  if (store.state.channel?.kind === "store-assisted") {
-    await openStoreApp();
-    return;
-  }
   if (store.state.channel?.kind !== "in-app" || starting) return;
   starting = true;
   try {
@@ -520,12 +537,10 @@ export async function retry(): Promise<void> {
   await startDownload();
 }
 
-/** Open the store app that manages this install (Orion, Obtainium, or a
- *  managed store's "Open F-Droid"). */
+/** Open the store app that manages this install ("Open F-Droid"). */
 export async function openStoreApp(): Promise<void> {
   const c = store.state.channel;
-  if (!c) return;
-  if (c.kind !== "store-assisted" && c.kind !== "managed") return;
+  if (c?.kind !== "managed") return;
   await call("open_store", { pkg: c.pkg });
 }
 

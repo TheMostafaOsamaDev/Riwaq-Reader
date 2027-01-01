@@ -12,7 +12,7 @@ import {
 } from "../../store/androidUpdate";
 import { summaryOf } from "../../store/releaseNotes";
 import { attentionDot, pillFor } from "../../store/updateFlow";
-import { RELEASES_PAGE_URL } from "../../store/updates";
+import { RELEASES_PAGE_URL, releasePageUrl } from "../../store/updates";
 import { type Theme, TOUCH_TARGET_MIN } from "../../styles/tokens";
 import { Button } from "../Button";
 import { Icon } from "../Icon";
@@ -88,10 +88,9 @@ export function SettingsUpdateCard({
   const pill = pillFor(input);
   const inFlight =
     pill && pill.kind !== "available" ? SHEET_FOR[pill.kind] : undefined;
-  const assisted = c?.kind === "store-assisted" ? c : null;
   // No checksum, no offer: an APK that could not be verified is not
   // downloaded from here; the release page is.
-  const unverified = s.unverified && !inFlight && !assisted;
+  const unverified = s.unverified && !inFlight;
   const primary = inFlight
     ? pill?.kind === "progress"
       ? tr("update.pill.progress", { p: pill.pct })
@@ -100,17 +99,16 @@ export function SettingsUpdateCard({
         : pill?.kind === "ready"
           ? tr("update.pill.ready", { v })
           : tr("update.pill.failed")
-    : assisted
-      ? tr("update.sheet.inStore", { store: assisted.label })
-      : size
-        ? tr("update.sheet.update", { mb: size })
-        : tr("update.action.install");
+    : size
+      ? tr("update.sheet.update", { mb: size })
+      : tr("update.action.install");
 
   return (
     <SettingsCard
       theme={theme}
       label={tr("update.available", { v })}
       title={tr("update.available", { v })}
+      version={v}
       icon="arrowUp"
       meta={meta}
       note={unverified ? tr("update.unverified") : undefined}
@@ -120,7 +118,7 @@ export function SettingsUpdateCard({
         unverified
           ? {
               label: tr("settings.updates.github"),
-              onClick: () => onOpenUrl(RELEASES_PAGE_URL),
+              onClick: () => onOpenUrl(releasePageUrl(v)),
             }
           : {
               label: primary,

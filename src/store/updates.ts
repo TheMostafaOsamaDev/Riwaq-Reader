@@ -6,7 +6,7 @@
 // too — an app that advertises privacy and then quietly phones home, even
 // harmlessly, spends trust it cannot re-earn.
 
-import { isNewerVersion } from "./updateVersion";
+import { isNewerVersion, isPrerelease } from "./updateVersion";
 import {
   resolveChannel,
   type ChannelEnv,
@@ -23,6 +23,13 @@ const REPO = "https://github.com/TheMostafaOsamaDev/Riwaq-Reader";
 
 /** Where the manual channel sends people. */
 export const RELEASES_PAGE_URL = `${REPO}/releases/latest`;
+
+/** The page of the release on offer. `/latest` is never a beta. */
+export function releasePageUrl(version: string): string {
+  return isPrerelease(version)
+    ? `${REPO}/releases/tag/v${version}`
+    : RELEASES_PAGE_URL;
+}
 
 export interface UpdateInfo {
   version: string;
@@ -53,6 +60,31 @@ export async function fetchManifestVersion(
   } catch {
     return null;
   }
+}
+
+/** The newest version for this reader: the newest release or, with betas on,
+ *  the newest beta when it is newer still. Null when GitHub did not answer. */
+export async function fetchLatest(
+  invokeImpl: Invoke,
+  { betas, current }: { betas: boolean; current: string },
+): Promise<{ version: string; notes?: string } | null> {
+  if (!betas) return fetchManifestVersion(invokeImpl);
+  const [stable, beta] = await Promise.all([
+    fetchManifestVersion(invokeImpl),
+    // null: no beta is out. undefined: could not ask.
+    invokeImpl("check_beta_manifest").then(
+      (b) => b as { version: string } | null,
+      () => undefined,
+    ),
+  ]);
+  if (!stable) return null;
+  if (beta === undefined) {
+    // A release is still worth offering, but "up to date" would be a guess.
+    return isNewerVersion(stable.version, current) ? stable : null;
+  }
+  return beta && isNewerVersion(beta.version, stable.version)
+    ? { version: beta.version }
+    : stable;
 }
 
 /** What one check found. "failed" is kept apart from "upToDate" on purpose:
