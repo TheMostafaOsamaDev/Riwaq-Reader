@@ -61,14 +61,15 @@ differs, and this is settled — do not re-decide it per release:
 
 | Artifact | Languages |
 |---|---|
-| The **GitHub release body** (`render-release-notes.mjs`) | **English only.** |
+| The **GitHub release body** (`render-release-notes.mjs`) | English, then Arabic in a fold. |
 | The in-app What's new sheet (`whats-new.json`) | English and Arabic. |
 | `fastlane/.../changelogs/<versionCode>.txt` | One file per language, as the stores expect. |
 
-The release page is not where an Arabic reader reads the notes — the app is,
-in an interface already in their language. A second copy of every line on
-GitHub only made the body twice as long to scroll. So `ar` stays required in
-the JSON: dropping it would take Arabic out of the app, which is not the point.
+The Arabic is folded on the release page, so it adds one line to scroll past
+rather than doubling the page. (It was English only up to 0.8.2.)
+
+A cover at `docs/assets/releases/<version>.png` is put at the top of the release
+body. It has to be in the tagged commit, because the page links to it there.
 
 ## The file
 
