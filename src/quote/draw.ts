@@ -7,6 +7,7 @@ import {
   clip,
   FACE,
   fitText,
+  flowOf,
   fontOf,
   isRtl,
   type SetText,
@@ -33,6 +34,8 @@ export interface QuoteParts {
   cover: Pic;
   /** The picture behind the words, or null for a colour. */
   back: Pic | null;
+  /** It is a light one, for dark words. */
+  pale: boolean;
 }
 
 interface Box {
@@ -95,14 +98,19 @@ export function drawQuote(
 }
 
 class Painter {
+  /** Arabic letters, which need more height and their own marks, whichever
+   *  way the lines run. */
+  private readonly arabic: boolean;
+  /** Which side it all starts from, and which way the words of a line run. */
   private readonly rtl: boolean;
+  private readonly flow: "rtl" | "ltr";
   private readonly text: string;
   /** A picture is behind the words. */
   private readonly pictured: boolean;
   private readonly ground: string;
   private readonly ink: string;
   private readonly accent: string;
-  /** Dark words on a light colour. */
+  /** Dark words on something light. */
   private readonly light: boolean;
   /** The height the look has to itself, above the label. */
   private readonly h: number;
@@ -116,14 +124,24 @@ class Painter {
     private readonly parts: QuoteParts,
     private readonly H: number,
   ) {
-    const { options: o, source, tone, cover } = parts;
+    const { options: o, source, tone, cover, pale } = parts;
     this.text = source.text.trim();
-    this.rtl = isRtl(this.text);
+    this.arabic = isRtl(this.text);
+    this.rtl = o.direction === "auto" ? this.arabic : o.direction === "rtl";
+    this.flow =
+      o.direction === "auto"
+        ? this.arabic
+          ? "rtl"
+          : "ltr"
+        : flowOf(this.text, this.rtl)
+          ? "rtl"
+          : "ltr";
     this.pictured = parts.back !== null;
-    this.ground = tone[0];
-    this.ink = this.pictured ? "#fff8ea" : tone[1];
-    this.accent = this.pictured ? "#f3cf85" : tone[2];
-    this.light = !this.pictured && isLight(tone[0]);
+    const dark = this.pictured && pale;
+    this.ground = dark ? PAPER : tone[0];
+    this.ink = dark ? PAPER_INK : this.pictured ? "#fff8ea" : tone[1];
+    this.accent = dark ? "#8f4a22" : this.pictured ? "#f3cf85" : tone[2];
+    this.light = dark || (!this.pictured && isLight(tone[0]));
     this.h = o.label ? H - markRoom(o.markSize) : H;
     this.align = o.align;
     this.ratio = Math.min(0.8, Math.max(0.6, cover.w / cover.h));
@@ -151,17 +169,20 @@ class Painter {
     ctx.fillRect(0, 0, BASE_W, H);
     if (!back) return;
     this.picture(back, box(0, 0, BASE_W, H), o);
+    // Towards the other end from the words: dark under light ones.
+    const veil = (a: number) =>
+      this.light ? `rgba(252,247,236,${a})` : `rgba(14,10,8,${a})`;
     if (o.look === "scene" || o.look === "poster") {
       // Darker where the words are.
       const [top, foot] = [o.dim * 0.35, Math.min(0.92, o.dim * 1.5)];
       const over = o.look === "poster" ? [foot, top] : [top, foot];
       const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, `rgba(14,10,8,${over[0]})`);
-      g.addColorStop(1, `rgba(14,10,8,${over[1]})`);
+      g.addColorStop(0, veil(over[0]));
+      g.addColorStop(1, veil(over[1]));
       ctx.fillStyle = g;
     } else {
       const a = o.look === "page" ? o.dim * 0.5 : o.dim;
-      ctx.fillStyle = `rgba(14,10,8,${a})`;
+      ctx.fillStyle = veil(a);
     }
     ctx.fillRect(0, 0, BASE_W, H);
   }
@@ -215,7 +236,7 @@ class Painter {
 
   private face() {
     const f = FACE[this.parts.options.face];
-    return { ...f, lh: f.lh[this.rtl ? 1 : 0] };
+    return { ...f, lh: f.lh[this.arabic ? 1 : 0] };
   }
 
   private measureWith(font: string) {
@@ -254,16 +275,9 @@ class Painter {
   }
 
   /** One line of text from a side of `b`, its middle at `mid`. */
-  private line(
-    text: string,
-    b: Box,
-    mid: number,
-    side: Side | "end",
-    rtl = this.rtl,
-  ): void {
-    const { ctx } = this;
-    ctx.direction = rtl ? "rtl" : "ltr";
-    const right = (side === "end") !== rtl;
+  private line(text: string, b: Box, mid: number, side: Side): void {
+    const { ctx, rtl: right } = this;
+    ctx.direction = this.flow;
     ctx.textAlign = side === "center" ? "center" : right ? "right" : "left";
     const x = side === "center" ? b.x + b.w / 2 : right ? b.x + b.w : b.x;
     this.letters(text, x, mid);
@@ -280,9 +294,11 @@ class Painter {
       return;
     }
     const space = "\u00a0";
-    const off =
-      ctx.textAlign === "center" ? ctx.measureText(space).width / 2 : 0;
-    ctx.fillText(text + space, ctx.direction === "rtl" ? x - off : x + off, y);
+    // Out past the line's end, where it moves no letters.
+    const end = ctx.direction === "rtl" ? "left" : "right";
+    const part = { center: 0.5, [end]: 1 }[ctx.textAlign as string] ?? 0;
+    const off = ctx.measureText(space).width * part;
+    ctx.fillText(text + space, end === "left" ? x - off : x + off, y);
   }
 
   /** The passage, its block centred in `b` (or against its foot). */
@@ -324,9 +340,9 @@ class Painter {
       ctx.textAlign =
         side === "center" ? "center" : this.rtl ? "right" : "left";
       ctx.fillText(
-        this.rtl ? "«" : "“",
+        this.arabic ? "«" : "“",
         side === "center" ? b.x + b.w / 2 : this.rtl ? b.x + b.w : b.x,
-        y + size * (this.rtl ? 0.5 : 0.62),
+        y + size * (this.arabic ? 0.5 : 0.62),
       );
       y += markH;
     }
@@ -492,7 +508,7 @@ class Painter {
       H - m - under - 48 - (foot ? foot + 30 : 26) - room,
     );
     const f = this.face();
-    const lh = this.rtl ? 1.85 : 1.72;
+    const lh = this.arabic ? 1.85 : 1.72;
     const size = this.fit(text.w, text.h * 0.72, 27, lh).size;
     const line = size * lh;
     const font = fontOf(f.family, f.weight, size);
@@ -535,18 +551,24 @@ class Painter {
       const space = measure(" ");
       const total =
         widths.reduce((x, y) => x + y, 0) + space * (runs.length - 1);
-      let used = this.align === "center" ? (text.w - total) / 2 : 0;
-      ctx.direction = this.rtl ? "rtl" : "ltr";
-      ctx.textAlign = this.rtl ? "right" : "left";
+      const rtl = this.flow === "rtl";
+      let used =
+        this.align === "center"
+          ? (text.w - total) / 2
+          : rtl === this.rtl
+            ? 0
+            : text.w - total;
+      ctx.direction = this.flow;
+      ctx.textAlign = rtl ? "right" : "left";
       runs.forEach((r, j) => {
-        const x = this.rtl ? text.x + text.w - used : text.x + used;
+        const x = rtl ? text.x + text.w - used : text.x + used;
         if (r.marked) {
           const h = line * 0.84;
           const p = size * 0.16;
           ctx.fillStyle = mark;
           this.round(
             box(
-              (this.rtl ? x - widths[j] : x) - p,
+              (rtl ? x - widths[j] : x) - p,
               mid - h / 2,
               widths[j] + 2 * p,
               h,
@@ -594,11 +616,11 @@ class Painter {
     const foot = this.foot(296);
     const b = box(32, 30, 296, this.h - 46 - (foot ? foot + 20 : 0));
     const f = this.face();
-    const lh = this.rtl ? 1.72 : 1.56;
+    const lh = this.arabic ? 1.72 : 1.56;
     // A line of dialogue often comes with its own marks.
     const quoted = /^["“«„‘']/.test(this.text)
       ? this.text
-      : this.rtl
+      : this.arabic
         ? `«${this.text}»`
         : `“${this.text}”`;
     const at100 = this.measureWith(fontOf(f.family, f.weight, 100));
@@ -615,12 +637,8 @@ class Painter {
     );
     const font = fontOf(f.family, f.weight, set.size);
     const measure = this.measureWith(font);
-    const paint = light ? this.parts.tone[1] : this.accent;
-    const ink = this.pictured
-      ? PAPER_INK
-      : light
-        ? this.ground
-        : this.parts.tone[0];
+    const paint = light ? this.ink : this.accent;
+    const ink = light ? this.ground : this.pictured ? PAPER_INK : this.ground;
     const p = Math.min(9, set.size * 0.28);
     const inner = box(b.x + p, b.y, b.w - 2 * p, b.h);
     let mid = b.y + (b.h - set.lines.length * set.line) / 2 + set.line / 2;
@@ -660,7 +678,7 @@ class Painter {
     if (h) this.book(box(rtl ? M : BASE_W - M - w, base - h, w, h));
     this.passage(box(M, M, BASE_W - 2 * M, base - foot - 20 - M), {
       max: 62,
-      lh: rtl ? 1.3 : 1.08,
+      lh: this.arabic ? 1.3 : 1.08,
       valign: "top",
     });
     this.credit(box(rtl ? M + w + gap : M, base - named, room, named), {
@@ -687,7 +705,7 @@ class Painter {
   private label(): void {
     const { ctx, rtl, H } = this;
     const { look, markStyle, markSize } = this.parts.options;
-    const name = markStyle === "bird" ? "" : rtl ? "رواق" : "Riwaq";
+    const name = markStyle === "bird" ? "" : this.arabic ? "رواق" : "Riwaq";
     const bird = markStyle === "name" ? 0 : LABEL.bird * markSize;
     ctx.font = fontOf(UI_FAMILY, 500, LABEL.size * markSize);
     const word = ctx.measureText(name).width;

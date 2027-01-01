@@ -34,6 +34,14 @@ export function isRtl(text: string): boolean {
   return first !== undefined && RTL.test(first);
 }
 
+/** Which way its words follow each other when the reader asks for `rtl`. Words
+ *  that have no letters going that way keep their own, or only their commas
+ *  and quotation marks would move, to the wrong end. */
+export function flowOf(text: string, rtl: boolean): boolean {
+  const has = (text.match(/\p{L}/gu) ?? []).some((c) => RTL.test(c) === rtl);
+  return has ? rtl : !rtl;
+}
+
 type Measure = (s: string) => number;
 
 /** Words broken into lines no wider than `width`. A word that is wider by
@@ -62,7 +70,7 @@ export function wrap(text: string, width: number, measure: Measure): string[] {
   return lines;
 }
 
-/** The same number of lines, as even as they go. */
+/** The same number of lines, as even as they go without cutting a word. */
 export function balance(
   text: string,
   width: number,
@@ -70,7 +78,8 @@ export function balance(
 ): string[] {
   const best = wrap(text, width, measure);
   if (best.length < 2) return best;
-  let lo = width * 0.5;
+  const longest = Math.max(...text.split(/\s+/).map(measure));
+  let lo = Math.min(width, Math.max(width * 0.5, longest));
   let hi = width;
   let lines = best;
   for (let i = 0; i < 7; i++) {

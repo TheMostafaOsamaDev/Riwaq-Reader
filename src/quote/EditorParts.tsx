@@ -2,24 +2,20 @@
 // the layout.
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Button } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { SegRow, Slider } from "../components/SettingsSection";
 import { SwitchRow } from "../components/Switch";
-import { formatNum } from "../i18n";
 import type { MsgKey } from "../i18n";
 import { useI18n } from "../i18n/useI18n";
-import { readImageFile } from "../store/library";
-import { showNotice } from "../store/notices";
 import type { Theme } from "../styles/tokens";
+import { builtIn } from "./backgrounds";
+import { ImagePicker } from "./ImagePicker";
 import { type Assets, paint, useTiles } from "./pictures";
 import {
-  addBackground,
   optionsFor,
   type Picked,
   placeBackground,
   type QuotePrefs,
-  removeBackground,
   setQuotePrefs,
 } from "./quotePrefs";
 import { FACE } from "./text";
@@ -31,6 +27,7 @@ import {
   BOOK_SIZE,
   CREDIT_STYLES,
   DIM,
+  DIRECTIONS,
   FACES,
   type Face,
   GROUNDS,
@@ -56,8 +53,8 @@ export interface PartProps {
   picked: Picked;
   /** Both of those together: what is drawn. */
   options: QuoteOptions;
-  /** The saved background shown, or the one that would be. */
-  background: string | null;
+  /** The one of the pictures shown, or the one that would be. */
+  background: string;
   pick: (p: Picked) => void;
   choose: (background: string) => void;
 }
@@ -290,67 +287,12 @@ function Swatches({ assets, options, pick }: PartProps) {
   );
 }
 
-/** The reader's own pictures, and a button for another. */
-function Images({ prefs, background, choose }: PartProps) {
-  const { tr, locale } = useI18n();
-  const tiles = useTiles(prefs.images);
-  const [adding, setAdding] = useState(false);
-  const add = async () => {
-    setAdding(true);
-    try {
-      const picture = await readImageFile();
-      if (!picture) return;
-      const name = await addBackground(picture.bytes);
-      if (name) choose(name);
-      else showNotice({ tone: "error", title: tr("quote.badImage") });
-    } catch (e) {
-      console.error("[quotes] could not add a background:", e);
-      showNotice({ tone: "error", title: tr("quote.addError") });
-    } finally {
-      setAdding(false);
-    }
-  };
-  return (
-    <div className="q-images">
-      <button
-        type="button"
-        className="q-add"
-        aria-label={tr("quote.addImage")}
-        title={tr("quote.addImage")}
-        disabled={adding}
-        onClick={() => void add()}
-      >
-        <Icon name="plus" size={20} />
-      </button>
-      {prefs.images.map((name, i) => (
-        <button
-          key={name}
-          type="button"
-          className="q-ring"
-          aria-label={tr("quote.myImage", { n: formatNum(i + 1, locale) })}
-          aria-pressed={name === background}
-          onClick={() => choose(name)}
-          style={
-            tiles[name] ? { backgroundImage: `url(${tiles[name]})` } : undefined
-          }
-        >
-          {name === prefs.always && (
-            <span className="q-pin">
-              <Icon name="check" size={12} />
-            </span>
-          )}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export function BackgroundPart(p: PartProps) {
   const { tr } = useI18n();
-  const { theme, options: o, prefs, background, pick, choose } = p;
-  const mine = o.ground === "image";
-  /** One of their own is what is shown. */
-  const own = mine ? background : null;
+  const { theme, options: o, prefs, background, pick } = p;
+  const [picking, setPicking] = useState(false);
+  const pictured = o.ground === "image";
+  const tile = useTiles(pictured ? [background] : [])[background];
   return (
     <>
       <Choice
@@ -359,23 +301,39 @@ export function BackgroundPart(p: PartProps) {
         names="quote.ground"
         all={GROUNDS}
         value={o.ground}
-        onChange={(ground) => pick({ ground })}
+        onChange={(ground) => {
+          pick({ ground });
+          if (ground === "image") setPicking(true);
+        }}
       />
+      {picking && <ImagePicker {...p} onClose={() => setPicking(false)} />}
       {o.ground === "tone" && <Swatches {...p} />}
-      {mine && <Images {...p} />}
-      {mine && !own && <p className="q-hint">{tr("quote.noImage")}</p>}
-      {own && (
-        <SwitchRow
-          theme={theme}
-          label={tr("quote.always")}
-          hint={tr("quote.alwaysHint")}
-          on={prefs.always === own}
-          onChange={(on) => {
-            // Turned off, this quote keeps it all the same.
-            choose(own);
-            setQuotePrefs({ always: on ? own : null });
-          }}
-        />
+      {pictured && (
+        <>
+          <button
+            type="button"
+            className="q-current"
+            onClick={() => setPicking(true)}
+          >
+            <span
+              className="q-tile"
+              style={tile ? { backgroundImage: `url(${tile})` } : undefined}
+            />
+            <span>{tr("quote.chooseImage")}</span>
+            <Icon name="image" size={18} />
+          </button>
+          <SwitchRow
+            theme={theme}
+            label={tr("quote.always")}
+            hint={tr("quote.alwaysHint")}
+            on={prefs.always === background}
+            onChange={(on) => {
+              // Turned off, this quote keeps it all the same.
+              p.choose(background);
+              setQuotePrefs({ always: on ? background : null });
+            }}
+          />
+        </>
       )}
       {o.ground !== "tone" && (
         <>
@@ -385,24 +343,28 @@ export function BackgroundPart(p: PartProps) {
             range={PART}
             value={o.blur}
             onChange={(blur) =>
-              setQuotePrefs(own ? { blur } : { coverBlur: blur })
+              setQuotePrefs(pictured ? { blur } : { coverBlur: blur })
             }
           />
           <Range
             theme={theme}
-            label="quote.dim"
+            label={
+              pictured && builtIn(background)?.pale
+                ? "quote.lighten"
+                : "quote.dim"
+            }
             range={DIM}
             value={o.dim}
             onChange={(dim) => setQuotePrefs({ dim })}
           />
-          {own && (
+          {pictured && (
             <>
               <Range
                 theme={theme}
                 label="quote.zoom"
                 range={ZOOM}
                 value={o.zoom}
-                onChange={(zoom) => placeBackground(own, { zoom })}
+                onChange={(zoom) => placeBackground(background, { zoom })}
               />
               <p className="q-hint">
                 {tr(p.phone ? "quote.movePhone" : "quote.move")}
@@ -416,22 +378,6 @@ export function BackgroundPart(p: PartProps) {
             onChange={(mono) => setQuotePrefs({ mono })}
           />
         </>
-      )}
-      {own && (
-        <Button
-          theme={theme}
-          variant="ghost"
-          leadingIcon={<Icon name="trash" size={15} />}
-          onClick={() => {
-            pick({ ground: "image" });
-            void removeBackground(own).catch((e) =>
-              console.error("[quotes] could not remove a background:", e),
-            );
-          }}
-          style={{ alignSelf: "flex-start", paddingInline: 0 }}
-        >
-          {tr("quote.removeImage")}
-        </Button>
       )}
     </>
   );
@@ -487,6 +433,7 @@ export function FontPart({ theme, options: o, pick }: PartProps) {
 // ── layout ────────────────────────────────────────────────────────────────
 
 export function LayoutPart({ theme, options: o, pick }: PartProps) {
+  const { tr } = useI18n();
   return (
     <>
       <Choice
@@ -505,6 +452,24 @@ export function LayoutPart({ theme, options: o, pick }: PartProps) {
         value={o.align}
         onChange={(align) => pick({ align })}
       />
+      <div className="q-named">
+        <span>{tr("quote.direction")}</span>
+        <Choice
+          theme={theme}
+          label="quote.direction"
+          names="quote.direction"
+          all={DIRECTIONS}
+          value={o.direction}
+          // Words in the middle look the same either way.
+          onChange={(direction) =>
+            pick(
+              direction === "auto"
+                ? { direction }
+                : { direction, align: "start" },
+            )
+          }
+        />
+      </div>
       <Toggle
         theme={theme}
         label="quote.label"

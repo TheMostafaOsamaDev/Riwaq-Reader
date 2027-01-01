@@ -106,7 +106,7 @@ it("searches words, notes and titles, without vowel marks or case", async () => 
 });
 
 it("makes a quote image of one", async () => {
-  await click("Make a quote image");
+  await click("Create quote");
   expect(quote.state.source).toMatchObject({
     bookId: "b",
     title: "Book b",
