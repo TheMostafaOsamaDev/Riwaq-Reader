@@ -55,14 +55,22 @@ export function fieldBox(theme: Theme, invalid = false): CSSProperties {
   };
 }
 
-/** A message about something that went wrong, or needs care. */
-export function alertBox(
-  theme: Theme,
-  tone: "danger" | "warning" | "success" | "info",
-): CSSProperties {
+/** The edge of a tile in a picker. The picked one is a full pixel thicker, on
+ *  the outside so nothing in it moves; with `PickedMark` it does not go by
+ *  colour alone. */
+export function tileEdge(theme: Theme, on: boolean): CSSProperties {
   return {
-    background: `linear-gradient(${theme[`${tone}Soft`]}, ${theme[`${tone}Soft`]}), ${theme.raised}`,
-    border: `0.5px solid ${theme[tone]}`,
+    position: "relative",
+    border: `1px solid ${on ? theme.ink : theme.control}`,
+    boxShadow: on ? `0 0 0 1px ${theme.ink}` : undefined,
+  };
+}
+
+/** A message about something that went wrong. */
+export function alertBox(theme: Theme): CSSProperties {
+  return {
+    background: `linear-gradient(${theme.dangerSoft}, ${theme.dangerSoft}), ${theme.raised}`,
+    border: `0.5px solid ${theme.danger}`,
     color: theme.ink,
   };
 }

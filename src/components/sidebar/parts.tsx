@@ -2,7 +2,12 @@
 
 import { type CSSProperties, useEffect, useState } from "react";
 import { EASE } from "../../styles/motion";
-import { readable, type Theme, withAlpha } from "../../styles/tokens";
+import {
+  contrastRatio,
+  readable,
+  type Theme,
+  withAlpha,
+} from "../../styles/tokens";
 import { Icon, type IconProps } from "../Icon";
 import { SIDEBAR_ROW_INSET } from "../sidebarFrame";
 import "./sidebar.css";
@@ -28,7 +33,12 @@ export function sidebarVars(theme: Theme): CSSProperties {
     "--sb-hover": theme.hover,
     "--sb-danger": theme.danger,
     // The same red against the solid bar, which is the theme turned over.
-    "--sb-danger-on": readable(theme.danger, theme.ink, theme.bg),
+    "--sb-danger-on": readable(
+      theme.danger,
+      theme.ink,
+      theme.bg,
+      contrastRatio(theme.muted, theme.bg) >= 7 ? 7 : undefined,
+    ),
     "--sb-on-hover": withAlpha(theme.paper, 0.08),
     "--sb-on-rule": withAlpha(theme.paper, 0.28),
     "--sb-on-fill": withAlpha(theme.paper, 0.2),

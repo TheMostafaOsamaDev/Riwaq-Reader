@@ -174,10 +174,10 @@ export const ChapterRow = memo(function ChapterRow({
           paddingBlock: 13,
           paddingInlineStart: 26,
           paddingInlineEnd: 14,
-          // Dim read chapters so the list reads "checked off" without hiding
-          // anything.
-          color: read ? theme.muted : theme.ink,
-          opacity: openBlocked ? 0.5 : read ? 0.72 : 1,
+          // Read chapters are quiet and carry a tick, so the list reads
+          // "checked off" and every title stays readable.
+          color: read && !selected ? theme.muted : theme.ink,
+          opacity: openBlocked ? 0.5 : 1,
           cursor: openBlocked ? "not-allowed" : "pointer",
           fontFamily: "inherit",
           fontSize: 12.5,
@@ -224,7 +224,7 @@ export const ChapterRow = memo(function ChapterRow({
         <span
           style={{
             fontSize: 11,
-            color: theme.muted,
+            color: selected ? theme.ink : theme.muted,
             minWidth: 28,
             flexShrink: 0,
             fontVariantNumeric: "tabular-nums",
@@ -233,6 +233,13 @@ export const ChapterRow = memo(function ChapterRow({
           {chapter.id}
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>{chapter.title}</span>
+        {read && (
+          <Icon
+            name="check"
+            size={13}
+            style={{ flexShrink: 0, alignSelf: "center" }}
+          />
+        )}
       </button>
       {libraryEntryId && !selecting && (
         <ChapterDownloadButton
@@ -348,7 +355,7 @@ export function ChapterDownloadButton({
   const showTrash = downloaded && (armed || isTouch);
 
   // Resting state precedence:
-  //   downloaded (persisted)  → check icon, dim (trash armed on hover/focus/touch)
+  //   downloaded (persisted)  → SD card icon (trash armed on hover/focus/touch)
   //   queued                  → clock icon
   //   running                 → spinning download icon + progress %
   //   error (recent)          → info icon, warning color
@@ -420,7 +427,7 @@ export function ChapterDownloadButton({
           alignItems: "center",
           gap: 4,
           color: showTrash || status === "error" ? theme.danger : theme.muted,
-          opacity: blocked ? 0.45 : downloaded && !showTrash ? 0.55 : 1,
+          opacity: blocked ? 0.45 : 1,
           flexShrink: 0,
         }}
       >

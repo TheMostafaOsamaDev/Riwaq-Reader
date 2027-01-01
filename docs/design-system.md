@@ -21,12 +21,12 @@ The colours are in `src/styles/palettes.ts`, one complete list per theme.
 | `chrome`, `chromeHover`, `chromeInk`, `chromeGlass` | Bars, side panels, filled controls |
 | `raised` | Cards, menus and dialogs |
 | `field`, `control`, `placeholder` | Inside a text field, its edge, its hint. `control` is also the edge of a checkbox or a switch |
-| `ink`, `muted`, `disabled` | Main text, quiet text, and what can't be used now |
+| `ink`, `muted`, `disabled` | Main text, quiet text, and a mark that is off. A control that can't be used is dimmed as a whole instead |
 | `rule`, `ruleStrong` | Hairlines. Too faint to be the only sign of a control |
-| `hover`, `pressed` | A wash over a row that has no fill |
+| `hover`, `pressed` | A wash over a row that has no fill, and a stronger one for an empty cell |
 | `focus` | The keyboard focus ring |
 | `accent`, `accentText`, `onAccent` | Copper as a fill or a mark, as text, and the text on it |
-| `success`, `warning`, `danger`, `info`, each with `...Soft` | States, and the wash behind a message |
+| `success`, `warning`, `danger`, `info` | States. `dangerSoft` and `warningSoft` are the wash behind a message |
 | `scrim`, `shadow` | Behind a dialog, under what floats |
 
 Three surfaces sit on each other: the page, then `chrome`, then `raised`.

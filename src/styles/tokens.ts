@@ -90,10 +90,8 @@ export interface Theme extends Palette {
   /** A wash of the accent, behind something selected. */
   accentSoft: string;
   /** Washes of the state colours, behind a message in that colour. */
-  successSoft: string;
   warningSoft: string;
   dangerSoft: string;
-  infoSoft: string;
 }
 
 /** How strong a theme's lines and washes are. A black page has nothing darker
@@ -140,10 +138,8 @@ export function buildTheme(p: Palette): Theme {
     hover: withAlpha(p.ink, k.hover),
     pressed: withAlpha(p.ink, k.pressed),
     accentSoft: withAlpha(p.accent, k.soft),
-    successSoft: withAlpha(p.success, k.soft),
     warningSoft: withAlpha(p.warning, k.soft),
     dangerSoft: withAlpha(p.danger, k.soft),
-    infoSoft: withAlpha(p.info, k.soft),
   };
 }
 
@@ -216,6 +212,7 @@ export function themeScope(theme: Theme): CSSProperties {
     "--selection": theme.selection,
     "--handle": theme.link,
     "--focus": theme.focus,
+    "--danger": theme.danger,
     "--field": theme.field,
     "--field-ink": theme.ink,
     "--shadow": theme.shadow,
@@ -399,7 +396,7 @@ export const TEXT_COLORS: Record<
   light: [
     { id: "default", hex: null },
     { id: "soft", hex: "#4a4238" },
-    { id: "graphite", hex: "#2e3338" },
+    { id: "graphite", hex: "#43525f" },
     { id: "navy", hex: "#1f3a5f" },
     { id: "brown", hex: "#5b3a1e" },
   ],
@@ -424,7 +421,7 @@ export const TEXT_COLORS: Record<
     { id: "sage", hex: "#9fc0a0" },
     { id: "amber", hex: "#d5a357" },
     { id: "coral", hex: "#ff8a75" },
-    { id: "moon", hex: "#c8ccd2" },
+    { id: "moon", hex: "#e2e4e8" },
   ],
 };
 
@@ -798,9 +795,14 @@ function overlay(tint: string, base: string): string {
 const READABLE = 4.6;
 
 /** `color`, moved toward `ink` only as far as it takes to read on `on`. */
-export function readable(color: string, on: string, ink: string): string {
+export function readable(
+  color: string,
+  on: string,
+  ink: string,
+  min = READABLE,
+): string {
   let c = color;
-  for (let k = 0.1; contrastRatio(c, on) < READABLE && k <= 1; k += 0.1) {
+  for (let k = 0.1; contrastRatio(c, on) < min && k <= 1; k += 0.1) {
     c = mixHex(color, ink, 1 - k);
   }
   return c;
@@ -836,19 +838,19 @@ export function withAlpha(hex: string, alpha: number): string {
  *
  *  For hairlines that have to hold contrast over a fill we do not
  *  control — the edge of a highlight swatch, say. `rule` and
- *  `ruleStrong` are fixed at 0.10-0.22, which measures under 3:1
- *  against the palest swatches on the pale themes; 0.38 clears it on
- *  all four. Returns the ink untouched if it is not a plain hex. */
+ *  `ruleStrong` are too faint for that outside High Contrast; 0.38
+ *  clears 3:1 against the palest swatches. Returns the ink untouched if it is not a plain hex. */
 export function inkAlpha(theme: Theme, alpha: number): string {
   return withAlpha(theme.ink, alpha);
 }
 
 /** The fill of a selected segment sitting in a tinted track — a segmented
  *  control's thumb. It has to read as raised ABOVE the track in every theme:
- *  on the pale ones the lightest surface does that, on the dark ones it takes
- *  a step more, since the track is lit by its tint. */
+ *  on the pale ones the lightest surface does that, on the dark ones it is the
+ *  track's own tint (`hover`) twice over, since black has further to climb. */
 export function raisedSurface(theme: Theme): string {
-  return luminance(theme.bg) < 0.18 ? theme.chromeHover : theme.raised;
+  if (luminance(theme.bg) >= 0.18) return theme.raised;
+  return overlay(theme.hover, overlay(theme.hover, theme.bg));
 }
 
 export interface ReadingSurfaces {

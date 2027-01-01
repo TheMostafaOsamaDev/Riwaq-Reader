@@ -8,49 +8,56 @@ import { describe, expect, it } from "vitest";
  * wrong in some other. Colours come from the theme (styles/tokens.ts); this
  * fails when one is typed in anywhere else.
  *
- * What is allowed is below, with why. Add a file only for a colour that really
- * is the same in every theme, and say so.
+ * What is allowed is below: how many lines of a file hold a colour, and why.
+ * Raise a number only for a colour that really is the same in every theme.
  */
-const ALLOWED: Record<string, string> = {
+const ALLOWED: Record<string, [lines: number, why: string]> = {
   // Where colours are defined.
-  "styles/palettes.ts": "the palettes",
-  "styles/tokens.ts": "highlight and book-text colours",
+  "styles/palettes.ts": [550, "the palettes"],
+  "styles/tokens.ts": [42, "highlight and book-text colours"],
   // On a picture, which looks the same in every theme.
-  "components/BookCover.tsx": "drawn covers and badges on covers",
-  "components/Button.tsx": "the variants for buttons on a picture",
-  "components/ContextMenu.tsx": "a cover's shadow",
-  "components/Hero.tsx": "text and shade on the hero's picture",
-  "components/HeroStyleField.tsx": "a small picture of that hero",
-  "components/Lightbox.tsx": "the picture viewer, always black",
-  "components/NovelCard.tsx": "a badge on a cover",
-  "components/SearchOverlay.tsx": "a cover's shadow",
-  "components/ShelvesPage.tsx": "a badge on a cover",
-  "components/SourceBadge.tsx": "a badge on a cover",
-  "components/SourceIcon.tsx": "white behind a website's own icon",
-  "components/library/HeroContinueCard.tsx": "text on a blurred cover",
-  "components/library/LibraryCard.tsx": "a badge on a cover",
-  "components/novel/NovelHero.tsx": "text on a blurred cover",
-  "components/profile/parts.tsx": "the five profile cover patterns",
-  "components/profile/profile.css": "a button on the profile cover",
-  "profile/profileStore.ts": "white under a see-through picture",
+  "components/BookCover.tsx": [6, "drawn covers and badges on covers"],
+  "components/Button.tsx": [13, "the variants for buttons on a picture"],
+  "components/ContextMenu.tsx": [1, "a cover's shadow"],
+  "components/Hero.tsx": [5, "text and shade on the hero's picture"],
+  "components/HeroStyleField.tsx": [7, "a small picture of that hero"],
+  "components/Lightbox.tsx": [6, "the picture viewer, always black"],
+  "components/NovelCard.tsx": [2, "a badge on a cover"],
+  "components/SearchOverlay.tsx": [1, "a cover's shadow"],
+  "components/ShelvesPage.tsx": [2, "a badge on a cover"],
+  "components/SourceBadge.tsx": [6, "a badge on a cover"],
+  "components/SourceIcon.tsx": [1, "white behind a website's own icon"],
+  "components/library/HeroContinueCard.tsx": [4, "text on a blurred cover"],
+  "components/library/LibraryCard.tsx": [2, "a badge on a cover"],
+  "components/novel/NovelHero.tsx": [12, "text on a blurred cover"],
+  "components/profile/parts.tsx": [4, "the five profile cover patterns"],
+  "components/profile/profile.css": [2, "a button on the profile cover"],
+  "profile/profileStore.ts": [1, "white under a see-through picture"],
   // Not the app's own colours.
-  "components/BrandMark.tsx": "the logo",
-  "reader/fixed/DocxPageSource.ts": "a document's paper before a theme is set",
-  "reader/fixed/FixedPageReader.tsx": "a PDF's own black ink",
-  "reader/fixed/FixedPageViewer.tsx": "a PDF's white sheet",
+  "components/BrandMark.tsx": [2, "the logo"],
+  "reader/fixed/DocxPageSource.ts": [
+    1,
+    "a document's paper before a theme is set",
+  ],
+  "reader/fixed/FixedPageReader.tsx": [1, "a PDF's own black ink"],
+  "reader/fixed/FixedPageViewer.tsx": [3, "a PDF's white sheet"],
   // Masks: only how opaque the colour is counts.
-  "components/HighlightColorRail.tsx": "a mask",
-  "components/PageSwap.tsx": "a black cover while a page is swapped",
+  "components/HighlightColorRail.tsx": [2, "a mask"],
+  "components/PageSwap.tsx": [1, "a black cover while a page is swapped"],
   // Drawn when there may be no theme.
-  "components/AppErrorBoundary.tsx": "the crash screen",
-  "components/ReaderDiagnostics.tsx": "a developer panel",
-  "components/ReaderLogMarker.tsx": "a developer panel",
-  "styles/global.css": "fallbacks before a theme is set",
+  "components/AppErrorBoundary.tsx": [7, "the crash screen"],
+  "components/ReaderDiagnostics.tsx": [3, "a developer panel"],
+  "components/ReaderLogMarker.tsx": [2, "a developer panel"],
+  "styles/global.css": [11, "fallbacks before a theme is set"],
 };
 
 const SRC = fileURLToPath(new URL("..", import.meta.url));
-const COLOR =
-  /#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|\b(?:rgba?|hsla?|oklch|color-mix)\(/i;
+const NAMES =
+  "white|black|red|green|blue|yellow|orange|purple|pink|brown|gr[ae]y|silver|gold|crimson|tomato|navy|teal|maroon|olive|lime|aqua|cyan|magenta|beige|ivory|tan|coral|salmon|firebrick|(?:light|dark|dim|slate)gr[ae]y|darkred|orangered";
+const COLOR = new RegExp(
+  `#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\\b|\\b(?:rgba?|hsla?|oklch|color-mix)\\(|(?<![a-z_])(?:color|background|border|fill|stroke|(?:box|text)-?shadow)\\w*["']?\\s*[:=]\\s*[^;]*["'\\s](?:${NAMES})\\b(?!-)`,
+  "i",
+);
 
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -82,17 +89,31 @@ for (const path of files(SRC)) {
 
 describe("hardcoded colours", () => {
   it("are only where they are the same in every theme", () => {
-    const bad = [...found].flatMap(([f, at]) => (f in ALLOWED ? [] : at));
+    const bad = [...found].flatMap(([f, at]) =>
+      at.length === ALLOWED[f]?.[0] ? [] : at,
+    );
     expect(
       bad,
       "Use a colour from `theme`. If it really is the same in every theme, " +
-        "add the file to ALLOWED in hardcodedColors.test.ts with the reason.",
+        "correct the file's line count in ALLOWED (hardcodedColors.test.ts).",
     ).toEqual([]);
   });
 
   it("the list of exceptions has nothing left over", () => {
     expect(Object.keys(ALLOWED).filter((f) => !found.has(f))).toEqual([]);
   });
+
+  it.each([
+    'background: "#ff000080"',
+    'color: "#f00a"',
+    'color: on ? "white" : theme.ink',
+    "  color: crimson;",
+  ])("notices %s", (line) => expect(line).toMatch(COLOR));
+
+  it.each(['icon: "red"', "// see #1234", "textColor.navy"])(
+    "leaves %s alone",
+    (line) => expect(bare(line)).not.toMatch(COLOR),
+  );
 
   it("no color-mix() or oklch(): Android 7 and macOS 11 can't draw them", () => {
     const at = [...found.values()].flat();

@@ -500,7 +500,7 @@ function SectionsList({ theme, state, onOpenNovel }: SectionsListProps) {
       <div
         style={{
           padding: 24,
-          ...alertBox(theme, "danger"),
+          ...alertBox(theme),
           borderRadius: 10,
           fontSize: 13,
           lineHeight: 1.5,
@@ -658,7 +658,7 @@ function SearchResults({
         <div
           style={{
             padding: 24,
-            ...alertBox(theme, "danger"),
+            ...alertBox(theme),
             borderRadius: 10,
             fontSize: 13,
           }}
@@ -690,7 +690,7 @@ function SearchResults({
             <div
               style={{
                 padding: 24,
-                ...alertBox(theme, "danger"),
+                ...alertBox(theme),
                 borderRadius: 10,
                 fontSize: 13,
               }}

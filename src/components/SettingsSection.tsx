@@ -18,6 +18,7 @@ import {
 } from "react";
 import { SwitchRow } from "./Switch";
 import { Icon, type IconProps } from "./Icon";
+import { tileEdge } from "../styles/surfaces";
 import { FontSelect } from "./FontSelect";
 import { SystemThemeGlyph } from "./SystemThemeGlyph";
 import {
@@ -609,6 +610,29 @@ export function LanguageField({
   );
 }
 
+/** The tick in the corner of the picked tile. */
+function PickedMark({ theme }: { theme: Theme }) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        position: "absolute",
+        top: 4,
+        insetInlineEnd: 4,
+        width: 14,
+        height: 14,
+        borderRadius: 7,
+        display: "grid",
+        placeItems: "center",
+        background: theme.ink,
+        color: theme.bg,
+      }}
+    >
+      <Icon name="check" size={9} stroke={3} />
+    </span>
+  );
+}
+
 /** A choice as wide as the picker, under its tiles. */
 function wideTile(theme: Theme, on: boolean): CSSProperties {
   return {
@@ -619,7 +643,7 @@ function wideTile(theme: Theme, on: boolean): CSSProperties {
     gap: 10,
     padding: "10px 12px",
     borderRadius: 8,
-    border: on ? `1.5px solid ${theme.ink}` : `1px solid ${theme.control}`,
+    ...tileEdge(theme, on),
     cursor: "pointer",
     fontFamily: FONT_STACKS.sans,
     textAlign: "start",
@@ -657,10 +681,7 @@ export function ThemeField({
             onClick={() => onChange(key)}
             aria-pressed={pref === key}
             style={{
-              border:
-                pref === key
-                  ? `1.5px solid ${theme.ink}`
-                  : `1px solid ${theme.control}`,
+              ...tileEdge(theme, pref === key),
               background: THEMES[key].bg,
               color: THEMES[key].ink,
               borderRadius: 8,
@@ -693,6 +714,7 @@ export function ThemeField({
             >
               {tr(`settings.theme.${key}` as MsgKey)}
             </span>
+            {pref === key && <PickedMark theme={theme} />}
           </button>
         ))}
       </div>
@@ -716,6 +738,7 @@ export function ThemeField({
             {tr("settings.theme.contrastHint")}
           </span>
         </span>
+        {pref === "contrast" && <PickedMark theme={theme} />}
       </button>
       <button
         onClick={() => onChange("system")}
@@ -735,6 +758,7 @@ export function ThemeField({
             {tr("settings.theme.systemHint")}
           </span>
         </span>
+        {pref === "system" && <PickedMark theme={theme} />}
       </button>
     </Field>
   );
@@ -803,9 +827,7 @@ export function ReaderThemeField({
               aria-pressed={on}
               style={{
                 minHeight: TOUCH_TARGET_MIN,
-                border: on
-                  ? `1.5px solid ${theme.ink}`
-                  : `1px solid ${theme.control}`,
+                ...tileEdge(theme, on),
                 background: on ? theme.hover : "transparent",
                 color: theme.ink,
                 borderRadius: 8,
@@ -844,9 +866,7 @@ export function ReaderThemeField({
                 aria-pressed={on}
                 aria-label={name}
                 style={{
-                  border: on
-                    ? `1.5px solid ${theme.ink}`
-                    : `1px solid ${theme.control}`,
+                  ...tileEdge(theme, on),
                   background: rt.paper,
                   color: rt.ink,
                   borderRadius: 8,
@@ -918,6 +938,7 @@ export function ReaderThemeField({
                     </span>
                   )}
                 </span>
+                {on && <PickedMark theme={theme} />}
               </button>
             );
           })}
@@ -979,9 +1000,7 @@ export function TextColorField({
               aria-label={name}
               style={{
                 minHeight: TOUCH_TARGET_MIN,
-                border: on
-                  ? `1.5px solid ${theme.ink}`
-                  : `1px solid ${theme.control}`,
+                ...tileEdge(theme, on),
                 background: page,
                 borderRadius: 8,
                 padding: "10px 0 7px",
@@ -1018,6 +1037,7 @@ export function TextColorField({
               >
                 {name}
               </span>
+              {on && <PickedMark theme={theme} />}
             </button>
           );
         })}

@@ -155,7 +155,7 @@ const ShelfRow = forwardRef<
           height: 18,
           borderRadius: 5,
           flexShrink: 0,
-          border: `1.5px solid ${checked ? theme.ink : theme.rule}`,
+          border: `1.5px solid ${checked ? theme.ink : theme.control}`,
           background: checked ? theme.ink : "transparent",
           display: "flex",
           alignItems: "center",

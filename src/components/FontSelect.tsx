@@ -302,11 +302,8 @@ export function FontSelect({
             top: "calc(100% + 6px)",
             maxHeight: 300,
             zIndex: Z.floating,
-            // `chrome`, not `paper`: on the dark themes paper IS bg (#1a1614,
-            // and #000 on OLED), so a paper popover over the sheet had no
-            // separation at all. chrome sits a step lighter there and a step
-            // darker on the light themes — either way it reads as its own
-            // surface.
+            // `raised`, not `paper`: on the dark themes paper IS the page,
+            // so a paper popover would have no separation at all.
             background: theme.raised,
             border: `1px solid ${theme.rule}`,
             borderRadius: 12,

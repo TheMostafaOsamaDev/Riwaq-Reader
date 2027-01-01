@@ -202,7 +202,7 @@ export function SaveAsOfflineBookDialog({
           <div
             style={{
               padding: 16,
-              ...alertBox(theme, "danger"),
+              ...alertBox(theme),
               borderRadius: 10,
               fontSize: 13,
               lineHeight: 1.5,

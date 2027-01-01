@@ -1,23 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { ar } from "../i18n/ar";
+import { en } from "../i18n/en";
 import { READER_CATEGORY_ORDER, READER_THEMES } from "./readerThemes";
 import {
   contrastRatio,
   onCard,
   onPanel,
+  raisedSurface,
   THEMES,
   type Theme,
   themeScope,
 } from "./tokens";
 
 /**
- * Every pair of colours the app draws one on the other, measured in every
+ * The pairs of colours the app draws one on the other, measured in every
  * theme. A new theme, or a new colour, that can't be read fails here instead
  * of on somebody's phone.
  *
  * 4.5 is WCAG AA for text; 3 is its floor for what isn't text but has to be
- * found: a field's edge, a focus ring, an icon. Main text is held to 7.
+ * found: a field's edge, a focus ring, an icon. Main text is held to 7, and so
+ * is every text in High Contrast.
  */
 const PAIRS: [what: string, fg: keyof Theme, on: string[], min: number][] = [
   ["main text on the page", "ink", ["bg", "paper"], 7],
@@ -27,7 +31,13 @@ const PAIRS: [what: string, fg: keyof Theme, on: string[], min: number][] = [
   [
     "quiet text on a hovered row",
     "muted",
-    ["bg+hover", "chrome+hover", "raised+hover"],
+    ["bg+hover", "chrome+hover", "raised+hover", "chromeHover"],
+    4.5,
+  ],
+  [
+    "a picked row",
+    "ink",
+    ["bg+accentSoft", "chrome+accentSoft", "raised+accentSoft", "chromeHover"],
     4.5,
   ],
   ["placeholder", "placeholder", ["field"], 4.5],
@@ -38,14 +48,14 @@ const PAIRS: [what: string, fg: keyof Theme, on: string[], min: number][] = [
   [
     "accent text on the current row",
     "accentText",
-    ["bg+hover", "chrome+hover", "raised+hover"],
+    ["bg+hover", "chrome+hover", "raised+hover", "chromeHover"],
     4.5,
   ],
-  ["on accent", "onAccent", ["accent", "accentHover", "accentPressed"], 4.5],
-  ["success", "success", ["bg", "chrome", "raised", "raised+successSoft"], 4.5],
+  ["on accent", "onAccent", ["accent"], 4.5],
+  ["success", "success", ["bg", "chrome", "raised", "raised+hover"], 4.5],
   ["warning", "warning", ["bg", "chrome", "raised", "raised+warningSoft"], 4.5],
   ["danger", "danger", ["bg", "chrome", "raised", "raised+dangerSoft"], 4.5],
-  ["info", "info", ["bg", "chrome", "raised", "raised+infoSoft"], 4.5],
+  ["info", "info", ["bg", "chrome", "raised", "raised+hover"], 4.5],
   ["link", "link", ["paper"], 4.5],
   ["selected text", "ink", ["paper+selection"], 4.5],
   // A solid ink button, and its label in whatever it lies on.
@@ -80,14 +90,17 @@ const ALL: [string, Theme][] = [
   ),
 ];
 
-describe.each(ALL)("%s", (_name, theme) => {
+describe.each(ALL)("%s", (themeName, theme) => {
   it.each([
     ["on the page", theme],
     ["on a panel or a sheet", onPanel(theme)],
     ["in a dialog or a card", onCard(theme)],
   ])("%s, everything can be read", (_where, t) => {
     const bad: string[] = [];
-    for (const [what, fg, grounds, min] of PAIRS) {
+    const strict =
+      themeName === "contrast" || themeName === "book light/contrast";
+    for (const [what, fg, grounds, floor] of PAIRS) {
+      const min = strict && floor === 4.5 ? 7 : floor;
       for (const g of grounds) {
         const [base, tint] = g.split("+") as (keyof Theme)[];
         const on = tint ? over(t[tint], t[base]) : t[base];
@@ -96,6 +109,14 @@ describe.each(ALL)("%s", (_name, theme) => {
       }
     }
     expect(bad).toEqual([]);
+  });
+
+  it("the picked tab of a switch stands out from its track", () => {
+    for (const t of [theme, onPanel(theme), onCard(theme)]) {
+      const track = over(t.hover, t.bg);
+      expect(contrastRatio(raisedSurface(t), track)).toBeGreaterThan(1.1);
+      expect(contrastRatio(t.ink, raisedSurface(t))).toBeGreaterThan(4.5);
+    }
   });
 
   it("tells the browser which kind of theme it is", () => {
@@ -125,13 +146,39 @@ describe("Android's launch screen", () => {
       "utf8",
     );
 
-  it("has a style for every background the app starts on", () => {
-    // The app hands Android its background; one with no style there opens on
-    // the wrong colour (MainActivity.kt, splashTheme).
-    const kt = read("java/com/riwaq/reader/MainActivity.kt").toLowerCase();
-    for (const [key, t] of Object.entries(THEMES)) {
-      if (key === "sepia") continue; // the default there
-      expect(kt, key).toContain(`0x${t.bg.slice(1)} ->`);
-    }
+  // MainActivity.kt picks a style by the app's background, and the style in
+  // themes.xml has to be that same colour.
+  const kt = read("java/com/riwaq/reader/MainActivity.kt").toLowerCase();
+  const xml = read("res/values-v31/themes.xml").toLowerCase();
+  const styleColor = (style: string) =>
+    xml.match(
+      new RegExp(
+        `name="theme\\.riwaq\\.splash\\.${style}"[^>]*>\\s*<item name="android:windowsplashscreenbackground">(#[0-9a-f]{6})<`,
+      ),
+    )?.[1];
+
+  it.each(Object.entries(THEMES))("%s opens on its own colour", (key, t) => {
+    expect(styleColor(key)).toBe(t.bg);
+    // Sepia is what it falls back to.
+    if (key !== "sepia") expect(kt).toContain(`0x${t.bg.slice(1)} ->`);
+  });
+
+  it("a fresh install opens on sepia", () => {
+    expect(read("res/values/colors.xml").toLowerCase()).toContain(
+      `"riwaq_launch_bg">${THEMES.sepia.bg}<`,
+    );
+  });
+});
+
+describe("theme names", () => {
+  it("every theme has one in English and Arabic", () => {
+    const keys = [
+      ...Object.keys(THEMES).map((k) => `settings.theme.${k}`),
+      ...READER_CATEGORY_ORDER.flatMap((cat) =>
+        Object.keys(READER_THEMES[cat].themes).map((id) => `readerTheme.${id}`),
+      ),
+    ];
+    for (const table of [en, ar] as Record<string, string>[])
+      expect(keys.filter((k) => !table[k])).toEqual([]);
   });
 });

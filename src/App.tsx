@@ -1427,7 +1427,7 @@ function App() {
               transform: "translateX(-50%)",
               zIndex: Z.hint,
               padding: "10px 16px",
-              ...alertBox(theme, "danger"),
+              ...alertBox(theme),
               borderRadius: 8,
               fontSize: 12,
               fontFamily: FONT_STACKS.sans,

@@ -14,7 +14,7 @@ export function ErrorBanner({
     <div
       style={{
         padding: "10px 14px",
-        ...alertBox(theme, "danger"),
+        ...alertBox(theme),
         borderRadius: 8,
         color: theme.ink,
         fontSize: 12,

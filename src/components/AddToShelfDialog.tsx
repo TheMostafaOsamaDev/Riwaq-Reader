@@ -359,7 +359,7 @@ function BookRow({
             height: 20,
             borderRadius: "50%",
             flexShrink: 0,
-            border: `1.5px solid ${selected ? theme.ink : theme.rule}`,
+            border: `1.5px solid ${selected ? theme.ink : theme.control}`,
             background: selected ? theme.ink : "transparent",
             display: "flex",
             alignItems: "center",

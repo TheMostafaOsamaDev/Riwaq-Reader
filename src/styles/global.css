@@ -287,7 +287,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   background: var(--boot-bg, #f4ecd8);
-  color: var(--boot-ink, #3a2f1f);
+  color: var(--boot-ink, #382b1c);
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
@@ -359,13 +359,17 @@ input:-webkit-autofill:focus {
   border-color: var(--focus) !important;
   box-shadow: 0 0 0 1px var(--focus);
 }
+.riwaq-field[aria-invalid="true"]:focus {
+  border-color: var(--danger) !important;
+  box-shadow: 0 0 0 1px var(--danger);
+}
 input.riwaq-field:focus-visible,
 textarea.riwaq-field:focus-visible,
 .riwaq-field input:focus-visible {
   outline: none;
 }
 
-/* Selected text: each theme's own wash of the accent, so the words on it stay
+/* Selected text: each theme's own colour (palettes.ts, `selection`), so the words on it stay
    readable (the pair is measured in palettes.test.ts). */
 ::selection {
   background: var(--selection);

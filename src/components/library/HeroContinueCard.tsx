@@ -25,7 +25,7 @@ import { Icon } from "../Icon";
 import { useLongPress } from "../../hooks/useLongPress";
 import type { BookIndexEntry } from "../../store/library";
 import { paletteForId } from "../../store/palette";
-import { titleFontFor, type Theme } from "../../styles/tokens";
+import { inkAlpha, titleFontFor, type Theme } from "../../styles/tokens";
 import type { HeroStyle } from "../../types/reader";
 import { formatNum } from "../../i18n";
 import { useI18n } from "../../i18n/useI18n";
@@ -435,6 +435,7 @@ function RefinedCard({
           padding: 14,
           borderRadius: 16,
           background: theme.raised,
+          boxShadow: `inset 0 0 0 1px ${theme.rule}`,
           display: "flex",
           flexDirection: "column",
           gap: 14,
@@ -723,7 +724,7 @@ function Ruler({
                 ? theme.ink
                 : t.state === "current"
                   ? theme.accent
-                  : theme.ruleStrong,
+                  : inkAlpha(theme, 0.3),
           }}
         />
       ))}
@@ -778,6 +779,7 @@ function BookmarkCard({
           padding: 18,
           borderRadius: 16,
           background: theme.raised,
+          boxShadow: `inset 0 0 0 1px ${theme.rule}`,
           display: "flex",
           flexDirection: "column",
           gap: 16,
@@ -1146,6 +1148,7 @@ function StackCard({
           padding: 14,
           borderRadius: 16,
           background: theme.raised,
+          boxShadow: `inset 0 0 0 1px ${theme.rule}`,
           display: "flex",
           flexDirection: "column",
           gap: 14,
@@ -1205,6 +1208,7 @@ function StackCard({
           padding: 28,
           borderRadius: 16,
           background: theme.raised,
+          boxShadow: `inset 0 0 0 1px ${theme.rule}`,
           ...desktopRow(28),
           alignItems: "center",
           minWidth: 0,

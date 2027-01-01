@@ -11,7 +11,7 @@ import { DEFAULT_TWEAKS } from "../hooks/useTweaks";
  * painting the right colour on the very first frame instead of flashing the
  * sepia default and correcting after mount.
  *
- * These tests are the guard rail — change a theme colour in tokens.ts without
+ * These tests are the guard rail — change a theme colour in palettes.ts without
  * updating index.html and the launch flash comes back silently. Here it fails
  * the build instead.
  */

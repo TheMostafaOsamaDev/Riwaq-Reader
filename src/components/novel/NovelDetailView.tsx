@@ -505,7 +505,7 @@ export function NovelDetailView({
           style={{
             margin: 32,
             padding: 24,
-            ...alertBox(theme, "danger"),
+            ...alertBox(theme),
             borderRadius: 10,
             fontSize: 13,
             lineHeight: 1.5,

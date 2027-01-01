@@ -61,7 +61,7 @@ export class AppErrorBoundary extends Component<Props, State> {
           inset: 0,
           zIndex: Z.appError,
           background: "var(--boot-bg, #f4ecd8)",
-          color: "var(--boot-ink, #3a2f1f)",
+          color: "var(--boot-ink, #382b1c)",
           font: "14px/1.55 system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
           display: "flex",
           alignItems: "center",
@@ -108,7 +108,7 @@ export class AppErrorBoundary extends Component<Props, State> {
                 padding: "0 18px",
                 borderRadius: 10,
                 border: "none",
-                background: "var(--boot-ink, #3a2f1f)",
+                background: "var(--boot-ink, #382b1c)",
                 color: "var(--boot-bg, #f4ecd8)",
               }}
             >
