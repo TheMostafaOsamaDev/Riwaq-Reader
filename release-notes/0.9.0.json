@@ -21,20 +21,20 @@
         "ar": "شاهد كيف تقرأ"
       },
       "body": {
-        "en": "Your profile keeps your reading time, streaks and charts, and holds your favorites. Set a daily or yearly goal; all of it stays on your device.",
-        "ar": "يحفظ ملفك الشخصي وقت قراءتك وأيامك المتتالية ورسومها البيانية، ويجمع كتبك المفضلة. حدّد هدفًا يوميًا أو سنويًا، وكل ذلك يبقى على جهازك."
+        "en": "Your profile keeps your reading time, streaks and charts, and gathers your favorites and every highlight you have made. Set a daily or yearly goal; all of it stays on your device.",
+        "ar": "يحفظ ملفك الشخصي وقت قراءتك وأيامك المتتالية ورسومها البيانية، ويجمع كتبك المفضلة وكل تظليل أضفته. حدّد هدفًا يوميًا أو سنويًا، وكل ذلك يبقى على جهازك."
       }
     },
     {
       "kind": "new",
-      "image": "0.9.0-themes.webp",
+      "image": "0.9.0-quotes.webp",
       "title": {
-        "en": "A theme for each book",
-        "ar": "سمة لكل كتاب"
+        "en": "Turn a line into a picture",
+        "ar": "حوّل السطر إلى صورة"
       },
       "body": {
-        "en": "Read one book on warm paper and the next on black, whatever the app itself looks like. Pick the theme in the book's reading settings.",
-        "ar": "اقرأ كتابًا على ورق دافئ والذي يليه على الأسود، أيًّا كان مظهر التطبيق نفسه. اختر السمة من إعدادات القراءة داخل الكتاب."
+        "en": "Select a passage and make a picture of it to share or keep. Choose from eighteen backgrounds or use a photo of your own.",
+        "ar": "حدّد مقطعًا واصنع منه صورة تشاركها أو تحتفظ بها. اختر من ثماني عشرة خلفية، أو استخدم صورة من عندك."
       }
     },
     {
@@ -53,8 +53,18 @@
   "items": [
     {
       "kind": "new",
-      "en": "Change the colour of a highlight: tap it and pick another.",
-      "ar": "غيّر لون التظليل: انقر عليه واختر لونًا آخر."
+      "en": "Bookmark a chapter, or a page in a PDF, and come back to it from the contents.",
+      "ar": "ضع علامة على فصل، أو على صفحة في ملف PDF، وعُد إليها من الفهرس."
+    },
+    {
+      "kind": "new",
+      "en": "A theme for each book: one on warm paper, the next on black. Pick it in the book's reading settings.",
+      "ar": "سمة لكل كتاب: كتاب على ورق دافئ والذي يليه على الأسود. اخترها من إعدادات القراءة داخل الكتاب."
+    },
+    {
+      "kind": "new",
+      "en": "Change the colour of a highlight: tap it and pick another. Thanks to Ziad-Yousfi.",
+      "ar": "غيّر لون التظليل: انقر عليه واختر لونًا آخر. شكرًا للمساهم Ziad-Yousfi."
     },
     {
       "kind": "new",
@@ -70,6 +80,11 @@
       "kind": "new",
       "en": "Three styles for the phone's home bar, in Settings under Appearance.",
       "ar": "ثلاثة أنماط لشريط الصفحة الرئيسية على الهاتف، في الإعدادات تحت المظهر."
+    },
+    {
+      "kind": "improved",
+      "en": "A new panel for a selected passage: a low bar on the phone and one line on the computer, with every colour in reach.",
+      "ar": "لوحة جديدة للمقطع المحدد: شريط منخفض على الهاتف وسطر واحد على الحاسوب، وكل الألوان في متناولك."
     },
     {
       "kind": "improved",
@@ -103,6 +118,11 @@
     },
     {
       "kind": "fixed",
+      "en": "Some EPUBs opened with missing text or poems, or completely empty. They read in full now; add the book again to get the missing text.",
+      "ar": "كانت بعض ملفات EPUB تُفتح بنص أو قصائد ناقصة، أو فارغة تمامًا. صارت تُقرأ كاملة، وأضف الكتاب من جديد ليظهر ما كان ناقصًا."
+    },
+    {
+      "kind": "fixed",
       "en": "The reader, its Progress panel and the library now show the same percentage.",
       "ar": "صار القارئ ولوحة التقدّم والمكتبة تعرض النسبة نفسها."
     },
@@ -115,6 +135,11 @@
       "kind": "fixed",
       "en": "A library file that can't be read is never saved over, so a bad read can't cost you your books.",
       "ar": "لا يُستبدل ملف المكتبة أبدًا إذا تعذّرت قراءته، فلا تضيع كتبك بسبب قراءة فاشلة."
+    },
+    {
+      "kind": "fixed",
+      "en": "Long Arabic book titles are cut at their end, not their beginning, so you can tell one volume from the next.",
+      "ar": "صارت عناوين الكتب العربية الطويلة تُقصّ من نهايتها لا من بدايتها، فتميّز كل مجلد من غيره."
     }
   ]
 }

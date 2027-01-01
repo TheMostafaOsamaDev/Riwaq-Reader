@@ -26,13 +26,16 @@ YOUR READING
 * Reading time, streaks and charts, kept only on your device
 * Daily and yearly goals
 * Shelves and favorites
+* Every highlight and note from every book, in one place you can search
 
 FINDING YOUR PLACE
 
 * Contents grouped by volume, with chapter search
 * A marker for where you are, and a jump back to it
 * A scrubber across the whole book
+* Bookmarks on chapters, and on pages in a PDF
 * Highlights in eight colours, with notes, collected in one place with the chapter each came from
+* Quote pictures: turn a passage into an image to keep or share
 
 THE STORE
 
