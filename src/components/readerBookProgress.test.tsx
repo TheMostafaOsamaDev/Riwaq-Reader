@@ -125,4 +125,16 @@ describe("desktop reader progress", () => {
     scrollTo(1700);
     expect(host.textContent).toContain("45%");
   });
+
+  // A whole percent of 215 chapters is two of them, so working the name out
+  // from it put an earlier chapter under the bar.
+  it("names the chapter on screen in a book of hundreds", () => {
+    const serial = makeBook("en", 215, 2);
+    for (const chapter of [7, 8, 120]) {
+      show(
+        desktopReader({ book: serial, locale: "en", currentChapter: chapter }),
+      );
+      expect(host.textContent).toContain(`Chapter ${chapter + 1} — `);
+    }
+  });
 });

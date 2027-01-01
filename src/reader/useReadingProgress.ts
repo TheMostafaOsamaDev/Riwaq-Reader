@@ -84,10 +84,14 @@ export function useReadingProgress({
     },
   });
 
+  const fraction = percent / 100;
   return {
     percent,
-    fraction: percent / 100,
-    chapterAt: (f: number) => chapterAtBookFraction(f, chapterCount),
+    fraction,
+    // Where the bar rests is this chapter. Its whole percent can't say so: in
+    // a book of more than a hundred chapters it lands on an earlier one.
+    chapterAt: (f: number) =>
+      f === fraction ? currentChapter : chapterAtBookFraction(f, chapterCount),
     ticks: chapterStartTicks(chapterCount, MAX_TICKS),
     reportChapterRead,
   };
