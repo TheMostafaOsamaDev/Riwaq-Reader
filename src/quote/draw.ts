@@ -50,8 +50,9 @@ const box = (x: number, y: number, w: number, h: number): Box => ({
 type Ctx = CanvasRenderingContext2D;
 type Side = "start" | "center";
 
-/** The mark at the bottom: its room, its letters and its bird. */
-const LABEL = { room: 26, size: 11, bird: 12 } as const;
+/** The mark at the bottom: its letters and its bird, and its room with both. */
+const LABEL = { size: 11, bird: 12 } as const;
+const markRoom = (size: number) => 14 + LABEL.bird * size;
 
 /** What of `pic` fills a w by h picture, brought `zoom` times closer and moved
  *  by `panX` and `panY` of what sticks out (-1 to 1). */
@@ -117,7 +118,7 @@ class Painter {
     this.ink = this.pictured ? "#fff8ea" : tone[1];
     this.accent = this.pictured ? "#f3cf85" : tone[2];
     this.light = !this.pictured && isLight(tone[0]);
-    this.h = o.label ? H - LABEL.room : H;
+    this.h = o.label ? H - markRoom(o.markSize) : H;
     this.align = o.align;
     this.ratio = Math.min(0.8, Math.max(0.6, cover.w / cover.h));
     ctx.lineJoin = "round";
@@ -341,8 +342,42 @@ class Painter {
     const { book, bookSize } = this.parts.options;
     return book ? 48 * bookSize : 0;
   }
-  private get foot(): number {
-    return Math.max(this.parts.options.credit ? 38 : 0, this.thumb);
+  /** The height of both, written `w` wide. */
+  private foot(w: number): number {
+    const th = this.thumb;
+    return Math.max(th, this.written(w - (th ? th * this.ratio + 12 : 0)).h);
+  }
+
+  /** The book and its author as the reader wants them, in lines no wider
+   *  than `w`. */
+  private written(w: number, lines = 2) {
+    const { source, options: o } = this.parts;
+    const both = [source.title, source.author].filter(Boolean).join(" · ");
+    // Smaller to stay on one line, and on two where even that won't do.
+    const most =
+      (w - 1) / this.measureWith(fontOf(UI_FAMILY, 600, 13))(both || " ");
+    const single = o.creditStyle === "line" && most >= 0.68;
+    const style = single || o.creditStyle !== "line" ? o.creditStyle : "lines";
+    const n = single ? Math.min(o.creditSize, most) : o.creditSize;
+    const bold = fontOf(UI_FAMILY, 600, 13 * n);
+    const small = fontOf(UI_FAMILY, 400, 11.5 * n);
+    const first = {
+      lines: source.title,
+      line: both,
+      title: source.title,
+      author: source.author,
+    }[style];
+    const wrapped = (s: string, max: number, font: string) =>
+      o.credit ? wrapTo(s, w, max, this.measureWith(font)) : [];
+    const title = wrapped(first, single ? 1 : lines, bold);
+    const author =
+      style === "lines"
+        ? // A narrow column, where a name is often wider than it.
+          wrapped(source.author, lines > 2 ? 2 : 1, small)
+        : [];
+    const [LT, LA] = [18 * n, 17 * n];
+    const h = title.length * LT + author.length * LA;
+    return { title, author, bold, small, LT, LA, h };
   }
 
   /** The book and its author, with a small cover beside them. */
@@ -350,29 +385,20 @@ class Painter {
     b: Box,
     o: { color?: string; side?: Side; thumb?: boolean; lines?: number } = {},
   ): void {
-    const { source, options } = this.parts;
     const { ctx } = this;
     const side = o.side ?? "start";
     const th = o.thumb === false ? 0 : this.thumb;
     const tw = th * this.ratio;
     const gap = th ? 12 : 0;
-    const bold = fontOf(UI_FAMILY, 600, 13);
-    const small = fontOf(UI_FAMILY, 400, 11.5);
     const room = b.w - tw - gap;
-    const [lines, wide] = [o.lines ?? 2, this.measureWith(bold)];
-    const title = options.credit ? wrapTo(source.title, room, lines, wide) : [];
-    const narrow = this.measureWith(small);
-    const author = options.credit
-      ? // A narrow column, where a name is often wider than it.
-        wrapTo(source.author, room, lines > 2 ? 2 : 1, narrow)
-      : [];
-    const LT = 18;
-    const LA = 17;
-    const h = title.length * LT + author.length * LA;
     if (th) {
       const x = this.rtl ? b.x + b.w - tw : b.x;
       this.book(box(x, b.y + (b.h - th) / 2, tw, th));
     }
+    const { title, author, bold, small, LT, LA, h } = this.written(
+      room,
+      o.lines,
+    );
     const text = box(this.rtl ? b.x : b.x + tw + gap, b.y, room, b.h);
     let y = b.y + (b.h - h) / 2;
     ctx.fillStyle = o.color ?? this.ink;
@@ -394,13 +420,14 @@ class Painter {
 
   /** The cover large, and the words above, below or beside it. */
   private cover(): void {
-    const { shape, book, bookPlace, bookSize, credit } = this.parts.options;
+    const { shape, book, bookPlace, bookSize } = this.parts.options;
     const M = 30;
-    const foot = credit ? 48 : 0;
+    const named = this.written(BASE_W - 2 * M).h;
+    const foot = named ? named + 13 : 0;
     const under = book && bookPlace === "bottom" ? 10 : 0;
     const all = box(M, M, BASE_W - 2 * M, this.h - M - 16 - foot - under);
-    if (credit) {
-      this.credit(box(M, this.h - foot - 8, all.w, 42), {
+    if (named) {
+      this.credit(box(M, this.h - 11 - named, all.w, named), {
         side: book && bookPlace === "side" ? "start" : this.align,
         thumb: false,
       });
@@ -441,12 +468,12 @@ class Painter {
     const { ctx, H, pictured } = this;
     const { source, options: o } = this.parts;
     const m = pictured ? 24 : 0;
-    const { foot } = this;
     // On a picture, the mark goes in the margin under the page.
-    const room = o.label && !pictured ? LABEL.room - 6 : 0;
+    const under = Math.max(m, o.label && pictured ? markRoom(o.markSize) : 0);
+    const room = o.label && !pictured ? markRoom(o.markSize) - 6 : 0;
     const paper = pictured ? PAPER : this.ground;
     const ink = pictured ? PAPER_INK : this.parts.tone[1];
-    const card = box(m, m, BASE_W - 2 * m, H - 2 * m);
+    const card = box(m, m, BASE_W - 2 * m, H - m - under);
     if (pictured) {
       this.shadowed(18, 44, 0.38, () => {
         this.round(card, 3);
@@ -455,11 +482,12 @@ class Painter {
       });
     }
     const side = pictured ? 48 : 34;
+    const foot = this.foot(BASE_W - 2 * side);
     const text = box(
       side,
       m + 48,
       BASE_W - 2 * side,
-      H - 2 * m - 48 - (foot ? foot + 30 : 26) - room,
+      H - m - under - 48 - (foot ? foot + 30 : 26) - room,
     );
     const f = this.face();
     const lh = this.rtl ? 1.85 : 1.72;
@@ -554,14 +582,14 @@ class Painter {
       this.line(cut, text, m + 34, "center");
       ctx.globalAlpha = 1;
     }
-    this.credit(box(text.x, H - m - room - foot - 18, text.w, foot), {
+    this.credit(box(text.x, H - under - room - foot - 18, text.w, foot), {
       color: ink,
     });
   }
 
   private marker(): void {
     const { ctx, light } = this;
-    const { foot } = this;
+    const foot = this.foot(296);
     const b = box(32, 30, 296, this.h - 46 - (foot ? foot + 20 : 0));
     const f = this.face();
     const lh = this.rtl ? 1.72 : 1.56;
@@ -612,28 +640,30 @@ class Painter {
   /** Large letters from the top, the whole book standing at the foot. */
   private poster(): void {
     const { rtl } = this;
-    const { shape, bookSize, book, credit } = this.parts.options;
+    const { shape, bookSize, book } = this.parts.options;
     const M = 28;
     const own = { post: 128, square: 92, story: 190 }[shape] * bookSize;
     const h = book ? Math.min(own, this.h * 0.5) : 0;
     const w = h * this.ratio;
     const base = this.h - 16;
-    const foot = Math.max(h, credit ? 60 : 0);
+    const gap = h ? 20 : 0;
+    const room = BASE_W - 2 * M - w - gap;
+    const named = this.written(room, 3).h;
+    const foot = Math.max(h, named);
     if (h) this.book(box(rtl ? M : BASE_W - M - w, base - h, w, h));
     this.passage(box(M, M, BASE_W - 2 * M, base - foot - 20 - M), {
       max: 62,
       lh: rtl ? 1.3 : 1.08,
       valign: "top",
     });
-    const gap = h ? 20 : 0;
-    this.credit(
-      box(rtl ? M + w + gap : M, base - 60, BASE_W - 2 * M - w - gap, 60),
-      { thumb: false, lines: 3 },
-    );
+    this.credit(box(rtl ? M + w + gap : M, base - named, room, named), {
+      thumb: false,
+      lines: 3,
+    });
   }
 
   private scene(): void {
-    const { foot } = this;
+    const foot = this.foot(304);
     const h = this.h * 0.58;
     const end = this.h - 16 - foot - (foot ? 18 : 0);
     this.passage(box(28, end - h, 304, h), {
@@ -649,28 +679,27 @@ class Painter {
   /** Small and quiet, in the ink of the picture itself. */
   private label(): void {
     const { ctx, rtl, H } = this;
-    const name = rtl ? "رواق" : "Riwaq";
-    const { bird, size } = LABEL;
-    ctx.font = fontOf(UI_FAMILY, 500, size);
+    const { look, markStyle, markSize } = this.parts.options;
+    const name = markStyle === "bird" ? "" : rtl ? "رواق" : "Riwaq";
+    const bird = markStyle === "name" ? 0 : LABEL.bird * markSize;
+    ctx.font = fontOf(UI_FAMILY, 500, LABEL.size * markSize);
     const word = ctx.measureText(name).width;
-    const gap = 4;
+    const gap = name && bird ? 4 * markSize : 0;
     const left = (BASE_W - bird - gap - word) / 2;
     // In the margin under a page that lies on a picture.
-    const mid = H - (this.parts.options.look === "page" ? 13 : 16);
+    const mid = H - (look === "page" ? 7 : 10) - (LABEL.bird / 2) * markSize;
     ctx.save();
     ctx.globalAlpha = 0.66;
     ctx.fillStyle = this.ink;
-    this.line(
-      name,
-      box(rtl ? left : left + bird + gap, 0, word, 0),
-      mid,
-      "start",
-    );
-    ctx.translate(rtl ? left + word + gap : left, mid - bird / 2);
-    ctx.scale(bird / 840, bird / 840);
-    ctx.translate(-92, -92);
-    ctx.fill(new Path2D(PHOENIX_BODY), "evenodd");
-    ctx.fill(new Path2D(PHOENIX_GOLD), "evenodd");
+    const words = box(rtl ? left : left + bird + gap, 0, word, 0);
+    if (name) this.line(name, words, mid, "start");
+    if (bird) {
+      ctx.translate(rtl ? left + word + gap : left, mid - bird / 2);
+      ctx.scale(bird / 840, bird / 840);
+      ctx.translate(-92, -92);
+      ctx.fill(new Path2D(PHOENIX_BODY), "evenodd");
+      ctx.fill(new Path2D(PHOENIX_GOLD), "evenodd");
+    }
     ctx.restore();
   }
 }

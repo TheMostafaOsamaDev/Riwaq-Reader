@@ -58,12 +58,14 @@ import {
   BASE_W,
   BOOK_PLACES,
   BOOK_SIZE,
+  CREDIT_STYLES,
   DIM,
   EXPORT_SCALE,
   FACES,
   type Face,
   GROUNDS,
   LOOKS,
+  MARK_STYLES,
   type Look,
   PART,
   type Pic,
@@ -71,6 +73,7 @@ import {
   type QuoteSource,
   SHAPES,
   SIZE,
+  SMALL_SIZE,
   TONE_KEYS,
   ZOOM,
 } from "./types";
@@ -518,12 +521,6 @@ export function QuoteEditor({
           on={options.book}
           onChange={(book) => setQuotePrefs({ book })}
         />
-        <SwitchRow
-          theme={theme}
-          label={tr("quote.credit")}
-          on={options.credit}
-          onChange={(credit) => setQuotePrefs({ credit })}
-        />
         {options.book && (
           <>
             {options.look === "cover" && (
@@ -550,6 +547,33 @@ export function QuoteEditor({
             )}
             {slider(tr("quote.corners"), PART, options.corners, (corners) =>
               setQuotePrefs({ corners }),
+            )}
+          </>
+        )}
+        <SwitchRow
+          theme={theme}
+          label={tr("quote.credit")}
+          on={options.credit}
+          onChange={(credit) => setQuotePrefs({ credit })}
+        />
+        {options.credit && (
+          <>
+            <div role="group" aria-label={tr("quote.credit")}>
+              <SegRow
+                theme={theme}
+                value={options.creditStyle}
+                onChange={(creditStyle) => setQuotePrefs({ creditStyle })}
+                options={CREDIT_STYLES.map((value) => ({
+                  value,
+                  label: tr(`quote.credit.${value}`),
+                }))}
+              />
+            </div>
+            {slider(
+              tr("quote.smallSize"),
+              SMALL_SIZE,
+              options.creditSize,
+              (creditSize) => setQuotePrefs({ creditSize }),
             )}
           </>
         )}
@@ -741,6 +765,27 @@ export function QuoteEditor({
           on={options.label}
           onChange={(label) => setQuotePrefs({ label })}
         />
+        {options.label && (
+          <>
+            <div role="group" aria-label={tr("quote.label")}>
+              <SegRow
+                theme={theme}
+                value={options.markStyle}
+                onChange={(markStyle) => setQuotePrefs({ markStyle })}
+                options={MARK_STYLES.map((value) => ({
+                  value,
+                  label: tr(`quote.mark.${value}`),
+                }))}
+              />
+            </div>
+            {slider(
+              tr("quote.markSize"),
+              SMALL_SIZE,
+              options.markSize,
+              (markSize) => setQuotePrefs({ markSize }),
+            )}
+          </>
+        )}
       </div>
     ),
   };

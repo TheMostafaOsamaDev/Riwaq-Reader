@@ -171,10 +171,17 @@ it("places the book on the cover look, and can leave it out", async () => {
   await click("Cover");
   await click("Beside");
   expect(last().options).toMatchObject({ book: true, bookPlace: "side" });
+  await click("Author only");
+  await click("Bird only");
+  expect(last().options).toMatchObject({
+    creditStyle: "author",
+    markStyle: "bird",
+  });
   await click("Book cover");
   await click("Book and author");
   expect(last().options).toMatchObject({ book: false, credit: false });
   expect(find("Beside")).toBeUndefined();
+  expect(find("Author only")).toBeUndefined();
 });
 
 it("removes a background and its files", async () => {
