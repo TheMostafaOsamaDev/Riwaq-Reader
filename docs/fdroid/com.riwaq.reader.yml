@@ -22,7 +22,7 @@ Binaries:
 Builds:
   - versionName: 0.9.0
     versionCode: 9000
-    commit: b967965b700c9727c04cdbae26046cc35ee785f9
+    commit: 0efa5691e6b86fdb42b097e4aa7bec02b3802cdf
     sudo:
       - apt-get update
       - apt-get install -y build-essential cmake ninja-build nodejs npm python3 rustup

@@ -61,12 +61,13 @@ differs, and this is settled — do not re-decide it per release:
 
 | Artifact | Languages |
 |---|---|
-| The **GitHub release body** (`render-release-notes.mjs`) | English, then Arabic in a fold. |
+| The **GitHub release body** (`render-release-notes.mjs`) | An English section, then an Arabic one, with the pictures. |
 | The in-app What's new sheet (`whats-new.json`) | English and Arabic. |
 | `fastlane/.../changelogs/<versionCode>.txt` | One file per language, as the stores expect. |
 
-The Arabic is folded on the release page, so it adds one line to scroll past
-rather than doubling the page. (It was English only up to 0.8.2.)
+Both are open on the release page, each under its own heading, and the
+highlight and the stories are shown there with their pictures. (It was English
+only up to 0.8.2.)
 
 A cover at `docs/assets/releases/<version>.png` is put at the top of the release
 body. It has to be in the tagged commit, because the page links to it there.
