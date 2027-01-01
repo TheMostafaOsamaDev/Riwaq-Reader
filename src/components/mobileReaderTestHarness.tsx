@@ -110,6 +110,7 @@ export function mobileReader({
         onCreateHighlight={() => {}}
         onDeleteHighlight={() => {}}
         onUpdateHighlightNote={() => {}}
+        onUpdateHighlightColor={() => {}}
         onJumpToHighlight={() => {}}
         onBack={() => {}}
         {...overrides}

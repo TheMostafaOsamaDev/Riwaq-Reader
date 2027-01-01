@@ -61,6 +61,7 @@ import {
 } from "./nativeStaging";
 import type { EpubBook } from "../epub/types";
 import { withIndexLock } from "./indexLock";
+import { recolorHighlight } from "../reader/recolorHighlight";
 import { bookProgress } from "../reader/bookProgress";
 import { clamp01 } from "../components/readerProgress";
 import { writeCoverThumb } from "./coverThumb";
@@ -1999,6 +2000,20 @@ export async function deleteHighlights(
   await withStateLock(id, async () => {
     const state = await readState(id);
     state.highlights = state.highlights.filter((h) => !ids.has(h.id));
+    await writeState(state);
+  });
+}
+
+/** Recolour a highlight, and the rest of the selection it was made in: one
+ *  selection across paragraphs is one highlight to the reader. */
+export async function updateHighlightColor(
+  id: string,
+  highlightId: string,
+  color: HighlightColor,
+): Promise<void> {
+  await withStateLock(id, async () => {
+    const state = await readState(id);
+    state.highlights = recolorHighlight(state.highlights, highlightId, color);
     await writeState(state);
   });
 }

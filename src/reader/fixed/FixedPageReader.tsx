@@ -136,6 +136,7 @@ export interface FixedPageReaderProps {
   onCreateHighlight: (h: NewFixedHighlight) => void;
   onDeleteHighlight: (highlightId: string) => void;
   onUpdateHighlightNote: (highlightId: string, note: string) => void;
+  onUpdateHighlightColor: (highlightId: string, color: HighlightColor) => void;
   layout: "mobile" | "desktop";
   /** Chrome (UI) direction — follows the app language. */
   uiDir: "ltr" | "rtl";
@@ -188,6 +189,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
     onCreateHighlight,
     onDeleteHighlight,
     onUpdateHighlightNote,
+    onUpdateHighlightColor,
     layout,
     uiDir,
     createSource,
@@ -1251,6 +1253,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
                 onUpdateHighlightNote(hl.id, note);
                 setActiveHl(null);
               }}
+              onUpdateColor={(color) => onUpdateHighlightColor(hl.id, color)}
               onDismiss={() => setActiveHl(null)}
             />
           ) : null;

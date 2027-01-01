@@ -80,6 +80,7 @@ function mount(t: Partial<Tweaks>) {
           onCreateHighlight={() => {}}
           onDeleteHighlight={() => {}}
           onUpdateHighlightNote={() => {}}
+          onUpdateHighlightColor={() => {}}
           onJumpToHighlight={() => {}}
           activePanel={null}
           setActivePanel={() => {}}

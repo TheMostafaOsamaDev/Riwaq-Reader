@@ -81,6 +81,7 @@ import {
   loadFixedBook,
   markBookOpened,
   saveHighlight,
+  updateHighlightColor,
   updateHighlightNote,
   updatePagePosition,
   updateFixedZoom,
@@ -97,6 +98,7 @@ import {
 } from "./store/library";
 import { createPositionSaver } from "./store/positionSaver";
 import { wholePercent } from "./reader/bookProgress";
+import { recolorHighlight } from "./reader/recolorHighlight";
 import { MOTION, setReduceMotionOverride } from "./styles/motion";
 import { installOverlayScrollbar } from "./styles/overlayScrollbar";
 import { alertBox } from "./styles/surfaces";
@@ -1270,6 +1272,29 @@ function App() {
     [loadedFixed],
   );
 
+  const editFixedHighlightColor = useCallback(
+    async (highlightId: string, color: HighlightColor) => {
+      if (!loadedFixed) return;
+      await updateHighlightColor(loadedFixed.book.id, highlightId, color);
+      setLoadedFixed((prev) =>
+        prev
+          ? {
+              ...prev,
+              state: {
+                ...prev.state,
+                highlights: recolorHighlight(
+                  prev.state.highlights,
+                  highlightId,
+                  color,
+                ),
+              },
+            }
+          : prev,
+      );
+    },
+    [loadedFixed],
+  );
+
   const editFixedHighlightNote = useCallback(
     async (highlightId: string, note: string) => {
       if (!loadedFixed) return;
@@ -1292,6 +1317,29 @@ function App() {
       );
     },
     [loadedFixed],
+  );
+
+  const editHighlightColor = useCallback(
+    async (highlightId: string, color: HighlightColor) => {
+      if (!loaded) return;
+      await updateHighlightColor(loaded.book.id, highlightId, color);
+      setLoaded((prev) =>
+        prev
+          ? {
+              ...prev,
+              state: {
+                ...prev.state,
+                highlights: recolorHighlight(
+                  prev.state.highlights,
+                  highlightId,
+                  color,
+                ),
+              },
+            }
+          : prev,
+      );
+    },
+    [loaded],
   );
 
   const editHighlightNote = useCallback(
@@ -1597,6 +1645,7 @@ function App() {
                 onCreateHighlight={createFixedHighlight}
                 onDeleteHighlight={removeFixedHighlight}
                 onUpdateHighlightNote={editFixedHighlightNote}
+                onUpdateHighlightColor={editFixedHighlightColor}
                 layout={isMobile ? "mobile" : "desktop"}
                 uiDir={uiDir}
                 createSource={(signal) => {
@@ -1663,6 +1712,7 @@ function App() {
                   onCreateHighlight={createHighlight}
                   onDeleteHighlight={removeHighlight}
                   onUpdateHighlightNote={editHighlightNote}
+                  onUpdateHighlightColor={editHighlightColor}
                   onJumpToHighlight={jumpToHighlight}
                   nextChapterAvailability="device"
                   onOpenFullSettings={openSettings}
@@ -1693,6 +1743,7 @@ function App() {
                   onCreateHighlight={createHighlight}
                   onDeleteHighlight={removeHighlight}
                   onUpdateHighlightNote={editHighlightNote}
+                  onUpdateHighlightColor={editHighlightColor}
                   onJumpToHighlight={jumpToHighlight}
                   nextChapterAvailability="device"
                   activePanel={activePanel}

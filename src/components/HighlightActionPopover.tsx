@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { HighlightColorRail } from "./HighlightColorRail";
 import { SelectionNoteEditor } from "./SelectionNoteEditor";
 import {
   HighlightToolbar,
@@ -11,6 +12,7 @@ import type { Highlight } from "../store/library";
 import {
   FONT_STACKS,
   hlMark,
+  type HighlightColor,
   type Theme,
   type ThemeKey,
 } from "../styles/tokens";
@@ -24,6 +26,9 @@ interface Props {
   anchor: ToolbarAnchor;
   onDelete: () => void;
   onUpdateNote: (note: string) => void;
+  /** The colour is stored at once and the popover stays open, so a reader can
+   *  try a few. */
+  onUpdateColor: (color: HighlightColor) => void;
   onDismiss: () => void;
 }
 
@@ -48,6 +53,7 @@ export function HighlightActionPopover({
   anchor,
   onDelete,
   onUpdateNote,
+  onUpdateColor,
   onDismiss,
 }: Props) {
   const { tr } = useI18n();
@@ -106,9 +112,7 @@ export function HighlightActionPopover({
           theme={theme}
           note={draft}
           onNote={setDraft}
-          // No rail: the colour of an existing highlight is not this
-          // screen's business, and offering a choice we cannot store
-          // would be a lie.
+          // No rail here: the colours are one step back, beside the note.
           onBack={() => {
             setEditing(false);
             setDraft(highlight.note ?? "");
@@ -117,6 +121,11 @@ export function HighlightActionPopover({
         />
       ) : (
         <>
+          <HighlightColorRail
+            theme={theme}
+            selected={highlight.color}
+            onPick={onUpdateColor}
+          />
           {hasNote && (
             <div
               style={{

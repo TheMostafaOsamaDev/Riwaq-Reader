@@ -51,6 +51,7 @@ import {
   updateBookProgress,
   updateSourceReadingPosition,
 } from "../store/library";
+import { recolorHighlight } from "../reader/recolorHighlight";
 import { looseNovelId } from "../profile/activity";
 import { useReadingTarget } from "../profile/tracker";
 import {
@@ -863,6 +864,12 @@ export function SourceStreamReader({
     );
   }, []);
 
+  const onUpdateHighlightColor = useCallback(
+    (id: string, color: HighlightColor) =>
+      setHighlights((prev) => recolorHighlight(prev, id, color)),
+    [],
+  );
+
   const onJumpToHighlight = useCallback(
     (h: Highlight) => {
       if (!book) return;
@@ -984,6 +991,7 @@ export function SourceStreamReader({
             onCreateHighlight={onCreateHighlight}
             onDeleteHighlight={onDeleteHighlight}
             onUpdateHighlightNote={onUpdateHighlightNote}
+            onUpdateHighlightColor={onUpdateHighlightColor}
             onJumpToHighlight={onJumpToHighlight}
             tocVolumes={tocVolumes}
             nextChapterAvailability={nextAvailability}
@@ -1008,6 +1016,7 @@ export function SourceStreamReader({
             onCreateHighlight={onCreateHighlight}
             onDeleteHighlight={onDeleteHighlight}
             onUpdateHighlightNote={onUpdateHighlightNote}
+            onUpdateHighlightColor={onUpdateHighlightColor}
             onJumpToHighlight={onJumpToHighlight}
             tocVolumes={tocVolumes}
             nextChapterAvailability={nextAvailability}

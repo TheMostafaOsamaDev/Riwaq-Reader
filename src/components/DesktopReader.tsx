@@ -148,6 +148,7 @@ interface Props {
   }) => void;
   onDeleteHighlight: (id: string) => void;
   onUpdateHighlightNote: (id: string, note: string) => void;
+  onUpdateHighlightColor: (id: string, color: HighlightColor) => void;
   onJumpToHighlight: (h: Highlight) => void;
   /** Volume ranges for the Contents panel, when the book's origin knows them
    *  (source novels). Omit for local EPUBs — Contents stays ungrouped. */
@@ -189,6 +190,7 @@ export function DesktopReader({
   onCreateHighlight,
   onDeleteHighlight,
   onUpdateHighlightNote,
+  onUpdateHighlightColor,
   onJumpToHighlight,
   tocVolumes,
   nextChapterAvailability,
@@ -1477,6 +1479,13 @@ export function DesktopReader({
           onUpdateNote={(note) => {
             onUpdateHighlightNote(activeHl.highlight.id, note);
             setActiveHl(null);
+          }}
+          onUpdateColor={(color) => {
+            onUpdateHighlightColor(activeHl.highlight.id, color);
+            setActiveHl({
+              ...activeHl,
+              highlight: { ...activeHl.highlight, color },
+            });
           }}
           onDismiss={() => setActiveHl(null)}
         />
