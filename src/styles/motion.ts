@@ -8,6 +8,8 @@
 import { useEffect, useState } from "react";
 
 export const MOTION = {
+  /** The answer to a click that changes pages: a fade, over at once. */
+  tap: 110,
   /** Used for exits — short and snappy. */
   fast: 180,
   /** Used for enters and most state transitions. */

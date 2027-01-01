@@ -9,14 +9,7 @@ import type { Theme } from "../styles/tokens";
 import { Icon } from "./Icon";
 import { SearchField } from "./SearchField";
 import { CATEGORY_META, CATEGORY_ORDER } from "./SettingsSection";
-import {
-  GAP,
-  Marker,
-  NavRow,
-  ROW,
-  SLIDE_MS,
-  useJustChanged,
-} from "./sidebar/parts";
+import { GAP, Marker, NavRow, ROW } from "./sidebar/parts";
 
 /** The settings search: in the sidebar on desktop, above the list on the
  *  phone. */
@@ -41,14 +34,12 @@ export function SettingsNav() {
     CATEGORY_ORDER.find(
       (c) => base.screen === "settings" && c === base.category,
     ) ?? "appearance";
-  const slide = useJustChanged(open, SLIDE_MS + 40);
   return (
     <nav aria-label={tr("sidebar.settings")} className="sb-nav">
       {!searching && (
         <Marker
           // Below the title.
           spot={{ top: (CATEGORY_ORDER.indexOf(open) + 1) * (ROW + GAP) }}
-          slide={slide}
         />
       )}
       <button

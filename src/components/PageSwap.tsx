@@ -3,7 +3,8 @@
 // Arabic.
 //
 //   - Between main pages (siblings), the old one fades out and the new one
-//     swells gently into place.
+//     swells gently into place. On the desktop the new one only fades in, over
+//     the old, along with the sidebar's bar (sidebar/parts.tsx).
 //   - Going deeper, the new page rises from below while the one it covers
 //     steps back and darkens; going back reverses it exactly. Which way is
 //     read from the navigation history (NavState.move), so the system back
@@ -27,7 +28,7 @@ import {
 } from "react";
 import type { NavMove } from "../store/navigation";
 import { Z_LOCAL } from "../styles/tokens";
-import { EASE, useReducedMotion } from "../styles/motion";
+import { EASE, MOTION, useReducedMotion } from "../styles/motion";
 
 type Mode = "forward" | "back" | "main";
 type Layout = "mobile" | "desktop";
@@ -49,7 +50,7 @@ interface Swap {
 /** The whole of each move. */
 const MS = {
   mobile: { main: 280, sub: 380, back: 220 },
-  desktop: { main: 200, sub: 240, back: 150 },
+  desktop: { main: MOTION.tap, sub: 240, back: 150 },
 } as const;
 /** The old main page is gone by here; the new one starts just before. */
 const OUT_MS = 90;
@@ -261,6 +262,17 @@ function slotStyles(
   const phone = layout === "mobile";
   const ease = (value: string) => (running ? value : "none");
 
+  if (mode === "main" && !phone)
+    return {
+      // Left as it is under the new page: fading both would let the window
+      // show through half-way.
+      from: { zIndex: Z_LOCAL.base, pointerEvents: "none" },
+      to: {
+        zIndex: Z_LOCAL.raised,
+        opacity: running ? 1 : 0,
+        transition: ease(`opacity ${MS.desktop.main}ms ${EASE.out}`),
+      },
+    };
   if (mode === "main") {
     const ms = MS[layout].main;
     const wait = OUT_MS - 20;
@@ -274,7 +286,7 @@ function slotStyles(
       to: {
         zIndex: Z_LOCAL.raised,
         opacity: running ? 1 : 0,
-        transform: running ? "none" : `scale(${phone ? 0.94 : 0.985})`,
+        transform: running ? "none" : "scale(0.94)",
         transition: ease(
           `opacity ${ms - wait}ms ${EASE.settle} ${wait}ms, transform ${ms}ms ${EASE.settle}`,
         ),

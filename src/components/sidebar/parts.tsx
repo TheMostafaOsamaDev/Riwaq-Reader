@@ -1,7 +1,13 @@
-// What the sidebar's lists are built from: rows, and the one solid bar that slides to the page you are on.
+// What the sidebar's lists are built from: rows, and the one solid bar on the page you are on.
 
-import { type CSSProperties, useEffect, useState } from "react";
-import { EASE } from "../../styles/motion";
+import {
+  type CSSProperties,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { EASE, isReducedMotion, MOTION } from "../../styles/motion";
 import {
   contrastRatio,
   readable,
@@ -18,7 +24,10 @@ import "./sidebar.css";
 export const ROW = 38;
 export const GAP = 8;
 
-export const SLIDE_MS = 220;
+/** A click in the sidebar: the bar, the list and the page beside it all fade
+ *  in together, and nothing travels. PageSwap's desktop main move and
+ *  global.css's riwaq-settings-content-in keep the same time. */
+export const FADE_MS = MOTION.tap;
 
 /** The theme as the custom properties sidebar.css reads. */
 export function sidebarVars(theme: Theme): CSSProperties {
@@ -49,7 +58,7 @@ export function sidebarVars(theme: Theme): CSSProperties {
     "--sb-accent-fill": theme.accent,
     "--sb-row": `${ROW}px`,
     "--sb-gap": `${GAP}px`,
-    "--sb-slide": `${SLIDE_MS}ms`,
+    "--sb-fade": `${FADE_MS}ms`,
     "--sb-settle": EASE.settle,
   };
   return vars as CSSProperties;
@@ -82,12 +91,29 @@ export interface Spot {
   top: number;
 }
 
-export function Marker({ spot, slide }: { spot: Spot; slide: boolean }) {
+export function Marker({ spot }: { spot: Spot }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const last = useRef(spot.top);
+  // Faded by script, on the element that is already there: a keyframe that
+  // comes with a new element can be held at its first frame (see PageSwap).
+  // No fill, so a webview that drops it leaves the bar in place.
+  useLayoutEffect(() => {
+    if (last.current === spot.top) return;
+    last.current = spot.top;
+    const el = ref.current;
+    if (typeof el?.animate !== "function" || isReducedMotion()) return;
+    const fade = el.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: FADE_MS,
+      easing: EASE.out,
+    });
+    return () => fade.cancel();
+  }, [spot.top]);
   return (
     <span
+      ref={ref}
       aria-hidden="true"
       data-sidebar-marker
-      className={`sb-marker${slide ? " sb-slide" : ""}`}
+      className="sb-marker"
       style={{
         top: spot.top,
         height: ROW,

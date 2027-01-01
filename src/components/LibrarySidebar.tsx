@@ -27,7 +27,7 @@ import {
   Marker,
   NavRow,
   ROW,
-  SLIDE_MS,
+  FADE_MS,
   sidebarVars,
   useJustChanged,
 } from "./sidebar/parts";
@@ -96,8 +96,7 @@ export function LibrarySidebar({
         : shelfActive
           ? 0
           : -1;
-  const slide = useJustChanged(String(at), SLIDE_MS + 40);
-  const swapped = useJustChanged(String(settingsActive), SLIDE_MS + 40);
+  const swapped = useJustChanged(String(settingsActive), FADE_MS + 40);
 
   return (
     <aside
@@ -191,17 +190,13 @@ export function LibrarySidebar({
       >
         <div
           key={settingsActive ? "settings" : "home"}
-          className={
-            swapped ? (settingsActive ? "sb-deeper" : "sb-higher") : undefined
-          }
+          className={swapped ? "sb-swap" : undefined}
         >
           {settingsActive ? (
             <SettingsNav />
           ) : (
             <nav className="sb-nav" aria-label={tr("sidebar.library")}>
-              {at >= 0 && (
-                <Marker spot={{ top: at * (ROW + GAP) }} slide={slide} />
-              )}
+              {at >= 0 && <Marker spot={{ top: at * (ROW + GAP) }} />}
               <NavRow
                 icon="grid"
                 label={tr("sidebar.library")}
