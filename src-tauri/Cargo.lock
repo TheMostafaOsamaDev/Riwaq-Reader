@@ -3820,6 +3820,7 @@ version = "0.9.0-beta3"
 dependencies = [
  "base64 0.22.1",
  "block2",
+ "gtk",
  "jni",
  "ndarray",
  "objc2-app-kit",

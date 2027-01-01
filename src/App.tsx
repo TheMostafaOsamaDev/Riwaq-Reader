@@ -563,8 +563,19 @@ function App() {
       void getCurrentWindow()
         .setBackgroundColor(barBg)
         .catch(() => {});
+      // Linux: the app draws its own title bar, in the same colour.
+      void invoke("style_title_bar", {
+        look: {
+          background: barBg,
+          ink: frontTheme.ink,
+          minimize: tr("window.minimize"),
+          maximize: tr("window.maximize"),
+          restore: tr("window.restore"),
+          close: tr("common.close"),
+        },
+      }).catch(() => {});
     }
-  }, [theme.bg, frontTheme, barBg, barDarkIcons, dropCapable]);
+  }, [theme.bg, frontTheme, barBg, barDarkIcons, dropCapable, tr]);
 
   // Overlay scrollbars for every scroll area in the app: a slim, translucent
   // bar that floats over the content while scrolling and fades once it stops.
