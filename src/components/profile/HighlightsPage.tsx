@@ -14,6 +14,7 @@ import {
   passagesDocument,
 } from "../../profile/passages";
 import { openQuote } from "../../quote/quoteStore";
+import { isRtl } from "../../quote/text";
 import type { BookIndexEntry } from "../../store/library";
 import { back, goProfile } from "../../store/navigation";
 import { showNotice } from "../../store/notices";
@@ -121,14 +122,14 @@ function PassageCard({
         aria-label={tr("passages.openIn", { title })}
         onClick={() => void openPassage(p)}
       >
-        <p dir="auto" className="pf-passage-text">
+        <p dir={isRtl(p.text) ? "rtl" : "ltr"} className="pf-passage-text">
           <mark style={{ background: hlBg(color, themeKey), color: theme.ink }}>
             {p.text}
           </mark>
         </p>
         {p.note && (
           <p
-            dir="auto"
+            dir={isRtl(p.note) ? "rtl" : "ltr"}
             className="pf-passage-note"
             style={{ borderColor: hlMark(color, themeKey) }}
           >
@@ -144,14 +145,9 @@ function PassageCard({
           <div>
             <bdi>{title}</bdi>
           </div>
-          <div className="pf-muted">
-            {place && (
-              <>
-                <bdi>{place}</bdi>
-                {" · "}
-              </>
-            )}
-            {ago}
+          <div className="pf-muted pf-passage-place">
+            {place && <bdi>{place}</bdi>}
+            <span>{place ? ` · ${ago}` : ago}</span>
           </div>
         </div>
         <button

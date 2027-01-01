@@ -1127,6 +1127,16 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+/* By the passage's own direction, not the page's. "start" with dir="auto"
+   stayed on the page's side in WebKitGTK. */
+.pf .pf-passage-text[dir="ltr"],
+.pf .pf-passage-note[dir="ltr"] {
+  text-align: left;
+}
+.pf .pf-passage-text[dir="rtl"],
+.pf .pf-passage-note[dir="rtl"] {
+  text-align: right;
+}
 .pf-passage-text mark {
   padding: 0.02em 0.2em;
   border-radius: 0.16em;
@@ -1140,6 +1150,18 @@
   line-height: 1.6;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+.pf .pf-passage-place {
+  display: flex;
+}
+.pf-passage-place > bdi {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pf-passage-place > span {
+  flex: none;
+  white-space: pre;
 }
 .pf-passage-foot {
   display: flex;
