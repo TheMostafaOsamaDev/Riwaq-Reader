@@ -309,7 +309,9 @@ export const ar: Messages = {
   "settings.startup.library": "المكتبة",
   "settings.startup.resume": "متابعة آخر كتاب",
   "settings.confirmDelete": "التأكيد قبل الحذف",
-  "settings.reduceMotion": "تقليل الحركة",
+  "settings.reduceMotion": "تقليل الرسوم المتحركة",
+  "settings.reduceMotion.hint":
+    "يوقف الرسوم المتحركة والتمرير السلس وتمويه الأشرطة، فيستجيب التطبيق أسرع ويستهلك طاقة أقل. «تلقائي» يتبع إعداد نظامك.",
   "settings.reduceMotion.auto": "تلقائي",
 
   "settings.maxConcurrentDownloads": "التنزيلات المتزامنة · {n}",

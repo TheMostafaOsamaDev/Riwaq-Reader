@@ -6,6 +6,7 @@
 // pdf/rangeSource.ts). Reading the whole thing meant opening a 200 MB book
 // cost ~400 MB of webview heap before the first page was drawn.
 
+import { isReducedMotion } from "../../styles/motion";
 import { BaseDirectory, stat } from "@tauri-apps/plugin-fs";
 import { openPdfDocument, type PdfDoc, type PdfLink } from "../../pdf/pdfjs";
 import {
@@ -96,13 +97,6 @@ interface Mounted {
   drawing?: boolean;
   /** The browser said this canvas lost its contents (`contextlost`). */
   lost?: boolean;
-}
-
-function reducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-  );
 }
 
 /** RGBA backing store of a canvas, in bytes. */
@@ -578,7 +572,7 @@ export async function createPdfPageSourceFrom(
       // sheet — most visible on a page that slides in before it is drawn.
       // Only the first: a page moved between hosts keeps its pixels and shows
       // at once.
-      const fade = !reducedMotion();
+      const fade = !isReducedMotion();
       if (fade) created.canvas.style.opacity = "0";
       host.appendChild(created.wrap);
       mounted.set(i, created);

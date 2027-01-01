@@ -3,6 +3,7 @@ import {
   lazy,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -593,7 +594,7 @@ function App() {
   // App-level reduce-motion override ("auto" = follow the OS). Composes on
   // top of the OS preference inside useReducedMotion via a tiny pub-sub, so
   // every call site (AnimatedSwap, panels, readers) picks it up.
-  useEffect(() => {
+  useLayoutEffect(() => {
     setReduceMotionOverride(t.reduceMotion);
   }, [t.reduceMotion]);
 

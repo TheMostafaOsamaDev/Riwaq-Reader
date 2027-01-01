@@ -1029,9 +1029,3 @@
     flex-basis: 260px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .pf-switch,
-  .pf-switch::after {
-    transition: none;
-  }
-}

@@ -1,7 +1,7 @@
 /* The desktop sidebar. The theme and the measurements arrive as custom
    properties on .sb (see sidebarVars), so one sheet serves all four themes.
    No color-mix(), :has() or standalone rotate/scale/translate: macOS 11's
-   webview has none of them. .sb-calm is the app's Reduce motion setting. */
+   webview has none of them. */
 .sb button {
   border: 0;
   background: transparent;
@@ -366,11 +366,4 @@
 .sb-head:active,
 .sb-import button:active > * {
   transform: scale(0.97);
-}
-
-.sb-calm *,
-.sb-calm *::before,
-.sb-calm *::after {
-  animation: none !important;
-  transition: none !important;
 }

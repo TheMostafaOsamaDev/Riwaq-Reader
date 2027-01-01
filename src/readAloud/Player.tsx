@@ -32,7 +32,7 @@ import {
   loadEdgeVoices,
   voices,
 } from "../store/voices";
-import { EASE, MOTION } from "../styles/motion";
+import { EASE, MOTION, useReducedMotion } from "../styles/motion";
 import {
   FONT_STACKS,
   type Theme,
@@ -337,7 +337,7 @@ function Dock({
     const id = requestAnimationFrame(() => setEntered(true));
     return () => cancelAnimationFrame(id);
   }, []);
-  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const reduced = useReducedMotion();
   const away = hidden || barsHidden || !entered;
   const folded = barsHidden && !hidden && entered;
 
@@ -1005,7 +1005,7 @@ function SidePanel({
   useEffect(() => {
     ref.current?.focus();
   }, []);
-  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const reduced = useReducedMotion();
   return (
     <div
       ref={ref}

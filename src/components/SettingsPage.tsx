@@ -594,6 +594,9 @@ export function SettingsPage({
                 { value: "off", label: tr("settings.off") },
               ]}
             />
+            <FieldNote theme={theme}>
+              {tr("settings.reduceMotion.hint")}
+            </FieldNote>
           </Field>
         ),
       },

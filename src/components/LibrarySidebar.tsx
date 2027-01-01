@@ -9,7 +9,6 @@
 
 import { useI18n } from "../i18n/useI18n";
 import { dotFor, useDesktopUpdateSelect } from "../store/desktopUpdate";
-import { useReducedMotion } from "../styles/motion";
 import {
   FONT_SERIF_DISPLAY,
   FONT_STACKS,
@@ -82,7 +81,6 @@ export function LibrarySidebar({
   onOpenShelves,
 }: Props) {
   const { tr, dir } = useI18n();
-  const calm = useReducedMotion();
   // A waiting update the user put off with Later (the desktop store; empty
   // on Android, which never feeds it). Selected, so a download's progress
   // ticks re-render the card, not the whole sidebar.
@@ -103,7 +101,7 @@ export function LibrarySidebar({
 
   return (
     <aside
-      className={calm ? "sb sb-calm" : "sb"}
+      className="sb"
       style={{
         ...sidebarFrame(theme),
         ...sidebarVars(theme),

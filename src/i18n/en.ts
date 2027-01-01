@@ -338,7 +338,9 @@ export const en = {
   "settings.startup.library": "Library",
   "settings.startup.resume": "Resume last book",
   "settings.confirmDelete": "Confirm before deleting",
-  "settings.reduceMotion": "Reduce motion",
+  "settings.reduceMotion": "Reduce animations",
+  "settings.reduceMotion.hint":
+    "Turns off animations, smooth scrolling and blurred bars. The app responds sooner and uses less power. Auto follows your system.",
   "settings.reduceMotion.auto": "Auto",
 
   // downloads

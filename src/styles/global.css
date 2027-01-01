@@ -454,12 +454,6 @@ input[type="search"]::-webkit-search-cancel-button {
 .riwaq-opt[aria-selected="false"]:hover {
   background: var(--opt-hover);
 }
-@media (prefers-reduced-motion: reduce) {
-  .riwaq-opt {
-    transition: none;
-  }
-}
-
 /* Redundant since the universal rule above: these three say exactly what it
    already says, for a subset of elements. Kept only so their ~11 call sites
    don't become dangling class names; removing both together is a follow-up
@@ -583,14 +577,13 @@ input[type="range"]::-moz-range-thumb {
   cursor: pointer;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  input[type="range"]::-webkit-slider-thumb {
-    transition: none;
-  }
+[data-calm] input[type="range"]::-webkit-slider-thumb {
+  transition: none;
+}
+[data-calm]
   [data-slider-track][data-dragging]
-    > input[type="range"]::-webkit-slider-thumb {
-    transform: none;
-  }
+  > input[type="range"]::-webkit-slider-thumb {
+  transform: none;
 }
 
 /* Focus: the theme's focus colour, at least 3:1 on every surface. */
@@ -646,8 +639,8 @@ input:focus-visible,
 
 /* Volume-accordion body reveal — fades/rises the chapter list in when a
    volume is expanded. Collapse is instant (the list unmounts); the header
-   chevron rotates both ways to signal state. Auto-disabled under
-   prefers-reduced-motion by the global rule below. */
+   chevron rotates both ways to signal state. Stopped by Reduce
+   animations through the [data-calm] rule below. */
 @keyframes riwaq-collapse-enter {
   from {
     opacity: 0;
@@ -842,12 +835,19 @@ input:focus-visible,
   animation: riwaq-nav-pop 280ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
+/* Reduce animations. `data-calm` is on <html> while the setting is on, or on
+   Auto while the system asks for less motion (styles/motion.ts), so Off wins
+   over the system too. Nothing moves, and nothing costs anything: no looping
+   animation keeps the page drawing, and no glass re-blurs the page on every
+   frame it scrolls. Each thing left shows its resting state. */
+[data-calm] *,
+[data-calm] *::before,
+[data-calm] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 /* Horizontally mirror directional icons (back/next arrows, disclosure
@@ -1009,6 +1009,10 @@ input:focus-visible,
   .riwaq-chrome-glass {
     background: var(--riwaq-chrome-opaque, transparent) !important;
   }
+}
+/* The same for Reduce animations, which takes the blur away. */
+[data-calm] .riwaq-chrome-glass {
+  background: var(--riwaq-chrome-opaque, transparent) !important;
 }
 
 /* The phone reader's pan fallback (reader/scroll/touchPanFallback.ts) works
