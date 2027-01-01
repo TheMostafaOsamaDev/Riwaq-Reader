@@ -58,7 +58,6 @@ import {
   BASE_W,
   BOOK_PLACES,
   BOOK_SIZE,
-  BOOK_STYLES,
   DIM,
   EXPORT_SCALE,
   FACES,
@@ -511,18 +510,19 @@ export function QuoteEditor({
     ),
     book: (
       <div className="q-stack">
-        <div role="group" aria-label={tr("quote.book")}>
-          <SegRow
-            theme={theme}
-            value={options.bookStyle}
-            onChange={(bookStyle) => setQuotePrefs({ bookStyle })}
-            options={BOOK_STYLES.map((value) => ({
-              value,
-              label: tr(`quote.book.${value}`),
-            }))}
-          />
-        </div>
-        {options.bookStyle !== "none" && (
+        <SwitchRow
+          theme={theme}
+          label={tr("quote.showBook")}
+          on={options.book}
+          onChange={(book) => setQuotePrefs({ book })}
+        />
+        <SwitchRow
+          theme={theme}
+          label={tr("quote.credit")}
+          on={options.credit}
+          onChange={(credit) => setQuotePrefs({ credit })}
+        />
+        {options.book && (
           <>
             {options.look === "cover" && (
               <div role="group" aria-label={tr("quote.place")}>
@@ -546,11 +546,9 @@ export function QuoteEditor({
             {slider(tr("quote.shadow"), PART, options.shadow, (shadow) =>
               setQuotePrefs({ shadow }),
             )}
-            {/* One that stands has the corners of its boards. */}
-            {options.bookStyle !== "depth" &&
-              slider(tr("quote.corners"), PART, options.corners, (corners) =>
-                setQuotePrefs({ corners }),
-              )}
+            {slider(tr("quote.corners"), PART, options.corners, (corners) =>
+              setQuotePrefs({ corners }),
+            )}
           </>
         )}
       </div>
@@ -735,12 +733,6 @@ export function QuoteEditor({
             }))}
           />
         </div>
-        <SwitchRow
-          theme={theme}
-          label={tr("quote.credit")}
-          on={options.credit}
-          onChange={(credit) => setQuotePrefs({ credit })}
-        />
         <SwitchRow
           theme={theme}
           label={tr("quote.label")}

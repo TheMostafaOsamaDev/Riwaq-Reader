@@ -34,7 +34,7 @@ const ALLOWED: Record<string, [lines: number, why: string]> = {
   "components/profile/profile.css": [2, "a button on the profile cover"],
   "profile/profileStore.ts": [1, "white under a see-through picture"],
   // A picture to keep or send, the same whatever the app's theme.
-  "quote/draw.ts": [14, "light words on a picture, shadows"],
+  "quote/draw.ts": [9, "light words on a picture, shadows"],
   "quote/tones.ts": [15, "its colours"],
   // Not the app's own colours.
   "components/BrandMark.tsx": [2, "the logo"],

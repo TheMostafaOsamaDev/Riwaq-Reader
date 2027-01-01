@@ -191,128 +191,21 @@ class Painter {
     ctx.restore();
   }
 
-  /** The book, in the middle of `b`, as the reader likes it shown. */
+  /** The book's cover: flat, with a soft shadow. */
   private book(b: Box): void {
     const { ctx } = this;
-    const { bookStyle, corners } = this.parts.options;
-    if (bookStyle === "none") return;
-    if (bookStyle === "depth") {
-      this.standing(b);
-      return;
-    }
-    ctx.save();
-    if (bookStyle === "tilt") {
-      ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
-      ctx.rotate(((this.rtl ? 6 : -6) * Math.PI) / 180);
-      // Turned, it still fits where it was.
-      ctx.scale(0.93, 0.93);
-      ctx.translate(-b.x - b.w / 2, -b.y - b.h / 2);
-    }
+    const { corners, shadow } = this.parts.options;
     const r = corners * b.w * 0.12;
-    this.under(b, () => this.round(b, r));
+    this.shadowed(b.h * 0.05, b.h * 0.2, shadow * 0.7, () => {
+      this.round(b, r);
+      ctx.fillStyle = "#1c1713";
+      ctx.fill();
+    });
     ctx.save();
     this.round(b, r);
     ctx.clip();
     this.picture(this.parts.cover, b);
     ctx.restore();
-    this.edge(b, () => this.round(b, r));
-    ctx.restore();
-  }
-
-  /** The shadow of `shape`, as deep as the book is tall. */
-  private under(b: Box, shape: () => void): void {
-    const { shadow } = this.parts.options;
-    this.shadowed(b.h * 0.07, b.h * 0.2, shadow * 0.7, () => {
-      shape();
-      this.ctx.fillStyle = "#1c1713";
-      this.ctx.fill();
-    });
-  }
-
-  /** A hairline, so a cover never melts into a ground of its own colour. */
-  private edge(b: Box, shape: () => void): void {
-    const { ctx } = this;
-    shape();
-    ctx.strokeStyle = this.light ? "rgba(0,0,0,.14)" : "rgba(255,255,255,.2)";
-    ctx.lineWidth = Math.min(1, b.w / 110);
-    ctx.stroke();
-  }
-
-  /** The book standing, turned a little: its spine, and its cover narrowing
-   *  away from it. Drawn in upright slices, each as tall as its distance
-   *  makes it. */
-  private standing(b: Box): void {
-    const { ctx } = this;
-    const { cover, tone } = this.parts;
-    // Along the book from the outer edge of its spine.
-    const at = (d: number) => (this.rtl ? b.x + b.w - d : b.x + d);
-    const spine = b.w * 0.13;
-    const mid = b.y + b.h / 2;
-    /** Half its height `d` along. */
-    const half = (d: number) =>
-      (b.h / 2) *
-      (d < spine
-        ? 0.955 + 0.045 * (d / spine)
-        : 1 - 0.07 * ((d - spine) / (b.w - spine)));
-    const side = (from: number, to: number) => {
-      ctx.beginPath();
-      ctx.moveTo(at(from), mid - half(from));
-      ctx.lineTo(at(to), mid - half(to));
-      ctx.lineTo(at(to), mid + half(to));
-      ctx.lineTo(at(from), mid + half(from));
-      ctx.closePath();
-    };
-    const whole = () => {
-      ctx.beginPath();
-      for (const [d, s] of [
-        [0, -1],
-        [spine, -1],
-        [b.w, -1],
-        [b.w, 1],
-        [spine, 1],
-        [0, 1],
-      ]) {
-        ctx.lineTo(at(d), mid + s * half(d));
-      }
-      ctx.closePath();
-    };
-    this.under(b, whole);
-    ctx.save();
-    side(spine, b.w);
-    ctx.clip();
-    const front = b.w - spine;
-    const c = cropOf(cover, front, b.h);
-    const slices = Math.max(12, Math.round(front / 2));
-    for (let i = 0; i < slices; i++) {
-      // Each runs on under the next, or the joins show as stripes.
-      const [t0, t1] = [i / slices, Math.min(1, (i + 2) / slices)];
-      const [d0, d1] = [spine + front * t0, spine + front * t1];
-      const tall = half(d0) * 2;
-      ctx.drawImage(
-        cover.img,
-        // The spine is on the other side of a book that opens the other way.
-        c.x + c.w * (this.rtl ? 1 - t1 : t0),
-        c.y,
-        c.w * (t1 - t0),
-        c.h,
-        Math.min(at(d0), at(d1)),
-        mid - tall / 2,
-        d1 - d0,
-        tall,
-      );
-    }
-    ctx.restore();
-    const shade = ctx.createLinearGradient(at(spine), 0, at(b.w), 0);
-    shade.addColorStop(0, "rgba(255,255,255,.14)");
-    shade.addColorStop(0.07, "rgba(0,0,0,.12)");
-    shade.addColorStop(0.16, "rgba(0,0,0,0)");
-    side(spine, b.w);
-    ctx.fillStyle = shade;
-    ctx.fill();
-    side(0, spine);
-    ctx.fillStyle = mix(tone[0], "#000000", 0.45);
-    ctx.fill();
-    this.edge(b, whole);
   }
 
   // ── words  // ── words ───────────────────────────────────────────────────────────────
@@ -445,8 +338,8 @@ class Painter {
 
   /** The small cover's height beside the credit, and the room both take. */
   private get thumb(): number {
-    const { bookStyle, bookSize } = this.parts.options;
-    return bookStyle === "none" ? 0 : 48 * bookSize;
+    const { book, bookSize } = this.parts.options;
+    return book ? 48 * bookSize : 0;
   }
   private get foot(): number {
     return Math.max(this.parts.options.credit ? 38 : 0, this.thumb);
@@ -501,20 +394,19 @@ class Painter {
 
   /** The cover large, and the words above, below or beside it. */
   private cover(): void {
-    const { shape, bookStyle, bookPlace, bookSize, credit } =
-      this.parts.options;
+    const { shape, book, bookPlace, bookSize, credit } = this.parts.options;
     const M = 30;
     const foot = credit ? 48 : 0;
-    const under = bookPlace === "bottom" && bookStyle !== "none" ? 10 : 0;
+    const under = book && bookPlace === "bottom" ? 10 : 0;
     const all = box(M, M, BASE_W - 2 * M, this.h - M - 16 - foot - under);
     if (credit) {
       this.credit(box(M, this.h - foot - 8, all.w, 42), {
-        side: bookPlace === "side" ? "start" : "center",
+        side: book && bookPlace === "side" ? "start" : this.align,
         thumb: false,
       });
     }
     const words = { max: 42 };
-    if (bookStyle === "none") {
+    if (!book) {
       this.passage(all, words);
       return;
     }
@@ -720,10 +612,10 @@ class Painter {
   /** Large letters from the top, the whole book standing at the foot. */
   private poster(): void {
     const { rtl } = this;
-    const { shape, bookSize, bookStyle, credit } = this.parts.options;
+    const { shape, bookSize, book, credit } = this.parts.options;
     const M = 28;
     const own = { post: 128, square: 92, story: 190 }[shape] * bookSize;
-    const h = bookStyle === "none" ? 0 : Math.min(own, this.h * 0.5);
+    const h = book ? Math.min(own, this.h * 0.5) : 0;
     const w = h * this.ratio;
     const base = this.h - 16;
     const foot = Math.max(h, credit ? 60 : 0);

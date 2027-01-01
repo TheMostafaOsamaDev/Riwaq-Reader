@@ -3,10 +3,6 @@
 export const LOOKS = ["marker", "scene", "page", "cover", "poster"] as const;
 export type Look = (typeof LOOKS)[number];
 
-/** How the book itself is shown. */
-export const BOOK_STYLES = ["flat", "tilt", "depth", "none"] as const;
-export type BookStyle = (typeof BOOK_STYLES)[number];
-
 /** Where the cover look puts it. */
 export const BOOK_PLACES = ["top", "bottom", "side"] as const;
 export type BookPlace = (typeof BOOK_PLACES)[number];
@@ -51,7 +47,8 @@ export interface QuoteOptions {
   panX: number;
   panY: number;
   mono: boolean;
-  bookStyle: BookStyle;
+  /** The cover is shown. */
+  book: boolean;
   bookPlace: BookPlace;
   /** 1 being the look's own size. */
   bookSize: number;

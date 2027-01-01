@@ -164,17 +164,16 @@ it("moves the background with a drag, and puts a new one back in place", async (
   expect(quotePrefs.state.data.panX).toBe(0);
 });
 
-it("shows the book as chosen, and can leave it out", async () => {
+it("places the book on the cover look, and can leave it out", async () => {
   await open();
-  await click("3D");
-  expect(last().options.bookStyle).toBe("depth");
   // Only the cover look has a place for it to be.
   expect(find("Beside")).toBeUndefined();
   await click("Cover");
   await click("Beside");
-  expect(last().options.bookPlace).toBe("side");
-  await click("Hidden");
-  expect(last().options.bookStyle).toBe("none");
+  expect(last().options).toMatchObject({ book: true, bookPlace: "side" });
+  await click("Book cover");
+  await click("Book and author");
+  expect(last().options).toMatchObject({ book: false, credit: false });
   expect(find("Beside")).toBeUndefined();
 });
 

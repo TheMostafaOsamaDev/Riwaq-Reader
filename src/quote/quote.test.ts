@@ -132,7 +132,7 @@ describe("what is remembered", () => {
     expect(
       parsePrefs({
         look: "nope",
-        bookStyle: "depth",
+        book: false,
         label: false,
         dim: 9,
         blur: "x",
@@ -142,7 +142,7 @@ describe("what is remembered", () => {
       }),
     ).toEqual({
       ...DEFAULT_PREFS,
-      bookStyle: "depth",
+      book: false,
       label: false,
       panX: -0.5,
       images: ["bg-1.jpg"],
