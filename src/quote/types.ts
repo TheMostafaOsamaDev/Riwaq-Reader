@@ -18,8 +18,8 @@ export type MarkStyle = (typeof MARK_STYLES)[number];
 export const SHAPES = ["post", "square", "story"] as const;
 export type Shape = (typeof SHAPES)[number];
 
-/** What is behind the words: a colour, the book's cover, or the reader's own
- *  picture. */
+/** What is behind the words: a colour, the book's cover, or a picture of the
+ *  app's or the reader's own. */
 export const GROUNDS = ["tone", "cover", "image"] as const;
 export type Ground = (typeof GROUNDS)[number];
 
@@ -39,6 +39,10 @@ export type Face = (typeof FACES)[number];
 export const ALIGNS = ["start", "center"] as const;
 export type Align = (typeof ALIGNS)[number];
 
+/** Which way the passage runs: as its letters do, or as the reader says. */
+export const DIRECTIONS = ["auto", "ltr", "rtl"] as const;
+export type Direction = (typeof DIRECTIONS)[number];
+
 /** How close a background is, and where it is moved to (-1 to 1 each way). */
 export interface Placement {
   zoom: number;
@@ -54,6 +58,7 @@ export interface QuoteOptions extends Placement {
   tone: ToneKey;
   face: Face;
   align: Align;
+  direction: Direction;
   /** Text size, 1 being what fits well. */
   size: number;
   /** How far a picture behind the words is darkened and blurred. */
@@ -130,6 +135,8 @@ export interface Pic {
   img: CanvasImageSource;
   w: number;
   h: number;
+  /** Dark words go on it. */
+  pale?: boolean;
 }
 
 /** The picture's width in the units everything is drawn in. */

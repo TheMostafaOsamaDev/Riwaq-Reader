@@ -1,0 +1,243 @@
+/* The panel for a passage (PassagePanel.tsx). Colours come in as --pp-* from
+   the theme. Nothing to tap is under 48px. */
+
+.pp-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  border: 1px solid var(--pp-rule);
+  border-radius: 16px;
+  background: var(--pp-bg);
+  box-shadow: 0 12px 36px var(--shadow);
+}
+/* While a note is written. */
+.pp-card[role="dialog"] {
+  width: 420px;
+  padding: 14px;
+}
+/* The phone's. */
+.pp-bar {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(420px, calc(100vw - 16px));
+  padding: 4px;
+  border: 1px solid var(--pp-rule);
+  border-radius: 18px;
+  background: var(--pp-bg);
+  box-shadow: 0 12px 32px var(--shadow);
+}
+.pp-bar[role="dialog"] {
+  padding: 14px;
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* From edge to edge of it. */
+.pp-bar [role="group"] {
+  flex: none;
+  margin-inline: -4px;
+}
+.pp-bar[role="dialog"] [role="group"] {
+  margin-inline: -14px;
+}
+/* They open away from the passage, so the buttons stay under the finger. */
+.pp-bar .pp-tools {
+  gap: 4px;
+}
+.pp-bar[data-side="above"] .pp-tools {
+  flex-direction: column-reverse;
+}
+.pp-bar .pp-note {
+  margin: 8px 8px 4px;
+}
+
+.pp-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pp-card .pp-tools {
+  flex-flow: row wrap;
+  gap: 0;
+}
+.pp-actions {
+  display: grid;
+  flex: 1 0 auto;
+}
+.pp-actions > .pp-row {
+  grid-area: 1 / 1;
+}
+.pp-card .pp-actions {
+  margin-inline-start: 6px;
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid var(--pp-rule);
+}
+
+.pp-rail {
+  display: flex;
+  align-items: center;
+}
+.pp-arrow {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--pp-ink);
+  cursor: pointer;
+  transition:
+    background 160ms ease-out,
+    opacity 160ms ease-out;
+}
+.pp-arrow:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.pp-row {
+  display: flex;
+  gap: 10px;
+}
+.pp-button {
+  flex: 1 1 auto;
+  min-width: 48px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--pp-control);
+  color: var(--pp-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+  transition:
+    background 160ms ease-out,
+    color 160ms ease-out;
+}
+.pp-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.pp-button svg {
+  flex: none;
+}
+/* As wide as the longer of the two things it says. */
+.pp-button span[data-other]::after {
+  content: attr(data-other);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.pp-bar .pp-actions .pp-button {
+  flex-direction: column;
+  gap: 4px;
+  min-height: 56px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+.pp-bar .pp-actions .pp-button[aria-expanded="true"] {
+  background: var(--pp-control);
+}
+.pp-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+.pp-button[data-kind="main"] {
+  background: var(--pp-accent);
+  color: var(--pp-on-accent);
+}
+.pp-button[data-kind="danger"] {
+  color: var(--danger);
+}
+.pp-button[data-kind="sure"] {
+  background: var(--danger);
+  color: var(--pp-bg);
+}
+/* Nothing stands out from the rest. */
+.pp-actions .pp-row {
+  gap: 2px;
+}
+.pp-card .pp-actions .pp-button {
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.pp-card span[data-other] {
+  text-align: start;
+}
+.pp-actions .pp-button:not([data-kind="sure"], [aria-expanded="true"]) {
+  background: transparent;
+}
+.pp-actions .pp-button[data-kind="main"] {
+  color: var(--pp-ink);
+}
+@media (hover: hover) {
+  .pp-button:enabled:hover {
+    filter: brightness(0.95);
+  }
+  .pp-arrow:enabled:hover,
+  .pp-actions .pp-button:not([data-kind="sure"]):hover {
+    background: var(--pp-control);
+    filter: none;
+  }
+}
+
+.pp-note {
+  flex: none;
+  max-height: 96px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline: 12px;
+  border-inline-start: 3px solid;
+  font-size: 15px;
+  line-height: 24px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pp-card .pp-note {
+  /* As wide as the row under it, never wider. */
+  box-sizing: border-box;
+  width: 0;
+  min-width: calc(100% - 16px);
+  margin: 6px 8px 2px;
+}
+.pp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pp-form h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.pp-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: none;
+  padding: 12px 14px;
+  border: 1px solid var(--pp-edge);
+  border-radius: 12px;
+  background: var(--field);
+  color: var(--field-ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.6;
+}

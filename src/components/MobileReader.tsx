@@ -51,6 +51,7 @@ import {
   attachTouchPanFallback,
   movesThePage,
 } from "../reader/scroll/touchPanFallback";
+import { noteUnsaved } from "./PassagePanel";
 import { SelectionPopover } from "./SelectionPopover";
 import { HANDLE_CLEARANCE, SelectionLayer } from "./SelectionLayer";
 import {
@@ -105,6 +106,7 @@ import type {
   Tweaks,
 } from "../types/reader";
 import { quoteFromBook, quoteHighlight } from "../quote/quoteStore";
+import { noteHolder } from "../reader/highlightGroups";
 
 // ---- Custom selection helpers --------------------------------------
 // We replace native text selection on mobile with a hand-rolled
@@ -1126,7 +1128,7 @@ export function MobileReader({
         (node) =>
           node instanceof HTMLElement && node.dataset.popover === "highlight",
       );
-      if (inPopover) return;
+      if (inPopover || noteUnsaved()) return;
 
       // Used to bail out if the native selection was still live — our
       // custom selection model no longer uses the native selection at all,
@@ -1158,6 +1160,8 @@ export function MobileReader({
     setSelDragging(false);
   };
   const quoteHl = (h: Highlight) => quoteHighlight(book, h, state.highlights);
+  /** The part of the open highlight that its note is kept on. */
+  const noted = activeHl && noteHolder(activeHl.highlight, state.highlights);
   const createFromSelection = (color: HighlightColor, note?: string) => {
     if (!selAnchor) return;
     // Multi-paragraph selections become N highlights that share one
@@ -1730,6 +1734,7 @@ export function MobileReader({
       {selAnchor && (
         <SelectionPopover
           theme={theme}
+          phone={true}
           anchor={{
             // No live branch here, unlike the desktop reader: this one
             // renders BookBody with `selectable={false}`, so its selection
@@ -1738,7 +1743,6 @@ export function MobileReader({
             // anchor on every pointermove of the drag, so there is nothing
             // stale for a live read to correct.
             getAnchor: () => rectForSegments(selAnchor.segments),
-            placement: "below",
             insets: MOBILE_READING_INSETS,
             // Clear of the handles' dots, which hang past the lines.
             gap: HANDLE_CLEARANCE,
@@ -1758,7 +1762,9 @@ export function MobileReader({
         <HighlightActionPopover
           theme={theme}
           themeKey={themeKey}
+          phone={true}
           highlight={activeHl.highlight}
+          note={noted?.note ?? ""}
           anchor={{
             getAnchor: () => rectForMark(activeHl.highlight.id),
             insets: MOBILE_READING_INSETS,
@@ -1768,21 +1774,16 @@ export function MobileReader({
             onDeleteHighlight(activeHl.highlight.id);
             setActiveHl(null);
           }}
-          onUpdateNote={(note) => {
-            onUpdateHighlightNote(activeHl.highlight.id, note);
-            setActiveHl(null);
-          }}
+          onUpdateNote={(note) =>
+            noted && onUpdateHighlightNote(noted.id, note)
+          }
           onQuote={() => {
             quoteHl(activeHl.highlight);
             setActiveHl(null);
           }}
-          onUpdateColor={(color) => {
-            onUpdateHighlightColor(activeHl.highlight.id, color);
-            setActiveHl({
-              ...activeHl,
-              highlight: { ...activeHl.highlight, color },
-            });
-          }}
+          onUpdateColor={(color) =>
+            onUpdateHighlightColor(activeHl.highlight.id, color)
+          }
           onDismiss={() => setActiveHl(null)}
         />
       )}

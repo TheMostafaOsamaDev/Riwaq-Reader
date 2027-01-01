@@ -63,6 +63,7 @@ const READER_PROBE = (() => {
     return false;
   }
 })();
+import { noteUnsaved } from "./PassagePanel";
 import { SelectionPopover } from "./SelectionPopover";
 import { HighlightActionPopover } from "./HighlightActionPopover";
 import type { EpubBook } from "../epub/types";
@@ -120,6 +121,7 @@ import { chapterReadFraction } from "../reader/scroll/usePositionReporter";
 import { holdPosition } from "../reader/scroll/holdPosition";
 import { useReadingProgress } from "../reader/useReadingProgress";
 import { quoteFromBook, quoteHighlight } from "../quote/quoteStore";
+import { noteHolder } from "../reader/highlightGroups";
 
 interface Props {
   theme: Theme;
@@ -882,7 +884,7 @@ export function DesktopReader({
         (node) =>
           node instanceof HTMLElement && node.dataset.popover === "highlight",
       );
-      if (inPopover) return;
+      if (inPopover || noteUnsaved()) return;
       // Defer one tick so the browser has finalized the selection.
       window.setTimeout(() => {
         const next = resolveSelectionAnchor();
@@ -927,7 +929,7 @@ export function DesktopReader({
         (node) =>
           node instanceof HTMLElement && node.dataset.popover === "highlight",
       );
-      if (inPopover) return;
+      if (inPopover || noteUnsaved()) return;
 
       // Tail of a drag-select that landed on a mark/text — let the
       // pointerup handler set the create popover; don't dismiss here.
@@ -962,6 +964,8 @@ export function DesktopReader({
     window.getSelection()?.removeAllRanges();
   };
   const quoteHl = (h: Highlight) => quoteHighlight(book, h, state.highlights);
+  /** The part of the open highlight that its note is kept on. */
+  const noted = activeHl && noteHolder(activeHl.highlight, state.highlights);
   const createFromSelection = (color: HighlightColor, note?: string) => {
     if (!selAnchor) return;
     // Multi-paragraph selections become N highlights that share one
@@ -1497,6 +1501,7 @@ export function DesktopReader({
       {selAnchor && (
         <SelectionPopover
           theme={theme}
+          phone={false}
           // Re-measured from the stored paragraph offsets rather than
           // from window.getSelection(), so the toolbar keeps up with
           // the text as the column scrolls — and keeps working while
@@ -1520,7 +1525,9 @@ export function DesktopReader({
         <HighlightActionPopover
           theme={theme}
           themeKey={themeKey}
+          phone={false}
           highlight={activeHl.highlight}
+          note={noted?.note ?? ""}
           anchor={{
             getAnchor: () => rectForMark(activeHl.highlight.id),
             insets: { top: CHROME_INSET_TOP, bottom: CHROME_INSET_BOTTOM },
@@ -1529,21 +1536,16 @@ export function DesktopReader({
             onDeleteHighlight(activeHl.highlight.id);
             setActiveHl(null);
           }}
-          onUpdateNote={(note) => {
-            onUpdateHighlightNote(activeHl.highlight.id, note);
-            setActiveHl(null);
-          }}
+          onUpdateNote={(note) =>
+            noted && onUpdateHighlightNote(noted.id, note)
+          }
           onQuote={() => {
             quoteHl(activeHl.highlight);
             setActiveHl(null);
           }}
-          onUpdateColor={(color) => {
-            onUpdateHighlightColor(activeHl.highlight.id, color);
-            setActiveHl({
-              ...activeHl,
-              highlight: { ...activeHl.highlight, color },
-            });
-          }}
+          onUpdateColor={(color) =>
+            onUpdateHighlightColor(activeHl.highlight.id, color)
+          }
           onDismiss={() => setActiveHl(null)}
         />
       )}

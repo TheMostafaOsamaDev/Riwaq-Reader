@@ -10,7 +10,11 @@ import { THEMES } from "../styles/tokens";
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 const m = vi.hoisted(() => ({
-  drawn: [] as { options: Record<string, unknown>; back: unknown }[],
+  drawn: [] as {
+    options: Record<string, unknown>;
+    back: unknown;
+    pale: boolean;
+  }[],
   files: {} as Record<string, unknown>,
 }));
 // No canvas here: what reaches the renderer is what is looked at.
@@ -107,16 +111,20 @@ beforeEach(() => {
   // The preview draws only once it has room.
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(600);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+  // The app's own backgrounds.
+  vi.stubGlobal("fetch", async () => new Response(new Uint8Array([9])));
   URL.createObjectURL = () => "blob:x";
   URL.revokeObjectURL = () => {};
 });
-afterEach(close);
+afterEach(() => {
+  close();
+  vi.unstubAllGlobals();
+});
 
 it("keeps an uploaded background, and starts the next quote with it", async () => {
   await open();
-  await click("My image");
-  expect(find("Always start")).toBeUndefined();
-  await click("Add a background");
+  await click("Image");
+  await click("Add yours");
   expect(last()).toMatchObject({
     options: { ground: "image" },
     back: { pic: { name: 7 }, blur: 0, mono: false },
@@ -128,7 +136,7 @@ it("keeps an uploaded background, and starts the next quote with it", async () =
   close();
 
   await open();
-  expect(pressed("My image")).toBe(true);
+  expect(pressed("Image")).toBe(true);
   expect(last()).toMatchObject({
     options: { look: "marker", ground: "image" },
     back: { pic: { name: 7 }, blur: 0, mono: false },
@@ -142,8 +150,8 @@ it("keeps an uploaded background, and starts the next quote with it", async () =
 
 it("remembers where each background was dragged and zoomed to", async () => {
   await open();
-  await click("My image");
-  await click("Add a background");
+  await click("Image");
+  await click("Add yours");
   const canvas = document.querySelector(".q-view canvas") as HTMLElement;
   canvas.setPointerCapture = () => {};
   const at = (type: string, x: number, pointerId = 1) =>
@@ -189,11 +197,15 @@ it("remembers where each background was dragged and zoomed to", async () => {
   expect(zoom).toBeLessThan(2);
   // Another starts in its middle, and the first is still where it was.
   await new Promise((r) => setTimeout(r, 2));
-  await click("Add a background");
+  await click("Choose an image");
+  await click("Add yours");
   expect(last().options).toMatchObject({ zoom: 1, panX: 0 });
-  await click("Background 2");
+  await click("Choose an image");
+  await click("Your image 2");
   expect(last().options.zoom).toBe(zoom);
-  await click("Remove this background");
+  await click("Choose an image");
+  await click("Delete your image 2");
+  await click("Delete image 2");
   expect(last().options).toMatchObject({ zoom: 1, panX: 0 });
   expect(quotePrefs.state.data.placed).toEqual({});
 });
@@ -220,13 +232,62 @@ it("places the book on the cover look, and can leave it out", async () => {
 
 it("removes a background and its files", async () => {
   await open();
-  await click("My image");
-  await click("Add a background");
+  await click("Image");
+  await click("Add yours");
   await click("Always start");
-  await click("Remove this background");
+  await click("Choose an image");
+  await click("Delete your image 1");
+  // Asked first, with a way out.
+  await click("Cancel");
+  expect(quotePrefs.state.data.images).toHaveLength(1);
+  await click("Delete your image 1");
+  await click("Delete image 1");
   expect(quotePrefs.state.data).toMatchObject({ images: [], always: null });
   expect(Object.keys(m.files)).toEqual(["quotes.json"]);
-  expect(last().back).toMatchObject({ pic: "cover" });
+  // One of the app's own is there in its place, and can't be deleted.
+  expect(last().back).toMatchObject({ pic: { name: 9 } });
+  expect(find("Delete")).toBeUndefined();
+});
+
+it("opens the images in a popup, which Escape closes by itself", async () => {
+  await open();
+  quote.set({ source });
+  await click("Image");
+  const popup = () => document.querySelector(".q-box");
+  await click("Riwaq image 3");
+  expect(popup()).toBeNull();
+  expect(last()).toMatchObject({
+    options: { ground: "image" },
+    back: { pic: { name: 9 } },
+  });
+  // Dark words on a light one.
+  expect(last().pale).toBe(false);
+  await click("Choose an image");
+  await click("Riwaq image 18");
+  expect(last().pale).toBe(true);
+  expect(document.querySelector('[aria-label="Lighten"]')).not.toBeNull();
+  await click("Choose an image");
+  act(() => {
+    popup()?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+  });
+  expect(popup()).toBeNull();
+  expect(quote.state.source).not.toBeNull();
+});
+
+it("turns the words the other way, for this quote", async () => {
+  await open();
+  expect(last().options.direction).toBe("auto");
+  // Seen only when the words start from a side.
+  await click("Centre");
+  await click("Right to left");
+  expect(last().options).toMatchObject({ direction: "rtl", align: "start" });
+  await click("Centre");
+  expect(last().options).toMatchObject({ direction: "rtl", align: "center" });
+  close();
+  await open();
+  expect(last().options.direction).toBe("auto");
 });
 
 it("remembers the look and the label, not the font", async () => {

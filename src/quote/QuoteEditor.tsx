@@ -19,6 +19,7 @@ import { encodeCanvas } from "../store/canvasFile";
 import { showNotice } from "../store/notices";
 import { useBackLayer } from "../store/useBackLayer";
 import { FONT_STACKS, type Theme, Z } from "../styles/tokens";
+import { BUILT_IN } from "./backgrounds";
 import {
   BackgroundPart,
   BookPart,
@@ -28,6 +29,7 @@ import {
   type PartProps,
   pixelRatio,
 } from "./EditorParts";
+import { keepTabIn } from "./ImagePicker";
 import { useMove } from "./move";
 import { paint, useAssets } from "./pictures";
 import "./quote.css";
@@ -72,6 +74,8 @@ function themeVars(theme: Theme): CSSProperties {
     "--q-accent": theme.accent,
     "--q-soft": theme.accentSoft,
     "--q-shadow": theme.shadow,
+    "--q-scrim": theme.scrim,
+    "--q-danger": theme.danger,
   };
   return { ...vars, fontFamily: FONT_STACKS.sans } as CSSProperties;
 }
@@ -108,11 +112,9 @@ export function QuoteEditor({
   }, []);
 
   // The one picked now, else the one always started with, else the newest.
-  const { images } = prefs;
+  const all = [...prefs.images, ...BUILT_IN];
   const background =
-    [chosen, prefs.always].find((x) => x && images.includes(x)) ??
-    images[0] ??
-    null;
+    [chosen, prefs.always].find((x) => x !== null && all.includes(x)) ?? all[0];
   const assets = useAssets(source, background);
   const options = useMemo(
     () => optionsFor(prefs, picked, background),
@@ -152,13 +154,13 @@ export function QuoteEditor({
     height,
     fit,
     at: options,
-    onMove: (to) => background && placeBackground(background, to),
+    onMove: (to) => placeBackground(background, to),
   });
 
   const fresh = startedOver(prefs, background);
   const changed =
     Object.keys(picked).length > 0 ||
-    Boolean(background && prefs.placed[background]) ||
+    Boolean(prefs.placed[background]) ||
     (Object.keys(DEFAULT_PREFS) as (keyof typeof prefs)[]).some(
       (k) => k !== "placed" && prefs[k] !== fresh[k],
     );
@@ -217,19 +219,7 @@ export function QuoteEditor({
   const onKeyDown = (e: KeyboardEvent) => {
     e.stopPropagation();
     if (e.key === "Escape" && !e.defaultPrevented) closeQuote();
-    if (e.key !== "Tab" || !root.current) return;
-    const all = [
-      ...root.current.querySelectorAll<HTMLElement>("button, input"),
-    ].filter((el) => !(el as HTMLButtonElement).disabled);
-    const [first, last] = [all[0], all[all.length - 1]];
-    const at = document.activeElement;
-    if (e.shiftKey && (at === first || at === root.current)) {
-      e.preventDefault();
-      last?.focus();
-    } else if (!e.shiftKey && at === last) {
-      e.preventDefault();
-      first?.focus();
-    }
+    keepTabIn(e, root.current);
   };
 
   const showPart = (p: Part) => {

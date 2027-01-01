@@ -1,222 +1,191 @@
 import { useEffect, useState } from "react";
-import { HighlightColorRail } from "./HighlightColorRail";
-import { SelectionNoteEditor } from "./SelectionNoteEditor";
-import {
-  HighlightToolbar,
-  NoteFieldButton,
-  ToolbarDivider,
-  TOOLBAR_ROW_H,
-  type ToolbarAnchor,
-  QuoteButton,
-} from "./HighlightToolbar";
+import { useEscapeKey } from "../hooks/useEscapeKey";
+import { useI18n } from "../i18n/useI18n";
+import { isRtl } from "../quote/text";
 import type { Highlight } from "../store/library";
+import { useBackLayer } from "../store/useBackLayer";
 import {
-  FONT_STACKS,
-  hlMark,
   type HighlightColor,
+  hlMark,
+  onCard,
   type Theme,
   type ThemeKey,
 } from "../styles/tokens";
-import { useI18n } from "../i18n/useI18n";
-import { Icon } from "./Icon";
-import { isRtl } from "../quote/text";
+import { HighlightColorRail } from "./HighlightColorRail";
+import {
+  NoteForm,
+  type PanelAnchor,
+  PanelButton,
+  PassageSurface,
+  PassageTools,
+} from "./PassagePanel";
 
 interface Props {
   theme: Theme;
   themeKey: ThemeKey;
+  phone: boolean;
   highlight: Highlight;
-  anchor: ToolbarAnchor;
+  /** Its note, which may be kept on another part of it (see noteHolder). */
+  note: string;
+  anchor: PanelAnchor;
   onDelete: () => void;
+  /** Saved at once, as is the colour; the panel stays open. An empty one
+   *  removes the note. */
   onUpdateNote: (note: string) => void;
-  /** Make a picture of it. */
-  onQuote: () => void;
-  /** The colour is stored at once and the popover stays open, so a reader can
-   *  try a few. */
   onUpdateColor: (color: HighlightColor) => void;
+  /** Open the quote editor. */
+  onQuote: () => void;
   onDismiss: () => void;
 }
 
-/** Past this the note scrolls rather than growing the popover into a
- *  wall over the page. */
-const NOTE_MAX_H = 132;
+/** Words typed and not saved, by highlight: Back can close the panel in the
+ *  middle of a sentence. They are there again when
+ *  the highlight is next opened. */
+const drafts = new Map<string, string>();
 
-/**
- * What a highlight shows when you tap it.
- *
- * With a note, that is the note — read first, then the row of things
- * you can do to it. Without one, it is just the row, and the note field
- * is an invitation rather than a record. Either way the bottom row is
- * laid out like the selection toolbar's: the same thirds, the same
- * field-shaped button, because this is the same highlight one step
- * later in its life.
- */
-export function HighlightActionPopover({
-  theme,
+/** What a highlight shows when it is tapped. Another one starts afresh. */
+export const HighlightActionPopover = (p: Props) => (
+  <Panel key={p.highlight.id} {...p} />
+);
+
+function Panel({
+  theme: base,
   themeKey,
+  phone,
   highlight,
+  note,
   anchor,
   onDelete,
   onUpdateNote,
-  onQuote,
   onUpdateColor,
+  onQuote,
   onDismiss,
 }: Props) {
   const { tr } = useI18n();
+  const theme = onCard(base);
+  const { id } = highlight;
+  // Shown as picked and as written, before the library has stored it.
+  const [color, setColor] = useState(highlight.color);
+  const [saved, setSaved] = useState(note.trim());
+  const [draft, setDraft] = useState(saved);
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(highlight.note ?? "");
-  // Deleting a highlight you have written against throws the writing
-  // away, and there is no undo to catch it. So that delete asks first.
-  // A bare highlight is one tap to remake, so that one does not.
+  // Deleting one with a note throws the writing away, and nothing brings it
+  // back. A bare highlight is one tap to make again, so that isn't asked.
   const [confirming, setConfirming] = useState(false);
 
-  // Reset when pointed at a different highlight. Both pieces of state
-  // above are seeded from props, and a `useState` initialiser does not
-  // re-run — so without this the popover would open on a second
-  // highlight showing the first one's draft, and with its delete
-  // already armed. Doing it here rather than asking every call site
-  // for a `key` keeps the component correct however it is mounted.
-  const [shownId, setShownId] = useState(highlight.id);
-  if (shownId !== highlight.id) {
-    setShownId(highlight.id);
-    setDraft(highlight.note ?? "");
+  const write = (text: string) => {
+    setDraft(text);
+    if (text.trim() === saved) drafts.delete(id);
+    else drafts.set(id, text);
+  };
+  const edit = () => {
+    setDraft(drafts.get(id) ?? saved);
+    setEditing(true);
+  };
+  // After the panel itself is up, so that Back leaves the editor first.
+  useEffect(() => {
+    if (drafts.has(id)) edit();
+  }, []);
+
+  /** One step back: out of the editor or the question, not of the panel. */
+  const inside = editing || confirming;
+  const back = () => {
     setEditing(false);
     setConfirming(false);
-  }
+  };
+  useBackLayer(inside, back);
+  useEscapeKey(inside, back);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      // Back out one layer at a time: out of the editor, out of the
-      // confirm, and only then out of the popover.
-      if (editing) {
-        e.stopPropagation();
-        setEditing(false);
-        setDraft(highlight.note ?? "");
-      } else if (confirming) {
-        e.stopPropagation();
-        setConfirming(false);
-      } else {
-        onDismiss();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [editing, confirming, highlight.note, onDismiss]);
-
-  const hasNote = Boolean(highlight.note?.trim());
-
+  const title = tr(saved ? "highlights.editNote" : "highlights.addNote");
   return (
-    <HighlightToolbar
+    <PassageSurface
+      phone={phone}
       theme={theme}
       anchor={anchor}
-      dialog={editing}
-      label={tr(editing ? "highlights.editNote" : "highlights.actions")}
+      editing={editing}
+      label={editing ? title : tr("highlights.actions")}
+      onDismiss={onDismiss}
     >
       {editing ? (
-        <SelectionNoteEditor
+        <NoteForm
           theme={theme}
+          title={title}
           note={draft}
-          onNote={setDraft}
-          // No rail here: the colours are one step back, beside the note.
-          onBack={() => {
+          saved={saved}
+          onNote={write}
+          onCancel={() => {
+            drafts.delete(id);
             setEditing(false);
-            setDraft(highlight.note ?? "");
           }}
-          onSave={() => onUpdateNote(draft)}
+          onSave={() => {
+            const text = draft.trim();
+            drafts.delete(id);
+            if (text !== saved) onUpdateNote(text);
+            setSaved(text);
+            setEditing(false);
+          }}
         />
       ) : (
         <>
-          <HighlightColorRail
-            theme={theme}
-            selected={highlight.color}
-            onPick={onUpdateColor}
-          />
-          {hasNote && (
+          {saved && (
             <div
-              dir={isRtl(highlight.note ?? "") ? "rtl" : "ltr"}
-              style={{
-                maxHeight: NOTE_MAX_H,
-                overflowY: "auto",
-                padding: "10px 12px",
-                // The same spine, in the same colour, that marks this
-                // highlight out in the margin — so the mark and the
-                // thing it opens read as one object.
-                borderInlineStart: `3px solid ${hlMark(highlight.color, themeKey)}`,
-                fontSize: 13,
-                lineHeight: 1.7,
-                whiteSpace: "pre-wrap",
-                overflowWrap: "anywhere",
-              }}
+              className="pp-note"
+              dir={isRtl(saved) ? "rtl" : "ltr"}
+              // The colour that marks it in the margin of the page.
+              style={{ borderInlineStartColor: hlMark(color, themeKey) }}
             >
-              {highlight.note}
+              {saved}
             </div>
           )}
-          <div style={{ height: 1, background: theme.rule }} />
-          <div
-            style={{
-              display: "flex",
-              alignItems: "stretch",
-              height: TOOLBAR_ROW_H,
-            }}
+          <PassageTools
+            phone={phone}
+            theme={theme}
+            color={color}
+            colours={
+              <HighlightColorRail
+                theme={theme}
+                selected={color}
+                arrows={!phone}
+                onPick={(c) => {
+                  setColor(c);
+                  setConfirming(false);
+                  onUpdateColor(c);
+                }}
+              />
+            }
+            question={
+              confirming && (
+                // Cancel is where Delete was, so a double tap deletes nothing.
+                <>
+                  <PanelButton
+                    kind="sure"
+                    icon="trash"
+                    label={tr("highlights.deleteConfirm")}
+                    say={tr("highlights.delete")}
+                    onClick={onDelete}
+                  />
+                  <PanelButton label={tr("common.cancel")} onClick={back} />
+                </>
+              )
+            }
           >
-            <button
-              onClick={() => {
-                if (hasNote && !confirming) {
-                  setConfirming(true);
-                  return;
-                }
-                onDelete();
-              }}
-              aria-label={tr(
-                confirming ? "highlights.deleteConfirm" : "highlights.delete",
-              )}
-              style={{
-                flex: confirming ? 1 : "0 0 23%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 5,
-                border: "none",
-                background: confirming ? theme.danger : "transparent",
-                color: confirming ? theme.bg : theme.danger,
-                cursor: "pointer",
-                fontFamily: FONT_STACKS.sans,
-                fontSize: 12.5,
-                fontWeight: confirming ? 600 : 500,
-                padding: 0,
-                whiteSpace: "nowrap",
-                transition: "background 160ms ease-out, color 160ms ease-out",
-              }}
-            >
-              <Icon name="trash" size={13} />
-              {/* Short label, full sentence for the screen reader: the
-                  visible text has a third of 268px to live in. */}
-              <span>
-                {tr(
-                  confirming
-                    ? "highlights.deleteConfirm"
-                    : "highlights.deleteShort",
-                )}
-              </span>
-            </button>
-            {!confirming && (
-              <>
-                <ToolbarDivider theme={theme} />
-                <QuoteButton theme={theme} onClick={onQuote} />
-                <ToolbarDivider theme={theme} />
-                <NoteFieldButton
-                  theme={theme}
-                  label={tr(
-                    hasNote ? "highlights.editNote" : "selection.writeNote",
-                  )}
-                  filled={hasNote}
-                  onClick={() => setEditing(true)}
-                />
-              </>
-            )}
-          </div>
+            <PanelButton
+              kind="main"
+              icon="image"
+              label={tr("quote.make")}
+              onClick={onQuote}
+            />
+            <PanelButton icon="pencil" label={title} onClick={edit} />
+            <PanelButton
+              kind="danger"
+              icon="trash"
+              label={tr("highlights.deleteShort")}
+              say={tr("highlights.delete")}
+              onClick={() => (saved ? setConfirming(true) : onDelete())}
+            />
+          </PassageTools>
         </>
       )}
-    </HighlightToolbar>
+    </PassageSurface>
   );
 }

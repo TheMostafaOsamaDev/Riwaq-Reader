@@ -1,42 +1,41 @@
 import { useEffect, useState } from "react";
-import { Icon } from "./Icon";
-import { SelectionNoteEditor } from "./SelectionNoteEditor";
+import { useEscapeKey } from "../hooks/useEscapeKey";
+import { useI18n } from "../i18n/useI18n";
+import { useBackLayer } from "../store/useBackLayer";
+import { type HighlightColor, onCard, type Theme } from "../styles/tokens";
 import { HighlightColorRail } from "./HighlightColorRail";
 import {
-  HighlightToolbar,
-  NoteFieldButton,
-  ToolbarDivider,
-  TOOLBAR_ROW_H,
-  type ToolbarAnchor,
-  QuoteButton,
-} from "./HighlightToolbar";
-import { FONT_STACKS, type HighlightColor, type Theme } from "../styles/tokens";
-import { useI18n } from "../i18n/useI18n";
+  NoteForm,
+  type PanelAnchor,
+  PanelButton,
+  PassageSurface,
+  PassageTools,
+} from "./PassagePanel";
 
 interface Props {
   theme: Theme;
-  /** Where the toolbar sits and what it stays clear of. */
-  anchor: ToolbarAnchor;
+  phone: boolean;
+  anchor: PanelAnchor;
   onPick: (color: HighlightColor) => void;
   onAddNote: (color: HighlightColor, note: string) => void;
-  /** Copy the selected passage. The reader owns this because it holds
-   *  the text; the toolbar only reports the tap and shows the
-   *  confirmation. */
+  /** The reader owns this because it holds the text; the panel only reports
+   *  the tap and confirms it. */
   onCopy: () => void;
-  /** Make a picture of it. */
+  /** Open the quote editor. */
   onQuote: () => void;
   onDismiss: () => void;
 }
 
 const DEFAULT_COLOR: HighlightColor = "yellow";
 
-/** How long the Copy button stays confirmed before returning to its
- *  resting label. Long enough to read, short enough that the toolbar is
- *  usable again straight away. */
+/** How long the Copy button stays confirmed. Long enough to read, short enough
+ *  that it is usable again straight away. */
 const COPIED_MS = 1400;
 
+/** What selected text shows. */
 export function SelectionPopover({
-  theme,
+  theme: base,
+  phone,
   anchor,
   onPick,
   onAddNote,
@@ -45,109 +44,77 @@ export function SelectionPopover({
   onDismiss,
 }: Props) {
   const { tr } = useI18n();
-  const [noteMode, setNoteMode] = useState(false);
-  // The colour a noted highlight will be painted in. Also the swatch
-  // shown as selected once the reader has expressed a preference.
-  const [noteColor, setNoteColor] = useState<HighlightColor>(DEFAULT_COLOR);
-  // Kept across a trip back to the menu, so returning does not throw a
-  // half-written note away.
+  const theme = onCard(base);
+  const [editing, setEditing] = useState(false);
+  const [color, setColor] = useState<HighlightColor>(DEFAULT_COLOR);
+  // Kept when the editor is left with Back, so a stray press loses nothing.
   const [note, setNote] = useState("");
   const [copied, setCopied] = useState(false);
-
-  // Esc backs out of the note editor first and only dismisses from the
-  // menu, so a stray keypress cannot destroy a note being written.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (noteMode) {
-        e.stopPropagation();
-        setNoteMode(false);
-      } else {
-        onDismiss();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [noteMode, onDismiss]);
-
   useEffect(() => {
     if (!copied) return;
     const t = window.setTimeout(() => setCopied(false), COPIED_MS);
     return () => window.clearTimeout(t);
   }, [copied]);
+  const back = () => setEditing(false);
+  useBackLayer(editing, back);
+  useEscapeKey(editing, back);
 
   return (
-    <HighlightToolbar
+    <PassageSurface
+      phone={phone}
       theme={theme}
       anchor={anchor}
-      dialog={noteMode}
-      label={tr(noteMode ? "selection.noteAriaLabel" : "selection.ariaLabel")}
+      editing={editing}
+      label={tr(editing ? "selection.noteAriaLabel" : "selection.ariaLabel")}
+      onDismiss={onDismiss}
     >
-      {noteMode ? (
-        <SelectionNoteEditor
+      {editing ? (
+        <NoteForm
           theme={theme}
-          color={noteColor}
+          title={tr("highlights.addNote")}
           note={note}
-          onColor={setNoteColor}
+          saved=""
+          color={color}
+          onColor={setColor}
           onNote={setNote}
-          onBack={() => setNoteMode(false)}
-          onSave={() => onAddNote(noteColor, note)}
+          onCancel={() => {
+            setNote("");
+            setEditing(false);
+          }}
+          onSave={() => onAddNote(color, note)}
         />
       ) : (
-        <>
-          {/* No selection ring here: in the menu a swatch paints the
-              passage the moment it is tapped, so none of them is a
-              "current" colour waiting to be confirmed. */}
-          <HighlightColorRail theme={theme} onPick={onPick} />
-          <div style={{ height: 1, background: theme.rule }} />
-          <div
-            style={{
-              display: "flex",
-              alignItems: "stretch",
-              height: TOOLBAR_ROW_H,
+        <PassageTools
+          phone={phone}
+          theme={theme}
+          color={color}
+          colours={
+            // No ring on one: a tap paints the passage at once.
+            <HighlightColorRail theme={theme} onPick={onPick} arrows={!phone} />
+          }
+        >
+          <PanelButton
+            kind="main"
+            icon="image"
+            label={tr("quote.make")}
+            onClick={onQuote}
+          />
+          <PanelButton
+            icon="pencil"
+            label={tr("highlights.addNote")}
+            onClick={() => setEditing(true)}
+          />
+          <PanelButton
+            icon={copied ? "check" : "copy"}
+            label={tr(copied ? "selection.copied" : "selection.copy")}
+            other={tr(copied ? "selection.copy" : "selection.copied")}
+            onClick={() => {
+              onCopy();
+              setCopied(true);
             }}
-          >
-            {/* The note field takes what the two short ones leave: it
-                wants room to read as a field. */}
-            <button
-              onClick={() => {
-                onCopy();
-                setCopied(true);
-              }}
-              aria-label={tr("selection.copy")}
-              style={{
-                flex: "0 0 25%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 5,
-                border: "none",
-                background: "transparent",
-                color: copied ? theme.ink : theme.chromeInk,
-                cursor: "pointer",
-                fontFamily: FONT_STACKS.sans,
-                fontSize: 12.5,
-                fontWeight: 500,
-                padding: 0,
-                whiteSpace: "nowrap",
-                transition: "color 160ms ease-out",
-              }}
-            >
-              {copied && <Icon name="check" size={13} />}
-              <span>{tr(copied ? "selection.copied" : "selection.copy")}</span>
-            </button>
-            <ToolbarDivider theme={theme} />
-            <QuoteButton theme={theme} onClick={onQuote} />
-            <ToolbarDivider theme={theme} />
-            <NoteFieldButton
-              theme={theme}
-              label={note.trim() || tr("selection.writeNote")}
-              filled={note.trim().length > 0}
-              onClick={() => setNoteMode(true)}
-            />
-          </div>
-        </>
+          />
+        </PassageTools>
       )}
-    </HighlightToolbar>
+    </PassageSurface>
   );
 }

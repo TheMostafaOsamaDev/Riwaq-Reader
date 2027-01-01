@@ -58,6 +58,9 @@ export interface PlacementInput {
    *  than `margin`: the phone draws selection handles whose dots hang past
    *  the selected lines, and a toolbar `margin` away sat on them. */
   gap?: number;
+  /** Height the toolbar may grow by while it is open: it starts on a side
+   *  that has the room for that too. */
+  spare?: number;
   /** The side the toolbar is ALREADY on, when it is already open.
    *
    *  Placement holds that side for the toolbar's whole life instead of
@@ -90,13 +93,14 @@ export function placePopover({
   placement,
   margin,
   gap = margin,
+  spare = 0,
   lockedSide,
 }: PlacementInput): Placement {
   const above = anchor.top - size.height - gap;
   const below = anchor.bottom + gap;
 
-  const roomAbove = above >= bounds.top;
-  const roomBelow = below + size.height <= bounds.bottom;
+  const roomAbove = above - spare >= bounds.top;
+  const roomBelow = below + size.height + spare <= bounds.bottom;
 
   // Above is the default because it leaves the text you just selected
   // uncovered as you read down to it. Below is the fallback, and the

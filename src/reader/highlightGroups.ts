@@ -18,6 +18,16 @@ export interface HighlightGroup {
   members: Highlight[];
 }
 
+/** The part of `h`'s group that holds its note, or `h` itself. A note is kept
+ *  on one part only, whichever of them the reader taps. */
+export function noteHolder(h: Highlight, all: readonly Highlight[]): Highlight {
+  if (h.note?.trim() || !h.groupId) return h;
+  const parts = all
+    .filter((x) => x.groupId === h.groupId)
+    .sort((a, b) => a.paragraphIndex - b.paragraphIndex);
+  return parts.find((x) => x.note?.trim()) ?? parts[0] ?? h;
+}
+
 export function groupHighlights(highlights: Highlight[]): HighlightGroup[] {
   const buckets = new Map<string, Highlight[]>();
   for (const h of highlights) {

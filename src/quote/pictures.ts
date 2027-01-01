@@ -8,6 +8,7 @@ import {
   picFromBytes,
   treated,
 } from "./assets";
+import { builtIn } from "./backgrounds";
 import { drawQuote } from "./draw";
 import { DEFAULT_PREFS, loadQuotePrefs, readBackground } from "./quotePrefs";
 import { TONES } from "./tones";
@@ -15,7 +16,7 @@ import type { Pic, QuoteOptions, QuoteSource } from "./types";
 
 /** Everything drawQuote needs, but the options. */
 export interface Assets extends BookPictures {
-  /** The reader's own background. */
+  /** The background picked from the pictures. */
   image: Pic | null;
 }
 
@@ -25,7 +26,7 @@ function behind(o: QuoteOptions, assets: Assets): Pic | null {
   if (o.ground === "image" && assets.image) {
     return treated(assets.image, o.blur, o.mono);
   }
-  // The cover, also while their own picture is being read.
+  // The cover, also while the picture is being read.
   const blur = o.ground === "image" ? DEFAULT_PREFS.coverBlur : o.blur;
   return treated(assets.cover, blur, o.mono);
 }
@@ -40,18 +41,18 @@ export function paint(
   const tone = options.tone === "book" ? assets.tone : TONES[options.tone];
   const { cover } = assets;
   const back = behind(options, assets);
-  drawQuote(canvas, { source, options, tone, cover, back }, scale);
+  const pale = options.ground === "image" && Boolean(assets.image?.pale);
+  drawQuote(canvas, { source, options, tone, cover, back, pale }, scale);
 }
 
-/** The saved background named `name`, ready to draw. */
-function useBackground(name: string | null): Pic | null {
+/** The background named `name`, ready to draw. */
+function useBackground(name: string): Pic | null {
   const [pic, setPic] = useState<Pic | null>(null);
   useEffect(() => {
-    if (!name) return setPic(null);
     let live = true;
     readBackground(name, "full")
       .then((bytes) => picFromBytes(bytes))
-      .then((p) => live && setPic(p))
+      .then((p) => live && setPic({ ...p, pale: builtIn(name)?.pale }))
       .catch((e) => console.warn("[quotes] could not read a background:", e));
     return () => {
       live = false;
@@ -64,7 +65,7 @@ function useBackground(name: string | null): Pic | null {
  *  cover are there. */
 export function useAssets(
   source: QuoteSource,
-  background: string | null,
+  background: string,
 ): Assets | null {
   const [book, setBook] = useState<BookPictures | null>(null);
   const image = useBackground(background);
@@ -80,14 +81,21 @@ export function useAssets(
   return useMemo(() => book && { ...book, image }, [book, image]);
 }
 
-/** The saved backgrounds as small pictures for their buttons. */
-export function useTiles(images: readonly string[]): Record<string, string> {
+/** Small pictures of the backgrounds, for their buttons: `images`, and
+ *  `more` of them. */
+export function useTiles(
+  images: readonly string[],
+  more: readonly string[] = [],
+): Record<string, string> {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const made = useRef<Record<string, string>>({});
+  const names = [...images, ...more];
+  const key = names.join();
   useEffect(() => {
     let live = true;
-    for (const name of images) {
-      if (made.current[name]) continue;
+    for (const name of names) {
+      // The app's own are files of the page already.
+      if (made.current[name] || builtIn(name)) continue;
       readBackground(name, "tile")
         .then((bytes) => {
           if (!live || made.current[name]) return;
@@ -101,12 +109,17 @@ export function useTiles(images: readonly string[]): Record<string, string> {
     return () => {
       live = false;
     };
-  }, [images]);
+  }, [key]);
   useEffect(
     () => () => {
       for (const url of Object.values(made.current)) URL.revokeObjectURL(url);
     },
     [],
   );
-  return urls;
+  return Object.fromEntries(
+    names.flatMap((name) => {
+      const url = builtIn(name)?.tile ?? urls[name];
+      return url ? [[name, url]] : [];
+    }),
+  );
 }

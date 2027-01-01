@@ -7,6 +7,7 @@ import { shrinkImage } from "../profile/profileStore";
 import { writeBytes } from "../store/nativeStaging";
 import { ROOT } from "../store/paths";
 import { createStore } from "../store/updateStore";
+import { BUILT_IN, builtIn } from "./backgrounds";
 import {
   BOOK_PLACES,
   BOOK_SIZE,
@@ -28,15 +29,23 @@ import {
 /** Remembered as they are in the picture. */
 type Kept = Omit<
   QuoteOptions,
-  "ground" | "tone" | "face" | "align" | "size" | "blur" | keyof Placement
+  | "ground"
+  | "tone"
+  | "face"
+  | "align"
+  | "direction"
+  | "size"
+  | "blur"
+  | keyof Placement
 >;
 export interface QuotePrefs extends Kept {
-  /** A cover needs blurring to be read on, a reader's own picture may not. */
+  /** A cover needs blurring to be read on, another picture may not. */
   blur: number;
   coverBlur: number;
-  /** The saved backgrounds, newest first: file names under riwaq/quotes/. */
+  /** The reader's own backgrounds, newest first: file names under
+   *  riwaq/quotes/. */
   images: readonly string[];
-  /** Where each of them was moved to, by name. */
+  /** Where each background was moved to, by name. */
   placed: Readonly<Record<string, Placement>>;
   /** The one every quote starts with, or null to start with the look's own. */
   always: string | null;
@@ -67,41 +76,41 @@ export const DEFAULT_PREFS: QuotePrefs = {
 
 /** What was chosen for this quote, over what its look comes with. */
 export type Picked = Partial<
-  Pick<QuoteOptions, "ground" | "tone" | "face" | "align" | "size">
+  Pick<
+    QuoteOptions,
+    "ground" | "tone" | "face" | "align" | "direction" | "size"
+  >
 >;
 
-/** Everything that decides the picture. `background` is the saved one it may
- *  have behind the words. */
+/** Everything that decides the picture. `background` is the one it may have
+ *  behind the words. */
 export function optionsFor(
   prefs: QuotePrefs,
   picked: Picked,
-  background: string | null,
+  background: string,
 ): QuoteOptions {
   const { images, placed, always, coverBlur, ...kept } = prefs;
   const ground: Ground =
     picked.ground ?? (always ? "image" : LOOK_DEFAULTS[prefs.look].ground);
-  // Without a picture of their own, the cover stands in for it.
-  const own = ground === "image" ? background : null;
+  const pictured = ground === "image";
   return {
     ...kept,
     ...LOOK_DEFAULTS[prefs.look],
+    direction: "auto",
     size: 1,
     ...picked,
     ground,
-    blur: own ? prefs.blur : coverBlur,
-    ...((own && placed[own]) || CENTRED),
+    blur: pictured ? prefs.blur : coverBlur,
+    ...((pictured && placed[background]) || CENTRED),
   };
 }
 
 /** Back to how it all came, but for the look, the shape, and the reader's own
  *  pictures. Only the one shown goes back to its middle. */
-export function startedOver(
-  prefs: QuotePrefs,
-  background: string | null,
-): QuotePrefs {
+export function startedOver(prefs: QuotePrefs, background: string): QuotePrefs {
   const { look, shape, images, always } = prefs;
   const placed = { ...prefs.placed };
-  if (background) delete placed[background];
+  delete placed[background];
   return { ...DEFAULT_PREFS, look, shape, images, always, placed };
 }
 
@@ -131,8 +140,9 @@ export function parsePrefs(raw: unknown): QuotePrefs | null {
         ),
       ]
     : [];
+  const known = [...images, ...BUILT_IN];
   const placed: Record<string, Placement> = {};
-  for (const name of images) {
+  for (const name of known) {
     const p = (r.placed as Record<string, Partial<Placement>> | undefined)?.[
       name
     ];
@@ -163,16 +173,17 @@ export function parsePrefs(raw: unknown): QuotePrefs | null {
     shadow: within(PART, r.shadow, d.shadow),
     images,
     placed,
-    always: images.find((x) => x === r.always) ?? null,
+    always: known.find((x) => x === r.always) ?? null,
   };
 }
 
 const DIR = `${ROOT}/quotes`;
 const base = { baseDir: BaseDirectory.AppData };
 
-/** Longest side kept: as tall as the largest picture made, and the tile. */
-const BOX = { full: 1920, tile: 192 } as const;
-const tileOf = (name: string) => name.replace(".jpg", "-s.jpg");
+/** Longest side kept: as tall as the largest picture made, and the tile, over
+ *  512 for the reason in backgrounds.ts. */
+const BOX = { full: 1920, tile: 520 } as const;
+const tileOf = (name: string) => name.replace(".jpg", "-m.jpg");
 
 export const quotePrefs = createStore<{ loaded: boolean; data: QuotePrefs }>(
   () => ({ loaded: false, data: DEFAULT_PREFS }),
@@ -259,8 +270,22 @@ export async function removeBackground(name: string): Promise<void> {
   }
 }
 
-export const readBackground = (name: string, size: "full" | "tile") =>
-  readFile(`${DIR}/${size === "tile" ? tileOf(name) : name}`, base);
+export async function readBackground(
+  name: string,
+  size: "full" | "tile",
+): Promise<Uint8Array> {
+  const ours = builtIn(name);
+  if (!ours) {
+    const full = () => readFile(`${DIR}/${name}`, base);
+    // Those added before the tiles were this large have none.
+    return size === "tile"
+      ? readFile(`${DIR}/${tileOf(name)}`, base).catch(full)
+      : full();
+  }
+  const answer = await fetch(ours[size]);
+  if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
+  return new Uint8Array(await answer.arrayBuffer());
+}
 
 /** Test-only. */
 export function resetQuotePrefsForTests(): void {

@@ -32,6 +32,8 @@ interface Options {
   /** Distance from the anchor, when wider than the default — see `gap` in
    *  lib/popoverPlacement. */
   gap?: number;
+  /** See `spare` in lib/popoverPlacement. */
+  spare?: number;
   /** Keep the toolbar out of the way for now: placed and tracking, but
    *  invisible and untouchable. The phone holds it while the reader drags a
    *  selection edge or scrolls, as Android's own selection toolbar does —
@@ -58,6 +60,7 @@ export function useTrackedAnchor({
   placement,
   insets,
   gap,
+  spare,
   held = false,
 }: Options) {
   const ref = useRef<HTMLDivElement>(null);
@@ -123,6 +126,7 @@ export function useTrackedAnchor({
       placement,
       margin: MARGIN,
       gap: gapRef.current,
+      spare,
       lockedSide: sideRef.current,
     });
 
@@ -268,6 +272,7 @@ export function useTrackedAnchor({
   return {
     ref,
     visible: shown,
+    side: place?.side,
     style: {
       position: "fixed" as const,
       top: place?.top ?? 0,

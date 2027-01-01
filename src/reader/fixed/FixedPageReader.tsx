@@ -56,6 +56,7 @@ import {
 } from "./FixedPageViewer";
 import { PanelShell } from "../../panels/PanelShell";
 import { HighlightsPanel } from "../../panels/HighlightsPanel";
+import { noteUnsaved } from "../../components/PassagePanel";
 import { SelectionPopover } from "../../components/SelectionPopover";
 import { HighlightActionPopover } from "../../components/HighlightActionPopover";
 import { copyText } from "../../lib/clipboard";
@@ -103,6 +104,7 @@ import { sidePanelEdge, sidePanelFrame } from "../chrome/panelFrame";
 import { useI18n } from "../../i18n/useI18n";
 import { formatNum } from "../../i18n";
 import { openQuote } from "../../quote/quoteStore";
+import { noteHolder } from "../highlightGroups";
 
 type SetTweak = <K extends keyof Tweaks>(key: K, value: Tweaks[K]) => void;
 type Panel = null | "toc" | "highlights" | "progress" | "settings";
@@ -280,6 +282,9 @@ export function FixedPageReader(props: FixedPageReaderProps) {
         .join("\n"),
       h.fixed?.fmt === "pdf" ? h.fixed.page : progress.page,
     );
+  const openHl = highlights.find((h) => h.id === activeHl?.id);
+  /** The part of it that its note is kept on. */
+  const noted = openHl && noteHolder(openHl, highlights);
   const createFromSelection = (color: HighlightColor, note?: string) => {
     if (!sel) return;
     // One highlight per page (PDF) or block (DOCX) the selection crossed, each
@@ -339,6 +344,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
   };
   /** A tap on the page nothing else claimed (see the viewer's tap order). */
   const onPageTap = (up: Tap) => {
+    if (noteUnsaved()) return;
     // A tap off an open toolbar closes it, and is spent doing so. Nothing else
     // closes the highlight's toolbar (it only answers Escape), so without this
     // it stayed up over the page until another highlight was tapped.
@@ -1295,6 +1301,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
       {sel && (
         <SelectionPopover
           theme={theme}
+          phone={isMobile}
           // Fixed pages turn, they don't scroll, so there is nothing
           // for the toolbar to follow — it keeps the rect it opened
           // with. (The reflowable readers pass a live re-measure.)
@@ -1307,7 +1314,6 @@ export function FixedPageReader(props: FixedPageReaderProps) {
             ...(isMobile
               ? {
                   // Clear of the handles' dots, which hang past the lines.
-                  placement: "below" as const,
                   gap: HANDLE_CLEARANCE,
                 }
               : null),
@@ -1323,36 +1329,33 @@ export function FixedPageReader(props: FixedPageReaderProps) {
           onDismiss={dismissSelection}
         />
       )}
-      {activeHl &&
-        (() => {
-          const hl = highlights.find((h) => h.id === activeHl.id);
-          return hl ? (
-            <HighlightActionPopover
-              theme={theme}
-              themeKey={themeKey}
-              highlight={hl}
-              anchor={{
-                getAnchor: () => boxFromRect(activeHl.rect, contentDir),
-                insets: popoverInsets,
-                held: selHeld,
-              }}
-              onDelete={() => {
-                onDeleteHighlight(hl.id);
-                setActiveHl(null);
-              }}
-              onUpdateNote={(note) => {
-                onUpdateHighlightNote(hl.id, note);
-                setActiveHl(null);
-              }}
-              onQuote={() => {
-                quoteHl(hl);
-                setActiveHl(null);
-              }}
-              onUpdateColor={(color) => onUpdateHighlightColor(hl.id, color)}
-              onDismiss={() => setActiveHl(null)}
-            />
-          ) : null;
-        })()}
+      {activeHl && openHl && (
+        <HighlightActionPopover
+          theme={theme}
+          themeKey={themeKey}
+          phone={isMobile}
+          highlight={openHl}
+          note={noted?.note ?? ""}
+          anchor={{
+            getAnchor: () => boxFromRect(activeHl.rect, contentDir),
+            insets: popoverInsets,
+            held: selHeld,
+          }}
+          onDelete={() => {
+            onDeleteHighlight(openHl.id);
+            setActiveHl(null);
+          }}
+          onUpdateNote={(note) =>
+            noted && onUpdateHighlightNote(noted.id, note)
+          }
+          onQuote={() => {
+            quoteHl(openHl);
+            setActiveHl(null);
+          }}
+          onUpdateColor={(color) => onUpdateHighlightColor(openHl.id, color)}
+          onDismiss={() => setActiveHl(null)}
+        />
+      )}
     </div>
   );
 }

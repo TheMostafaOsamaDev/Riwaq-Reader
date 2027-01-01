@@ -81,6 +81,18 @@ describe("placePopover", () => {
     expect(clamped.left).toBe(8); // still `margin` from the region's edge
   });
 
+  it("starts on a side with room for what it may open", () => {
+    const tight = input({
+      anchor: line({ top: 500, bottom: 520, left: 400, right: 600 }),
+      placement: "below",
+    });
+    const below = placePopover(tight);
+    const { bounds, size } = tight;
+    const left = bounds.bottom - (below.top + size.height);
+    expect(placePopover({ ...tight, spare: left }).side).toBe("below");
+    expect(placePopover({ ...tight, spare: left + 1 }).side).toBe("above");
+  });
+
   it("goes back above when below would collide with the bottom chrome", () => {
     const p = placePopover(
       input({ anchor: line({ top: 600, bottom: 620, left: 400, right: 600 }) }),

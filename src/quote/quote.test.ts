@@ -1,7 +1,10 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { EpubBook } from "../epub/types";
 import type { Highlight } from "../store/library";
 import { boxBlur } from "./assets";
+import { BUILT_IN, builtIn } from "./backgrounds";
 import { cropOf } from "./draw";
 import { moved } from "./move";
 import {
@@ -18,7 +21,16 @@ import {
   quoteText,
 } from "./quoteStore";
 import { imageName } from "./shareImage";
-import { balance, clip, fitText, isRtl, wrap, wrapRuns, wrapTo } from "./text";
+import {
+  balance,
+  clip,
+  fitText,
+  flowOf,
+  isRtl,
+  wrap,
+  wrapRuns,
+  wrapTo,
+} from "./text";
 import { contrast, TONES, toneFromPixels } from "./tones";
 import { LOOKS } from "./types";
 
@@ -32,6 +44,22 @@ describe("setting the words", () => {
     expect(wrap("one two three", 7, mono)).toEqual(["one two", "three"]);
     expect(wrap("a\nb", 9, mono)).toEqual(["a", "b"]);
     expect(wrap("incomprehensible", 6, mono).join("")).toBe("incomprehensible");
+  });
+
+  it("turns only words that have letters going that way", () => {
+    expect(flowOf("Plain words, here.", true)).toBe(false);
+    expect(flowOf("كلمات، هنا.", false)).toBe(true);
+    for (const rtl of [true, false]) {
+      expect(flowOf("Riwaq يعني رواق", rtl)).toBe(rtl);
+    }
+  });
+
+  it("never cuts a word to even them out", () => {
+    expect(balance("There are dimensions of a", 13, mono)).toEqual([
+      "There are",
+      "dimensions",
+      "of a",
+    ]);
   });
 
   it("evens the lines out without adding one", () => {
@@ -192,15 +220,39 @@ describe("what is remembered", () => {
     const prefs = { ...DEFAULT_PREFS, blur: 0.1, images: [name], placed };
     const cover = optionsFor(prefs, { ground: "cover" }, name);
     expect(cover).toMatchObject({ blur: prefs.coverBlur, zoom: 1 });
-    // With none of their own yet, the cover stands in.
-    expect(optionsFor(prefs, { ground: "image" }, null)).toEqual({
-      ...cover,
-      ground: "image",
+    expect(optionsFor(prefs, { ground: "image" }, BUILT_IN[0])).toMatchObject({
+      blur: 0.1,
+      zoom: 1,
     });
     expect(optionsFor(prefs, { ground: "image" }, name)).toMatchObject({
       blur: 0.1,
       zoom: 2,
     });
+  });
+
+  it("remembers one of the app's own as it does an upload", () => {
+    const at = { zoom: 2, panX: 0, panY: 0 };
+    const [name] = BUILT_IN;
+    const saved = { ...DEFAULT_PREFS, always: name, placed: { [name]: at } };
+    expect(parsePrefs(saved)).toEqual(saved);
+    expect(parsePrefs({ always: "riwaq-gone" })?.always).toBeNull();
+  });
+
+  it("has a file and a tile for each of the app's own", () => {
+    for (const name of BUILT_IN) {
+      expect(builtIn(name)?.full).toBeTruthy();
+      expect(builtIn(name)?.tile).toBeTruthy();
+    }
+  });
+
+  it("has no tile that WebKitGTK could paint black", () => {
+    const dir = join(__dirname, "backgrounds/tiles");
+    for (const file of readdirSync(dir)) {
+      const bytes = readFileSync(join(dir, file));
+      // The height, in the header of a JPEG's first frame.
+      const frame = bytes.indexOf(Buffer.from([0xff, 0xc0, 0, 17]));
+      expect(bytes.readUInt16BE(frame + 5), file).toBeGreaterThan(512);
+    }
   });
 
   it("starts over without losing the reader's pictures", () => {
