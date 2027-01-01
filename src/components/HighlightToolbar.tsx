@@ -3,6 +3,7 @@ import { Icon } from "./Icon";
 import { useTrackedAnchor } from "../hooks/useTrackedAnchor";
 import type { AnchorBox } from "../lib/popoverPlacement";
 import { FONT_STACKS, type Theme, Z } from "../styles/tokens";
+import { useI18n } from "../i18n/useI18n";
 
 /** Toolbar width. Narrow enough for a phone, wide enough that the note
  *  field reads as a field — and, by design, narrower than the colour
@@ -99,6 +100,44 @@ export function HighlightToolbar({
 /** The hairline between the two halves of an action row. */
 export function ToolbarDivider({ theme }: { theme: Theme }) {
   return <div style={{ width: 1, background: theme.rule, margin: "9px 0" }} />;
+}
+
+/** "Image": makes a picture of the passage (src/quote/). */
+export function QuoteButton({
+  theme,
+  onClick,
+}: {
+  theme: Theme;
+  onClick: () => void;
+}) {
+  const { tr } = useI18n();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-haspopup="dialog"
+      aria-label={tr("quote.make")}
+      style={{
+        flex: "0 0 30%",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+        border: "none",
+        background: "transparent",
+        color: theme.chromeInk,
+        cursor: "pointer",
+        fontFamily: FONT_STACKS.sans,
+        fontSize: 12.5,
+        fontWeight: 500,
+        padding: 0,
+        whiteSpace: "nowrap",
+      }}
+    >
+      <Icon name="image" size={14} />
+      {tr("quote.image")}
+    </button>
+  );
 }
 
 /**

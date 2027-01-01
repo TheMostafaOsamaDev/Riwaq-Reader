@@ -32,6 +32,22 @@ export function restoreScrollTop(
   return paragraphTop + clamp01(offset) * paragraphHeight;
 }
 
+/** Where to scroll for a place in the chapter. A saved one goes back to
+ *  exactly where it was measured. A jump to the start of a paragraph (a
+ *  highlight, a bookmark) stops short by the room kept for the top bar, which
+ *  would otherwise cover the lines asked for. That is measured as part of the
+ *  paragraph before, so it is not shifted again when it is saved. */
+export function placeScrollTop(
+  scroller: HTMLElement,
+  paragraph: HTMLElement,
+  offset: number,
+): number {
+  const { offsetTop, offsetHeight } = paragraph;
+  if (offset > 0) return restoreScrollTop(offsetTop, offsetHeight, offset);
+  const bar = Number.parseFloat(getComputedStyle(scroller).paddingTop) || 0;
+  return Math.max(0, offsetTop - bar);
+}
+
 /** Fraction (0..1) of the chapter consumed in paginated mode; last page = 1. */
 export function paginatedFraction(page: number, totalPages: number): number {
   if (totalPages <= 0) return 0;

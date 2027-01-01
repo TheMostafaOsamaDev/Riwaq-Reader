@@ -8,6 +8,7 @@ import {
   ToolbarDivider,
   TOOLBAR_ROW_H,
   type ToolbarAnchor,
+  QuoteButton,
 } from "./HighlightToolbar";
 import { FONT_STACKS, type HighlightColor, type Theme } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
@@ -22,6 +23,8 @@ interface Props {
    *  the text; the toolbar only reports the tap and shows the
    *  confirmation. */
   onCopy: () => void;
+  /** Make a picture of it. */
+  onQuote: () => void;
   onDismiss: () => void;
 }
 
@@ -38,6 +41,7 @@ export function SelectionPopover({
   onPick,
   onAddNote,
   onCopy,
+  onQuote,
   onDismiss,
 }: Props) {
   const { tr } = useI18n();
@@ -103,8 +107,8 @@ export function SelectionPopover({
               height: TOOLBAR_ROW_H,
             }}
           >
-            {/* One third / two thirds, per the design: copy is one word,
-                the note field wants room to read as a field. */}
+            {/* The note field takes what the two short ones leave: it
+                wants room to read as a field. */}
             <button
               onClick={() => {
                 onCopy();
@@ -112,7 +116,7 @@ export function SelectionPopover({
               }}
               aria-label={tr("selection.copy")}
               style={{
-                flex: "0 0 33.333%",
+                flex: "0 0 27%",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -132,6 +136,8 @@ export function SelectionPopover({
               {copied && <Icon name="check" size={13} />}
               <span>{tr(copied ? "selection.copied" : "selection.copy")}</span>
             </button>
+            <ToolbarDivider theme={theme} />
+            <QuoteButton theme={theme} onClick={onQuote} />
             <ToolbarDivider theme={theme} />
             <NoteFieldButton
               theme={theme}

@@ -102,6 +102,7 @@ import { DOCK_QUERY, shouldDockContents } from "../chrome/dockContents";
 import { sidePanelEdge, sidePanelFrame } from "../chrome/panelFrame";
 import { useI18n } from "../../i18n/useI18n";
 import { formatNum } from "../../i18n";
+import { openQuote } from "../../quote/quoteStore";
 
 type SetTweak = <K extends keyof Tweaks>(key: K, value: Tweaks[K]) => void;
 type Panel = null | "toc" | "highlights" | "progress" | "settings";
@@ -262,6 +263,24 @@ export function FixedPageReader(props: FixedPageReaderProps) {
     setSel(null);
   };
 
+  // No words around it: a page's text isn't laid out as paragraphs.
+  const quotePassage = (text: string, page: number) =>
+    openQuote({
+      text,
+      bookId: book.id,
+      title: book.title,
+      author: book.author,
+      chapter: tr("highlights.pageLabel", { n: formatNum(page + 1, locale) }),
+      percent: progress.fraction,
+    });
+  const quoteHl = (h: Highlight) =>
+    quotePassage(
+      highlights
+        .filter((x) => x === h || (h.groupId && x.groupId === h.groupId))
+        .map((x) => x.text.trim())
+        .join("\n"),
+      h.fixed?.fmt === "pdf" ? h.fixed.page : progress.page,
+    );
   const createFromSelection = (color: HighlightColor, note?: string) => {
     if (!sel) return;
     // One highlight per page (PDF) or block (DOCX) the selection crossed, each
@@ -697,6 +716,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
             onJump={jumpToFixedHighlight}
             onDelete={onDeleteHighlight}
             onUpdateNote={onUpdateHighlightNote}
+            onQuote={quoteHl}
             side={side}
             width={width}
           />
@@ -1297,6 +1317,10 @@ export function FixedPageReader(props: FixedPageReaderProps) {
           onPick={(color) => createFromSelection(color)}
           onAddNote={(color, note) => createFromSelection(color, note)}
           onCopy={() => copyText(sel.text)}
+          onQuote={() => {
+            quotePassage(sel.text, progress.page);
+            dismissSelection();
+          }}
           onDismiss={dismissSelection}
         />
       )}
@@ -1319,6 +1343,10 @@ export function FixedPageReader(props: FixedPageReaderProps) {
               }}
               onUpdateNote={(note) => {
                 onUpdateHighlightNote(hl.id, note);
+                setActiveHl(null);
+              }}
+              onQuote={() => {
+                quoteHl(hl);
                 setActiveHl(null);
               }}
               onUpdateColor={(color) => onUpdateHighlightColor(hl.id, color)}

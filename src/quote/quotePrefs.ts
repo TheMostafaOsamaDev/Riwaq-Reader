@@ -1,0 +1,191 @@
+// What is remembered between quote images (riwaq/quotes.json), and the
+// reader's own backgrounds, kept as files under riwaq/quotes/.
+
+import { BaseDirectory, mkdir, readFile, remove } from "@tauri-apps/plugin-fs";
+import { jsonFile } from "../profile/jsonFile";
+import { shrinkImage } from "../profile/profileStore";
+import { writeBytes } from "../store/nativeStaging";
+import { ROOT } from "../store/paths";
+import { createStore } from "../store/updateStore";
+import {
+  ARCHES,
+  type Arch,
+  DIM,
+  LOOK_DEFAULTS,
+  LOOKS,
+  type Look,
+  type QuoteOptions,
+  SHAPES,
+  type Shape,
+} from "./types";
+
+export interface QuotePrefs {
+  look: Look;
+  arch: Arch;
+  shape: Shape;
+  label: boolean;
+  credit: boolean;
+  dim: number;
+  /** The saved backgrounds, newest first: file names under riwaq/quotes/. */
+  images: readonly string[];
+  /** The one every quote starts with, or null to start with the look's own. */
+  always: string | null;
+}
+
+export const DEFAULT_PREFS: QuotePrefs = {
+  look: "arch",
+  arch: "pointed",
+  shape: "post",
+  label: true,
+  credit: true,
+  dim: 0.4,
+  images: [],
+  always: null,
+};
+
+/** What was chosen for this quote, over what its look comes with. */
+export type Picked = Partial<
+  Pick<QuoteOptions, "ground" | "tone" | "face" | "align" | "size">
+>;
+
+/** Everything that decides the picture. */
+export function optionsFor(prefs: QuotePrefs, picked: Picked): QuoteOptions {
+  const { look, arch, shape, label, credit, dim, always } = prefs;
+  return {
+    look,
+    arch,
+    shape,
+    label,
+    credit,
+    dim,
+    size: 1,
+    ...LOOK_DEFAULTS[look],
+    ...(always ? { ground: "image" as const } : null),
+    ...picked,
+  };
+}
+
+const IMAGE = /^bg-\d+\.jpg$/;
+const oneOf = <T extends string>(all: readonly T[], v: unknown, or: T): T =>
+  all.includes(v as T) ? (v as T) : or;
+
+export function parsePrefs(raw: unknown): QuotePrefs | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return null;
+  }
+  const r = raw as Record<string, unknown>;
+  const d = DEFAULT_PREFS;
+  const images = Array.isArray(r.images)
+    ? [
+        ...new Set(
+          r.images.filter(
+            (x): x is string => typeof x === "string" && IMAGE.test(x),
+          ),
+        ),
+      ]
+    : [];
+  return {
+    look: oneOf(LOOKS, r.look, d.look),
+    arch: oneOf(ARCHES, r.arch, d.arch),
+    shape: oneOf(SHAPES, r.shape, d.shape),
+    label: r.label !== false,
+    credit: r.credit !== false,
+    dim:
+      typeof r.dim === "number" && r.dim >= DIM.min && r.dim <= DIM.max
+        ? r.dim
+        : d.dim,
+    images,
+    always: images.find((x) => x === r.always) ?? null,
+  };
+}
+
+const DIR = `${ROOT}/quotes`;
+const base = { baseDir: BaseDirectory.AppData };
+
+/** Longest side kept: as tall as the largest picture made, and the tile. */
+const BOX = { full: 1920, tile: 192 } as const;
+const tileOf = (name: string) => name.replace(".jpg", "-s.jpg");
+
+export const quotePrefs = createStore<{ loaded: boolean; data: QuotePrefs }>(
+  () => ({ loaded: false, data: DEFAULT_PREFS }),
+);
+
+const file = jsonFile<QuotePrefs>("quotes", parsePrefs);
+let loading: Promise<void> | null = null;
+
+export function loadQuotePrefs(): Promise<void> {
+  loading ??= file
+    .read()
+    .then((saved) =>
+      quotePrefs.set({ loaded: true, data: saved ?? DEFAULT_PREFS }),
+    )
+    .catch((e) => {
+      // Start with the defaults, and read again next time. `loaded` stays
+      // false, so nothing is written over a file that is there.
+      loading = null;
+      console.error("[quotes] could not read the saved choices:", e);
+    });
+  return loading;
+}
+
+let later: number | undefined;
+
+/** Change what is remembered. Written a moment later: a slider changes it
+ *  many times a second. */
+export function setQuotePrefs(patch: Partial<QuotePrefs>): void {
+  quotePrefs.set({ data: { ...quotePrefs.state.data, ...patch } });
+  window.clearTimeout(later);
+  later = window.setTimeout(() => {
+    void flushQuotePrefs().catch((e) =>
+      console.error("[quotes] could not save the choices:", e),
+    );
+  }, 400);
+}
+
+export async function flushQuotePrefs(): Promise<void> {
+  window.clearTimeout(later);
+  if (quotePrefs.state.loaded) await file.write(quotePrefs.state.data);
+}
+
+const bytesOf = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
+
+/** Keep a picture as a background. Returns its name, or null when it isn't a
+ *  picture the app can draw. */
+export async function addBackground(bytes: Uint8Array): Promise<string | null> {
+  const [full, tile] = await Promise.all([
+    shrinkImage(bytes, BOX.full),
+    shrinkImage(bytes, BOX.tile),
+  ]);
+  if (!full || !tile) return null;
+  const name = `bg-${Date.now()}.jpg`;
+  await mkdir(DIR, { ...base, recursive: true });
+  await writeBytes(`${DIR}/${tileOf(name)}`, await bytesOf(tile.blob));
+  await writeBytes(`${DIR}/${name}`, await bytesOf(full.blob));
+  const { images } = quotePrefs.state.data;
+  setQuotePrefs({ images: [name, ...images] });
+  await flushQuotePrefs();
+  return name;
+}
+
+export async function removeBackground(name: string): Promise<void> {
+  const { images, always } = quotePrefs.state.data;
+  setQuotePrefs({
+    images: images.filter((x) => x !== name),
+    always: always === name ? null : always,
+  });
+  // Only once nothing points at it.
+  await flushQuotePrefs();
+  for (const f of [name, tileOf(name)]) {
+    await remove(`${DIR}/${f}`, base).catch(() => {});
+  }
+}
+
+export const readBackground = (name: string, size: "full" | "tile") =>
+  readFile(`${DIR}/${size === "tile" ? tileOf(name) : name}`, base);
+
+/** Test-only. */
+export function resetQuotePrefsForTests(): void {
+  window.clearTimeout(later);
+  loading = null;
+  quotePrefs.reset();
+}

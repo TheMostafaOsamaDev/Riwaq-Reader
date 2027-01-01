@@ -43,7 +43,7 @@ import {
 import { readerChrome } from "../readAloud/chrome";
 import { ChapterEndCard, ChapterStartLink } from "./ChapterEnd";
 import { PaginatedView, type PaginatedAPI } from "./PaginatedView";
-import { restoreScrollTop, landingAppliesTo } from "./readerProgress";
+import { placeScrollTop, landingAppliesTo } from "./readerProgress";
 import { ReaderDiagnostics } from "./ReaderDiagnostics";
 import { jumpScrollTop } from "./scrollJump";
 import { ReaderLogMarker } from "./ReaderLogMarker";
@@ -119,6 +119,7 @@ import { attachSmoothWheel } from "../reader/scroll/smoothWheel";
 import { chapterReadFraction } from "../reader/scroll/usePositionReporter";
 import { holdPosition } from "../reader/scroll/holdPosition";
 import { useReadingProgress } from "../reader/useReadingProgress";
+import { quoteFromBook, quoteHighlight } from "../quote/quoteStore";
 
 interface Props {
   theme: Theme;
@@ -479,11 +480,7 @@ export function DesktopReader({
     const offset = liveOffset.current;
     const place = () => {
       const at = el.querySelector<HTMLElement>(`[data-p-index="${paragraph}"]`);
-      if (at)
-        jumpScrollTop(
-          el,
-          restoreScrollTop(at.offsetTop, at.offsetHeight, offset),
-        );
+      if (at) jumpScrollTop(el, placeScrollTop(el, at, offset));
     };
     place();
     logEvent("position:restore", {
@@ -964,6 +961,8 @@ export function DesktopReader({
     setSelAnchor(null);
     window.getSelection()?.removeAllRanges();
   };
+  const quoteHl = (h: Highlight) =>
+    quoteHighlight(book, h, state.highlights, progress.fraction);
   const createFromSelection = (color: HighlightColor, note?: string) => {
     if (!selAnchor) return;
     // Multi-paragraph selections become N highlights that share one
@@ -1190,6 +1189,7 @@ export function DesktopReader({
               }}
               onDelete={onDeleteHighlight}
               onUpdateNote={onUpdateHighlightNote}
+              onQuote={quoteHl}
             />
           )}
           {activePanel === "settings" && (
@@ -1510,6 +1510,15 @@ export function DesktopReader({
           onPick={(color) => createFromSelection(color)}
           onAddNote={(color, note) => createFromSelection(color, note)}
           onCopy={() => copySelection(selAnchor)}
+          onQuote={() => {
+            quoteFromBook(
+              book,
+              currentChapter,
+              selAnchor.segments,
+              progress.fraction,
+            );
+            dismissSelection();
+          }}
           onDismiss={dismissSelection}
         />
       )}
@@ -1528,6 +1537,10 @@ export function DesktopReader({
           }}
           onUpdateNote={(note) => {
             onUpdateHighlightNote(activeHl.highlight.id, note);
+            setActiveHl(null);
+          }}
+          onQuote={() => {
+            quoteHl(activeHl.highlight);
             setActiveHl(null);
           }}
           onUpdateColor={(color) => {

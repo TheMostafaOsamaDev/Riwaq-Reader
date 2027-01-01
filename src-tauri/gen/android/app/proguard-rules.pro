@@ -105,3 +105,9 @@
 -keepclassmembers class com.riwaq.reader.FolderBridge {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# JS -> Kotlin: saving and sharing a quote image (ShareBridge, exposed as
+# RiwaqShare). Reached only by name from JavaScript, like InsetsBridge.
+-keepclassmembers class com.riwaq.reader.ShareBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}

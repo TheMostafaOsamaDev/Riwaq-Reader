@@ -457,6 +457,8 @@ class MainActivity : TauriActivity() {
         // Read aloud's media notification (ReadAloudService).
         webView.addJavascriptInterface(MediaBridge(this, webView), "RiwaqMedia")
         webView.addJavascriptInterface(LaunchBridge(), "RiwaqLaunch")
+        // Saving and sharing a quote image.
+        webView.addJavascriptInterface(ShareBridge(this), "RiwaqShare")
         folders = FolderBridge(contentResolver, webView) { folderPicker.launch(null) }.also {
             webView.addJavascriptInterface(it, "RiwaqFolder")
         }

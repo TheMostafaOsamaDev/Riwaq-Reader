@@ -12,6 +12,10 @@ import {
 import { useI18n } from "../i18n/useI18n";
 import { PanelShell } from "./PanelShell";
 import { FIELD_CLASS, fieldBox } from "../styles/surfaces";
+import {
+  groupHighlights,
+  type HighlightGroup,
+} from "../reader/highlightGroups";
 
 interface Props {
   theme: Theme;
@@ -21,44 +25,10 @@ interface Props {
   onJump?: (h: Highlight) => void;
   onDelete?: (id: string) => void;
   onUpdateNote?: (id: string, note: string) => void;
+  /** Make a picture of it. */
+  onQuote?: (h: Highlight) => void;
   width?: number | string;
   side?: "left" | "right";
-}
-
-interface HighlightGroup {
-  /** Stable key for React reconciliation. `groupId` for multi-paragraph
-   *  selections; the highlight's own id for ungrouped (single-paragraph or
-   *  legacy) entries. */
-  key: string;
-  /** First member by paragraphIndex — what every per-group operation
-   *  targets. Creation logic in MobileReader.createFromSelection puts
-   *  the note on the first segment only, so its color/chapter/note
-   *  already represent the group as a whole. */
-  representative: Highlight;
-  /** All members, sorted by paragraphIndex ascending. Includes the
-   *  representative. */
-  members: Highlight[];
-}
-
-function groupHighlights(highlights: Highlight[]): HighlightGroup[] {
-  const buckets = new Map<string, Highlight[]>();
-  for (const h of highlights) {
-    // Solo key uses the highlight id to guarantee uniqueness — a future
-    // migration that adds groupId to legacy entries can't collide with it.
-    const key = h.groupId ?? `__solo_${h.id}`;
-    const bucket = buckets.get(key);
-    if (bucket) bucket.push(h);
-    else buckets.set(key, [h]);
-  }
-  const groups: HighlightGroup[] = [];
-  for (const [key, members] of buckets) {
-    members.sort((a, b) => a.paragraphIndex - b.paragraphIndex);
-    groups.push({ key, representative: members[0], members });
-  }
-  // Most recent first — matches the order people expect when scanning
-  // for "what did I just save?"
-  groups.sort((a, b) => b.representative.ts - a.representative.ts);
-  return groups;
 }
 
 export function HighlightsPanel({
@@ -69,6 +39,7 @@ export function HighlightsPanel({
   onJump,
   onDelete,
   onUpdateNote,
+  onQuote,
   width,
   side = "left",
 }: Props) {
@@ -106,6 +77,7 @@ export function HighlightsPanel({
               onJump={onJump}
               onDelete={onDelete}
               onUpdateNote={onUpdateNote}
+              onQuote={onQuote}
             />
           ))}
         </div>
@@ -121,6 +93,7 @@ function HighlightRow({
   onJump,
   onDelete,
   onUpdateNote,
+  onQuote,
 }: {
   theme: Theme;
   themeKey: ThemeKey;
@@ -128,6 +101,7 @@ function HighlightRow({
   onJump?: (h: Highlight) => void;
   onDelete?: (id: string) => void;
   onUpdateNote?: (id: string, note: string) => void;
+  onQuote?: (h: Highlight) => void;
 }) {
   // Per-group operations target the representative — note edits stay
   // on the first segment (matching creation), delete is group-aware in
@@ -297,6 +271,19 @@ function HighlightRow({
             aria-label={tr("highlights.actions")}
             style={{ display: "flex", gap: 2 }}
           >
+            {onQuote && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onQuote(h);
+                }}
+                aria-label={tr("quote.make")}
+                title={tr("quote.make")}
+                style={iconBtn(theme)}
+              >
+                <Icon name="image" size={13} />
+              </button>
+            )}
             {onUpdateNote && (
               <button
                 onClick={startEdit}

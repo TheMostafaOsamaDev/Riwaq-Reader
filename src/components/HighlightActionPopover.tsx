@@ -7,6 +7,7 @@ import {
   ToolbarDivider,
   TOOLBAR_ROW_H,
   type ToolbarAnchor,
+  QuoteButton,
 } from "./HighlightToolbar";
 import type { Highlight } from "../store/library";
 import {
@@ -26,6 +27,8 @@ interface Props {
   anchor: ToolbarAnchor;
   onDelete: () => void;
   onUpdateNote: (note: string) => void;
+  /** Make a picture of it. */
+  onQuote: () => void;
   /** The colour is stored at once and the popover stays open, so a reader can
    *  try a few. */
   onUpdateColor: (color: HighlightColor) => void;
@@ -53,6 +56,7 @@ export function HighlightActionPopover({
   anchor,
   onDelete,
   onUpdateNote,
+  onQuote,
   onUpdateColor,
   onDismiss,
 }: Props) {
@@ -165,7 +169,7 @@ export function HighlightActionPopover({
                 confirming ? "highlights.deleteConfirm" : "highlights.delete",
               )}
               style={{
-                flex: confirming ? 1 : "0 0 33.333%",
+                flex: confirming ? 1 : "0 0 27%",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -195,6 +199,8 @@ export function HighlightActionPopover({
             </button>
             {!confirming && (
               <>
+                <ToolbarDivider theme={theme} />
+                <QuoteButton theme={theme} onClick={onQuote} />
                 <ToolbarDivider theme={theme} />
                 <NoteFieldButton
                   theme={theme}

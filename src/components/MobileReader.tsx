@@ -21,7 +21,7 @@ import { readerChrome } from "../readAloud/chrome";
 import { ChapterEndCard, ChapterStartLink } from "./ChapterEnd";
 import { jumpScrollTop } from "./scrollJump";
 import { ChapterProgressBar } from "./ChapterProgressBar";
-import { landingAppliesTo, restoreScrollTop } from "./readerProgress";
+import { landingAppliesTo, placeScrollTop } from "./readerProgress";
 import { MobileSheet } from "./MobileSheet";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { ReaderProgressBar } from "../reader/chrome/ReaderProgressBar";
@@ -104,6 +104,7 @@ import type {
   TocVolume,
   Tweaks,
 } from "../types/reader";
+import { quoteFromBook, quoteHighlight } from "../quote/quoteStore";
 
 // ---- Custom selection helpers --------------------------------------
 // We replace native text selection on mobile with a hand-rolled
@@ -529,11 +530,7 @@ export function MobileReader({
     const offset = resumeOffsetRef.current;
     const place = () => {
       const at = el.querySelector<HTMLElement>(`[data-p-index="${paragraph}"]`);
-      if (at)
-        jumpScrollTop(
-          el,
-          restoreScrollTop(at.offsetTop, at.offsetHeight, offset),
-        );
+      if (at) jumpScrollTop(el, placeScrollTop(el, at, offset));
     };
     place();
     // And keep it there while the page settles: the reading font arrives
@@ -1160,6 +1157,8 @@ export function MobileReader({
     handleDragRef.current = null;
     setSelDragging(false);
   };
+  const quoteHl = (h: Highlight) =>
+    quoteHighlight(book, h, state.highlights, progress.fraction);
   const createFromSelection = (color: HighlightColor, note?: string) => {
     if (!selAnchor) return;
     // Multi-paragraph selections become N highlights that share one
@@ -1680,6 +1679,7 @@ export function MobileReader({
               }}
               onDelete={onDeleteHighlight}
               onUpdateNote={onUpdateHighlightNote}
+              onQuote={quoteHl}
               width="100%"
               side={undefined}
             />
@@ -1748,6 +1748,15 @@ export function MobileReader({
           onPick={(color) => createFromSelection(color)}
           onAddNote={(color, note) => createFromSelection(color, note)}
           onCopy={() => copySelection(selAnchor)}
+          onQuote={() => {
+            quoteFromBook(
+              book,
+              currentChapter,
+              selAnchor.segments,
+              progress.fraction,
+            );
+            dismissSelection();
+          }}
           onDismiss={dismissSelection}
         />
       )}
@@ -1767,6 +1776,10 @@ export function MobileReader({
           }}
           onUpdateNote={(note) => {
             onUpdateHighlightNote(activeHl.highlight.id, note);
+            setActiveHl(null);
+          }}
+          onQuote={() => {
+            quoteHl(activeHl.highlight);
             setActiveHl(null);
           }}
           onUpdateColor={(color) => {

@@ -230,6 +230,9 @@ export interface PdfHighlightAnchor {
 export interface Highlight {
   id: string;
   chapter: number;
+  /** The chapter's name when it was made, for lists outside the book.
+   *  Absent on older highlights, and in a PDF. */
+  chapterTitle?: string;
   /** Paragraph index within the chapter — matches the `data-p-index` we
       render on each paragraph element so highlights can be re-anchored
       when the same chapter is re-rendered, and so the sidebar can jump
@@ -1967,6 +1970,34 @@ export async function updatePageProgress(
       pageCount > 0 ? Math.min(1, (currentPage + 1) / pageCount) : 0;
     entry.lastReadAt = Date.now();
     await writeIndex(idx);
+  });
+}
+
+/** A book's highlights, without opening it. */
+export async function readHighlights(id: string): Promise<Highlight[]> {
+  return (await readState(id)).highlights;
+}
+
+/** Make `h` the place a book opens at next. */
+export async function openAtHighlight(
+  entry: BookIndexEntry,
+  h: Highlight,
+): Promise<void> {
+  await withStateLock(entry.id, async () => {
+    const state = await readState(entry.id);
+    if (h.fixed?.fmt === "pdf") {
+      state.currentPage = h.fixed.page;
+      state.pageOffset = 0;
+    } else if (h.fixed) {
+      state.fixedAnchor = { blockId: h.fixed.blockId, frac: 0 };
+    }
+    // A document's highlight can have both places (docx/highlightBridge.ts).
+    if (!h.fixed || h.charEnd > h.charStart) {
+      state.currentChapter = h.chapter;
+      state.paragraphIndex = h.paragraphIndex;
+      state.paragraphOffset = 0;
+    }
+    await writeState(state);
   });
 }
 

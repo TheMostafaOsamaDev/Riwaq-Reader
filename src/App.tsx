@@ -31,6 +31,7 @@ import { DropOverlay } from "./components/DropOverlay";
 import { ImportProgress } from "./components/ImportProgress";
 import { BackgroundImportNotice } from "./components/notices/BackgroundImportNotice";
 import { NoticeHost } from "./components/notices/NoticeHost";
+import { QuoteHost } from "./quote/QuoteHost";
 import { ImportSheet } from "./components/importSheet/ImportSheet";
 import { Library } from "./components/library/Library";
 import { Lightbox } from "./components/Lightbox";
@@ -1161,7 +1162,10 @@ function App() {
       groupId?: string;
     }) => {
       if (!loaded) return;
-      const saved = await saveHighlight(loaded.book.id, input);
+      const saved = await saveHighlight(loaded.book.id, {
+        ...input,
+        chapterTitle: loaded.book.chapters[input.chapter]?.title,
+      });
       setLoaded((prev) =>
         prev
           ? {
@@ -1814,6 +1818,11 @@ function App() {
         {/* Status for a book opened from outside (Open with, share, drop),
             on whatever screen is up — the import runs in the background. */}
         <BackgroundImportNotice onOpenBook={(id) => void openBook(id)} />
+        {/* A picture made of a passage, from the reader or the profile. */}
+        <QuoteHost
+          theme={frontTheme}
+          layout={isMobile ? "mobile" : "desktop"}
+        />
         {/* Every passing message, from any screen (store/notices.ts). In a
             book it wears the book's theme, which can differ from the app's. */}
         <NoticeHost
