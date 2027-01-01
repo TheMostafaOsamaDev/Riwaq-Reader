@@ -10,6 +10,7 @@ import { createStore } from "../store/updateStore";
 import {
   BOOK_PLACES,
   BOOK_SIZE,
+  CENTRED,
   CREDIT_STYLES,
   DIM,
   type Ground,
@@ -17,6 +18,7 @@ import {
   LOOKS,
   MARK_STYLES,
   PART,
+  type Placement,
   type QuoteOptions,
   SHAPES,
   SMALL_SIZE,
@@ -26,7 +28,7 @@ import {
 /** Remembered as they are in the picture. */
 type Kept = Omit<
   QuoteOptions,
-  "ground" | "tone" | "face" | "align" | "size" | "blur"
+  "ground" | "tone" | "face" | "align" | "size" | "blur" | keyof Placement
 >;
 export interface QuotePrefs extends Kept {
   /** A cover needs blurring to be read on, a reader's own picture may not. */
@@ -34,6 +36,8 @@ export interface QuotePrefs extends Kept {
   coverBlur: number;
   /** The saved backgrounds, newest first: file names under riwaq/quotes/. */
   images: readonly string[];
+  /** Where each of them was moved to, by name. */
+  placed: Readonly<Record<string, Placement>>;
   /** The one every quote starts with, or null to start with the look's own. */
   always: string | null;
 }
@@ -50,9 +54,6 @@ export const DEFAULT_PREFS: QuotePrefs = {
   dim: 0.4,
   blur: 0,
   coverBlur: 0.8,
-  zoom: 1,
-  panX: 0,
-  panY: 0,
   mono: false,
   book: true,
   bookPlace: "top",
@@ -60,6 +61,7 @@ export const DEFAULT_PREFS: QuotePrefs = {
   corners: 0.2,
   shadow: 0.4,
   images: [],
+  placed: {},
   always: null,
 };
 
@@ -68,13 +70,18 @@ export type Picked = Partial<
   Pick<QuoteOptions, "ground" | "tone" | "face" | "align" | "size">
 >;
 
-/** Everything that decides the picture. */
-export function optionsFor(prefs: QuotePrefs, picked: Picked): QuoteOptions {
-  const { images, always, coverBlur, ...kept } = prefs;
+/** Everything that decides the picture. `background` is the saved one it may
+ *  have behind the words. */
+export function optionsFor(
+  prefs: QuotePrefs,
+  picked: Picked,
+  background: string | null,
+): QuoteOptions {
+  const { images, placed, always, coverBlur, ...kept } = prefs;
   const ground: Ground =
     picked.ground ?? (always ? "image" : LOOK_DEFAULTS[prefs.look].ground);
   // Without a picture of their own, the cover stands in for it.
-  const own = ground === "image" && images.length > 0;
+  const own = ground === "image" ? background : null;
   return {
     ...kept,
     ...LOOK_DEFAULTS[prefs.look],
@@ -82,9 +89,20 @@ export function optionsFor(prefs: QuotePrefs, picked: Picked): QuoteOptions {
     ...picked,
     ground,
     blur: own ? prefs.blur : coverBlur,
-    // Moved and brought closer for that one picture, not for covers.
-    ...(own ? null : { zoom: 1, panX: 0, panY: 0 }),
+    ...((own && placed[own]) || CENTRED),
   };
+}
+
+/** Back to how it all came, but for the look, the shape, and the reader's own
+ *  pictures. Only the one shown goes back to its middle. */
+export function startedOver(
+  prefs: QuotePrefs,
+  background: string | null,
+): QuotePrefs {
+  const { look, shape, images, always } = prefs;
+  const placed = { ...prefs.placed };
+  if (background) delete placed[background];
+  return { ...DEFAULT_PREFS, look, shape, images, always, placed };
 }
 
 const IMAGE = /^bg-\d+\.jpg$/;
@@ -113,6 +131,18 @@ export function parsePrefs(raw: unknown): QuotePrefs | null {
         ),
       ]
     : [];
+  const placed: Record<string, Placement> = {};
+  for (const name of images) {
+    const p = (r.placed as Record<string, Partial<Placement>> | undefined)?.[
+      name
+    ];
+    if (!p) continue;
+    placed[name] = {
+      zoom: within(ZOOM, p.zoom, 1),
+      panX: within(PAN, p.panX, 0),
+      panY: within(PAN, p.panY, 0),
+    };
+  }
   return {
     look: oneOf(LOOKS, r.look, d.look),
     shape: oneOf(SHAPES, r.shape, d.shape),
@@ -125,9 +155,6 @@ export function parsePrefs(raw: unknown): QuotePrefs | null {
     dim: within(DIM, r.dim, d.dim),
     blur: within(PART, r.blur, d.blur),
     coverBlur: within(PART, r.coverBlur, d.coverBlur),
-    zoom: within(ZOOM, r.zoom, d.zoom),
-    panX: within(PAN, r.panX, d.panX),
-    panY: within(PAN, r.panY, d.panY),
     mono: r.mono === true,
     book: r.book !== false,
     bookPlace: oneOf(BOOK_PLACES, r.bookPlace, d.bookPlace),
@@ -135,6 +162,7 @@ export function parsePrefs(raw: unknown): QuotePrefs | null {
     corners: within(PART, r.corners, d.corners),
     shadow: within(PART, r.shadow, d.shadow),
     images,
+    placed,
     always: images.find((x) => x === r.always) ?? null,
   };
 }
@@ -182,6 +210,14 @@ export function setQuotePrefs(patch: Partial<QuotePrefs>): void {
   }, 400);
 }
 
+/** Move one of the backgrounds, or bring it closer. */
+export function placeBackground(name: string, to: Partial<Placement>): void {
+  const { placed } = quotePrefs.state.data;
+  setQuotePrefs({
+    placed: { ...placed, [name]: { ...CENTRED, ...placed[name], ...to } },
+  });
+}
+
 export async function flushQuotePrefs(): Promise<void> {
   window.clearTimeout(later);
   if (quotePrefs.state.loaded) await file.write(quotePrefs.state.data);
@@ -209,8 +245,11 @@ export async function addBackground(bytes: Uint8Array): Promise<string | null> {
 
 export async function removeBackground(name: string): Promise<void> {
   const { images, always } = quotePrefs.state.data;
+  const placed = { ...quotePrefs.state.data.placed };
+  delete placed[name];
   setQuotePrefs({
     images: images.filter((x) => x !== name),
+    placed,
     always: always === name ? null : always,
   });
   // Only once nothing points at it.

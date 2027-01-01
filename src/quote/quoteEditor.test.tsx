@@ -138,30 +138,62 @@ it("keeps an uploaded background, and starts the next quote with it", async () =
   expect(last().options).toMatchObject({ look: "poster", ground: "tone" });
 });
 
-it("moves the background with a drag, and puts a new one back in place", async () => {
+it("remembers where each background was dragged and zoomed to", async () => {
   await open();
   await click("My image");
   await click("Add a background");
   const canvas = document.querySelector(".q-view canvas") as HTMLElement;
   canvas.setPointerCapture = () => {};
-  const at = (type: string, x: number) =>
+  const at = (type: string, x: number, pointerId = 1) =>
     act(() => {
       canvas.dispatchEvent(
-        new PointerEvent(type, { bubbles: true, clientX: x, clientY: 0 }),
+        new PointerEvent(type, {
+          bubbles: true,
+          clientX: x,
+          clientY: 0,
+          pointerId,
+        }),
       );
     });
+  const place = () => {
+    const { images, placed } = quotePrefs.state.data;
+    return placed[images[images.length - 1]];
+  };
   at("pointerdown", 200);
   at("pointermove", 150);
   at("pointerup", 150);
   at("pointermove", 0);
-  const { panX, panY } = quotePrefs.state.data;
+  const { panX, panY } = place();
   expect(panX).toBeGreaterThan(0);
   expect(panX).toBeLessThan(1);
   expect(panY).toBe(0);
   expect(last().options.panX).toBe(panX);
+  // Two fingers, twice as far apart; lifting one doesn't make it jump.
+  at("pointerdown", 100);
+  at("pointerdown", 200, 2);
+  at("pointermove", 300, 2);
+  expect(place().zoom).toBe(2);
+  at("pointerup", 300, 2);
+  const before = place();
+  at("pointermove", 100);
+  at("pointerup", 100);
+  expect(place()).toEqual(before);
+  act(() => {
+    canvas.dispatchEvent(
+      new WheelEvent("wheel", { bubbles: true, deltaY: 100 }),
+    );
+  });
+  const { zoom } = place();
+  expect(zoom).toBeLessThan(2);
+  // Another starts in its middle, and the first is still where it was.
   await new Promise((r) => setTimeout(r, 2));
   await click("Add a background");
-  expect(quotePrefs.state.data.panX).toBe(0);
+  expect(last().options).toMatchObject({ zoom: 1, panX: 0 });
+  await click("Background 2");
+  expect(last().options.zoom).toBe(zoom);
+  await click("Remove this background");
+  expect(last().options).toMatchObject({ zoom: 1, panX: 0 });
+  expect(quotePrefs.state.data.placed).toEqual({});
 });
 
 it("places the book on the cover look, and can leave it out", async () => {
@@ -212,6 +244,29 @@ it("remembers the look and the label, not the font", async () => {
     face: "scheherazade",
     label: false,
   });
+});
+
+it("keeps what was picked when the look changes, until all is undone", async () => {
+  await open();
+  const undo = () => find("Undo all") as HTMLButtonElement;
+  expect(undo().disabled).toBe(true);
+  await click("Lalezar");
+  await click("Teal");
+  await click("Riwaq watermark");
+  await click("Page");
+  expect(last().options).toMatchObject({
+    look: "page",
+    face: "lalezar",
+    tone: "teal",
+  });
+  await click("Undo all");
+  expect(last().options).toMatchObject({
+    look: "page",
+    face: "scheherazade",
+    tone: "paper",
+    label: true,
+  });
+  expect(undo().disabled).toBe(true);
 });
 
 it("shows one part at a time on a phone", async () => {

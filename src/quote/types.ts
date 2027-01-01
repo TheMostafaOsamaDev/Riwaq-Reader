@@ -36,9 +36,18 @@ export const FACES = [
 ] as const;
 export type Face = (typeof FACES)[number];
 
-export type Align = "start" | "center";
+export const ALIGNS = ["start", "center"] as const;
+export type Align = (typeof ALIGNS)[number];
 
-export interface QuoteOptions {
+/** How close a background is, and where it is moved to (-1 to 1 each way). */
+export interface Placement {
+  zoom: number;
+  panX: number;
+  panY: number;
+}
+export const CENTRED: Placement = { zoom: 1, panX: 0, panY: 0 };
+
+export interface QuoteOptions extends Placement {
   look: Look;
   shape: Shape;
   ground: Ground;
@@ -47,13 +56,9 @@ export interface QuoteOptions {
   align: Align;
   /** Text size, 1 being what fits well. */
   size: number;
-  /** What is done to a picture behind the words: how far it is darkened and
-   *  blurred, how close it is, and where it is moved to (-1 to 1 each way). */
+  /** How far a picture behind the words is darkened and blurred. */
   dim: number;
   blur: number;
-  zoom: number;
-  panX: number;
-  panY: number;
   mono: boolean;
   /** The cover is shown. */
   book: boolean;

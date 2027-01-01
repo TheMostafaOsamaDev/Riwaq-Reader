@@ -10,11 +10,12 @@ import { FACE, fontOf, isRtl, UI_FAMILY, wrapTo } from "./text";
 import { mix, toneFromPixels } from "./tones";
 import type { Pic, QuoteSource, Tone } from "./types";
 
-function canvas(w: number, h: number) {
+/** `read`: kept out of the graphics card, for its pixels to be read fast. */
+function canvas(w: number, h: number, read = false) {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
-  const ctx = c.getContext("2d");
+  const ctx = c.getContext("2d", { willReadFrequently: read });
   if (!ctx) throw new Error("no canvas");
   ctx.imageSmoothingQuality = "high";
   return { c, ctx };
@@ -116,6 +117,29 @@ function drawCover(source: QuoteSource): Pic {
   return { img: c, w: W, h: H };
 }
 
+/** `pic` at `w` wide. Down in halves, or it picks up single pixels instead of
+ *  averages. */
+function shrunk(pic: Pic, w: number): Pic {
+  let from = pic;
+  while (from.w > w) {
+    const next = Math.max(w, Math.round(from.w / 2));
+    const h = Math.max(1, Math.round((next * pic.h) / pic.w));
+    const { c, ctx } = canvas(next, h, next <= SMALL);
+    ctx.drawImage(from.img, 0, 0, next, h);
+    from = { img: c, w: next, h };
+  }
+  return from;
+}
+
+/** As wide as a copy to blur gets, and those copies. */
+const SMALL = 400;
+const copies = new WeakMap<Pic, Pic>();
+function smallCopy(pic: Pic): Pic {
+  const copy = copies.get(pic) ?? shrunk(pic, SMALL);
+  copies.set(pic, copy);
+  return copy;
+}
+
 const done = new WeakMap<Pic, Map<string, Pic>>();
 
 /** A background blurred (0 to 1) and with its colour taken out. By hand, on a
@@ -135,21 +159,12 @@ export function treated(pic: Pic, blur: number, mono: boolean): Pic {
   const s =
     blur === 0
       ? Math.min(1, 1080 / pic.w)
-      : Math.min(1, 400 / pic.w, 3.5 / (spread * perUnit));
-  const w = Math.max(1, Math.round(pic.w * s));
-  const h = Math.max(1, Math.round(pic.h * s));
-  // Down in halves, or it picks up single pixels instead of averages.
-  let from: CanvasImageSource = pic.img;
-  for (let half = pic.w / 2; half > w; half /= 2) {
-    const step = canvas(
-      Math.round(half),
-      Math.max(1, Math.round((half * pic.h) / pic.w)),
-    );
-    step.ctx.drawImage(from, 0, 0, step.c.width, step.c.height);
-    from = step.c;
-  }
-  const { c, ctx } = canvas(w, h);
-  ctx.drawImage(from, 0, 0, w, h);
+      : Math.min(1, SMALL / pic.w, 3.5 / (spread * perUnit));
+  const want = Math.max(1, Math.round(pic.w * s));
+  const from = shrunk(blur === 0 ? pic : smallCopy(pic), want);
+  const { w, h } = from;
+  const { c, ctx } = canvas(w, h, true);
+  ctx.drawImage(from.img, 0, 0, w, h);
   const image = ctx.getImageData(0, 0, w, h);
   if (mono) grey(image.data);
   if (blur > 0) {

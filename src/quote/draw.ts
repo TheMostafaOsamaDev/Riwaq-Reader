@@ -19,6 +19,7 @@ import {
   BASE_H,
   BASE_W,
   type Pic,
+  type Placement,
   type QuoteOptions,
   type QuoteSource,
   type Tone,
@@ -40,6 +41,11 @@ interface Box {
   w: number;
   h: number;
 }
+/** Its two paths, read once: they are long. */
+let bird: Path2D[] | null = null;
+const phoenix = () =>
+  (bird ??= [new Path2D(PHOENIX_BODY), new Path2D(PHOENIX_GOLD)]);
+
 const box = (x: number, y: number, w: number, h: number): Box => ({
   x,
   y,
@@ -161,11 +167,7 @@ class Painter {
   }
 
   /** Fill `b` with a picture, cutting off what does not fit. */
-  private picture(
-    pic: Pic,
-    b: Box,
-    at?: { zoom: number; panX: number; panY: number },
-  ): void {
+  private picture(pic: Pic, b: Box, at?: Placement): void {
     const c = cropOf(pic, b.w, b.h, at);
     this.ctx.drawImage(pic.img, c.x, c.y, c.w, c.h, b.x, b.y, b.w, b.h);
   }
@@ -209,7 +211,7 @@ class Painter {
     ctx.restore();
   }
 
-  // ── words  // ── words ───────────────────────────────────────────────────────────────
+  // ── words ───────────────────────────────────────────────────────────────
 
   private face() {
     const f = FACE[this.parts.options.face];
@@ -593,7 +595,12 @@ class Painter {
     const b = box(32, 30, 296, this.h - 46 - (foot ? foot + 20 : 0));
     const f = this.face();
     const lh = this.rtl ? 1.72 : 1.56;
-    const quoted = this.rtl ? `«${this.text}»` : `“${this.text}”`;
+    // A line of dialogue often comes with its own marks.
+    const quoted = /^["“«„‘']/.test(this.text)
+      ? this.text
+      : this.rtl
+        ? `«${this.text}»`
+        : `“${this.text}”`;
     const at100 = this.measureWith(fontOf(f.family, f.weight, 100));
     // Room at both ends of the stroke.
     const set = fitText(
@@ -697,8 +704,7 @@ class Painter {
       ctx.translate(rtl ? left + word + gap : left, mid - bird / 2);
       ctx.scale(bird / 840, bird / 840);
       ctx.translate(-92, -92);
-      ctx.fill(new Path2D(PHOENIX_BODY), "evenodd");
-      ctx.fill(new Path2D(PHOENIX_GOLD), "evenodd");
+      for (const path of phoenix()) ctx.fill(path, "evenodd");
     }
     ctx.restore();
   }

@@ -3,7 +3,13 @@ import type { EpubBook } from "../epub/types";
 import type { Highlight } from "../store/library";
 import { boxBlur } from "./assets";
 import { cropOf } from "./draw";
-import { DEFAULT_PREFS, optionsFor, parsePrefs } from "./quotePrefs";
+import { moved } from "./move";
+import {
+  DEFAULT_PREFS,
+  optionsFor,
+  parsePrefs,
+  startedOver,
+} from "./quotePrefs";
 import {
   QUOTE_MAX,
   quote,
@@ -118,6 +124,36 @@ it("moves and zooms a background without leaving its edges", () => {
   }
 });
 
+describe("dragging and pinching", () => {
+  const pic = { w: 1000, h: 500 };
+  const at = { zoom: 1, panX: 0, panY: 0 };
+  /** Where a point of the picture is drawn. */
+  const seen = (p: typeof at, x: number, y: number) => {
+    const c = cropOf(pic, 360, 450, p);
+    return [(x - c.x) * c.scale, (y - c.y) * c.scale];
+  };
+  it("keeps the picture under the finger, up to its edges", () => {
+    const to = moved(pic, 450, { ...at, zoom: 2 }, { dx: 40, dy: -25 });
+    const [x0, y0] = seen({ ...at, zoom: 2 }, 500, 250);
+    const [x1, y1] = seen(to, 500, 250);
+    expect(x1 - x0).toBeCloseTo(40);
+    expect(y1 - y0).toBeCloseTo(-25);
+    expect(moved(pic, 450, at, { dx: 9999 }).panX).toBe(-1);
+    // As tall as the image: there is nowhere for it to go.
+    expect(moved(pic, 450, at, { dy: 50 }).panY).toBe(0);
+  });
+  it("zooms around the middle, and stays in range", () => {
+    const from = { zoom: 1.5, panX: 0.4, panY: -0.2 };
+    const c = cropOf(pic, 360, 450, from);
+    const middle = [c.x + c.w / 2, c.y + c.h / 2] as const;
+    const [x, y] = seen(moved(pic, 450, from, { spread: 1.6 }), ...middle);
+    expect(x).toBeCloseTo(180);
+    expect(y).toBeCloseTo(225);
+    expect(moved(pic, 450, from, { spread: 50 }).zoom).toBe(3);
+    expect(moved(pic, 450, from, { spread: 0.01 }).zoom).toBe(1);
+  });
+});
+
 it("blurs without changing the overall colour, or the opacity", () => {
   const data = new Uint8ClampedArray(20 * 20 * 4).fill(255);
   for (let i = 0; i < 200; i++) data.set([0, 0, 0], i * 4);
@@ -136,7 +172,7 @@ describe("what is remembered", () => {
         label: false,
         dim: 9,
         blur: "x",
-        panX: -0.5,
+        placed: { "bg-1.jpg": { zoom: 99, panX: -0.5 }, "bg-9.jpg": {} },
         images: ["bg-1.jpg", "../../library.json", 4, "bg-1.jpg"],
         always: "bg-2.jpg",
       }),
@@ -144,36 +180,61 @@ describe("what is remembered", () => {
       ...DEFAULT_PREFS,
       book: false,
       label: false,
-      panX: -0.5,
+      placed: { "bg-1.jpg": { zoom: 1, panX: -0.5, panY: 0 } },
       images: ["bg-1.jpg"],
     });
     expect(parsePrefs([])).toBeNull();
   });
 
   it("blurs a cover by itself, and the reader's own picture when asked", () => {
-    const prefs = { ...DEFAULT_PREFS, blur: 0.1, zoom: 2 };
-    const cover = optionsFor(prefs, { ground: "cover" });
+    const name = "bg-1.jpg";
+    const placed = { [name]: { zoom: 2, panX: 1, panY: 0 } };
+    const prefs = { ...DEFAULT_PREFS, blur: 0.1, images: [name], placed };
+    const cover = optionsFor(prefs, { ground: "cover" }, name);
     expect(cover).toMatchObject({ blur: prefs.coverBlur, zoom: 1 });
     // With none of their own yet, the cover stands in.
-    expect(optionsFor(prefs, { ground: "image" })).toEqual({
+    expect(optionsFor(prefs, { ground: "image" }, null)).toEqual({
       ...cover,
       ground: "image",
     });
-    const own = { ...prefs, images: ["bg-1.jpg"] };
-    expect(optionsFor(own, { ground: "image" })).toMatchObject({
+    expect(optionsFor(prefs, { ground: "image" }, name)).toMatchObject({
       blur: 0.1,
       zoom: 2,
     });
   });
 
+  it("starts over without losing the reader's pictures", () => {
+    const at = { zoom: 2, panX: 1, panY: 0 };
+    const mine = {
+      look: "page" as const,
+      shape: "story" as const,
+      images: ["bg-1.jpg", "bg-2.jpg"],
+      always: "bg-1.jpg",
+    };
+    const prefs = {
+      ...DEFAULT_PREFS,
+      ...mine,
+      label: false,
+      blur: 1,
+      placed: { "bg-1.jpg": at, "bg-2.jpg": at },
+    };
+    expect(startedOver(prefs, "bg-1.jpg")).toEqual({
+      ...DEFAULT_PREFS,
+      ...mine,
+      placed: { "bg-2.jpg": at },
+    });
+  });
+
   it("starts every look on the reader's background, once one is set", () => {
     const prefs = { ...DEFAULT_PREFS, images: ["bg-1.jpg"] };
-    expect(optionsFor(prefs, {}).ground).toBe("tone");
+    expect(optionsFor(prefs, {}, "bg-1.jpg").ground).toBe("tone");
     for (const look of LOOKS) {
       const always = { ...prefs, look, always: "bg-1.jpg" };
-      expect(optionsFor(always, {}).ground).toBe("image");
+      expect(optionsFor(always, {}, "bg-1.jpg").ground).toBe("image");
       // And another can still be picked.
-      expect(optionsFor(always, { ground: "cover" }).ground).toBe("cover");
+      expect(optionsFor(always, { ground: "cover" }, "bg-1.jpg").ground).toBe(
+        "cover",
+      );
     }
   });
 });
