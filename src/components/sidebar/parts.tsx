@@ -16,7 +16,7 @@ import "./sidebar.css";
 // The bar is placed by arithmetic, not by measuring rows.
 
 export const ROW = 38;
-export const GAP = 5;
+export const GAP = 8;
 
 export const SLIDE_MS = 220;
 
