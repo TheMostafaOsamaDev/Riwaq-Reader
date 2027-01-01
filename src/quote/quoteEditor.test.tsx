@@ -58,6 +58,7 @@ vi.mock("@tauri-apps/plugin-fs", () => ({
 }));
 vi.mock("../store/navigation", () => ({ pushLayer: () => () => {} }));
 
+import { getNotices, resetNotices } from "../store/notices";
 import { QuoteEditor } from "./QuoteEditor";
 import { quotePrefs, resetQuotePrefsForTests } from "./quotePrefs";
 import { quote } from "./quoteStore";
@@ -102,6 +103,7 @@ beforeEach(() => {
   m.files = {};
   m.drawn = [];
   resetQuotePrefsForTests();
+  resetNotices();
   // The preview draws only once it has room.
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(600);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
@@ -267,6 +269,25 @@ it("keeps what was picked when the look changes, until all is undone", async () 
     label: true,
   });
   expect(undo().disabled).toBe(true);
+});
+
+it("hands the picture to the phone's gallery, and says so", async () => {
+  const save = vi.fn(() => true);
+  const w = window as { RiwaqShare?: unknown };
+  w.RiwaqShare = { save, share: () => true };
+  vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(
+    "data:image/png;base64,UE5H",
+  );
+  try {
+    await open("mobile");
+    await click("Save");
+    expect(save).toHaveBeenCalledWith("Riwaq - T.png", "UE5H");
+    expect(getNotices().map((n) => n.title)).toEqual([
+      "Image saved to your gallery",
+    ]);
+  } finally {
+    delete w.RiwaqShare;
+  }
 });
 
 it("shows one part at a time on a phone", async () => {

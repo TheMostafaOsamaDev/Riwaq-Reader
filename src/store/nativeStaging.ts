@@ -121,7 +121,7 @@ export async function writeBytes(
 }
 
 /** Base64-encode a slice without spreading it all onto the argument stack. */
-export function toBase64(bytes: Uint8Array): string {
+function toBase64(bytes: Uint8Array): string {
   let binary = "";
   for (let i = 0; i < bytes.length; i += B64_STRIDE) {
     binary += String.fromCharCode(

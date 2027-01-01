@@ -4,6 +4,7 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { appDataDir, join } from "@tauri-apps/api/path";
 import { BaseDirectory, mkdir, remove, writeFile } from "@tauri-apps/plugin-fs";
+import { encodeCanvas, fromBase64 } from "../store/canvasFile";
 import { thumbSize } from "../store/coverThumb";
 import { ROOT } from "../store/paths";
 import { createStore } from "../store/updateStore";
@@ -304,10 +305,8 @@ export async function shrinkImage(
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, size.width, size.height);
     ctx.drawImage(img, 0, 0, size.width, size.height);
-    const blob = await new Promise<Blob | null>((done) =>
-      canvas.toBlob(done, "image/jpeg", 0.86),
-    );
-    return blob && { blob, ext: "jpg" };
+    const bytes = fromBase64(encodeCanvas(canvas, "image/jpeg", 0.86));
+    return { blob: new Blob([bytes], { type: "image/jpeg" }), ext: "jpg" };
   } catch {
     return null;
   } finally {

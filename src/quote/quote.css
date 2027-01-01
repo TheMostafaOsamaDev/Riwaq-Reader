@@ -168,6 +168,7 @@
 .q-looks {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
+  align-items: start;
   gap: 10px;
 }
 .q-looks button {

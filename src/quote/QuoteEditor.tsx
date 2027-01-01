@@ -15,6 +15,7 @@ import { createPortal } from "react-dom";
 import { Button } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { useI18n } from "../i18n/useI18n";
+import { encodeCanvas } from "../store/canvasFile";
 import { showNotice } from "../store/notices";
 import { useBackLayer } from "../store/useBackLayer";
 import { FONT_STACKS, type Theme, Z } from "../styles/tokens";
@@ -166,16 +167,12 @@ export function QuoteEditor({
     setQuotePrefs(fresh);
   };
 
-  const blob = (): Promise<Blob> =>
-    new Promise((resolve, reject) => {
-      if (!assets) return reject(new Error("not ready"));
-      const canvas = document.createElement("canvas");
-      paint(canvas, source, options, assets, EXPORT_SCALE);
-      canvas.toBlob(
-        (b) => (b ? resolve(b) : reject(new Error("no image"))),
-        "image/png",
-      );
-    });
+  const png = (): string => {
+    if (!assets) throw new Error("not ready");
+    const canvas = document.createElement("canvas");
+    paint(canvas, source, options, assets, EXPORT_SCALE);
+    return encodeCanvas(canvas, "image/png");
+  };
   const file = imageName(source.title);
   const run = async (
     what: () => Promise<"gallery" | "file" | "copied" | null>,
@@ -204,15 +201,15 @@ export function QuoteEditor({
     }
   };
   const save = () =>
-    void run(async () => saveImage(await blob(), file), "quote.saveError");
+    void run(async () => saveImage(png(), file), "quote.saveError");
   const share = () =>
     void run(async () => {
-      await shareImage(await blob(), file);
+      shareImage(png(), file);
       return null;
     }, "quote.shareError");
   const copy = () =>
     void run(async () => {
-      await copyImage(blob());
+      await copyImage(png());
       return "copied";
     }, "quote.copyError");
 

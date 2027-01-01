@@ -1,7 +1,7 @@
 // Getting a finished picture out of the app: saved, copied or shared. On
 // Android the gallery and the share menu are MainActivity's (ShareBridge.kt).
 
-import { toBase64 } from "../store/nativeStaging";
+import { fromBase64 } from "../store/canvasFile";
 
 interface Bridge {
   /** False when this Android has no gallery to write to without asking. */
@@ -29,15 +29,12 @@ export function imageName(title: string): string {
   return `${safe ? `Riwaq - ${safe}` : "Riwaq"}.png`;
 }
 
-const bytesOf = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
-
-/** "gallery" or "file" once it is saved, null when the reader backed out. */
+/** `png` in base64. "gallery" or "file" once it is saved, null when the reader backed out. */
 export async function saveImage(
-  blob: Blob,
+  png: string,
   name: string,
 ): Promise<"gallery" | "file" | null> {
-  const bytes = await bytesOf(blob);
-  if (bridge()?.save(name, toBase64(bytes))) return "gallery";
+  if (bridge()?.save(name, png)) return "gallery";
   const { save } = await import("@tauri-apps/plugin-dialog");
   const path = await save({
     defaultPath: name,
@@ -45,17 +42,21 @@ export async function saveImage(
   });
   if (!path) return null;
   const { writeFile } = await import("@tauri-apps/plugin-fs");
-  await writeFile(path, bytes);
+  await writeFile(path, fromBase64(png));
   return "file";
 }
 
-export async function shareImage(blob: Blob, name: string): Promise<void> {
-  if (!bridge()?.share(name, toBase64(await bytesOf(blob)))) {
+export function shareImage(png: string, name: string): void {
+  if (!bridge()?.share(name, png)) {
     throw new Error("the share menu did not open");
   }
 }
 
-/** The picture is handed over as a promise, made while the click still
- *  counts: WebKit refuses a write that starts after an await. */
-export const copyImage = (image: Promise<Blob>): Promise<void> =>
-  navigator.clipboard.write([new ClipboardItem({ "image/png": image })]);
+/** Call it straight from the click: WebKit refuses a write that starts after
+ *  an await. */
+export const copyImage = (png: string): Promise<void> =>
+  navigator.clipboard.write([
+    new ClipboardItem({
+      "image/png": new Blob([fromBase64(png)], { type: "image/png" }),
+    }),
+  ]);

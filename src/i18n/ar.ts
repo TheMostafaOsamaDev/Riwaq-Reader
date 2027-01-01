@@ -594,7 +594,7 @@ export const ar: Messages = {
   "quote.font": "الخط",
   "quote.layout": "التنسيق",
   "quote.look.cover": "الغلاف",
-  "quote.look.page": "من الصفحة",
+  "quote.look.page": "صفحة",
   "quote.look.marker": "تظليل",
   "quote.look.poster": "ملصق",
   "quote.look.scene": "مشهد",
