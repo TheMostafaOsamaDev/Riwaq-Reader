@@ -2,6 +2,7 @@
 //
 //   Android  → invoke the custom Rust command, which renders a real
 //              NotificationCompat progress widget.
+//   Linux    → a Rust command of our own; see notify.rs for why.
 //   Anywhere → fall back to @tauri-apps/plugin-notification with
 //              just title + body + ongoing. No widget, but the title
 //              and body update so the user still sees state.
@@ -64,19 +65,6 @@ async function getPlatform(): Promise<string> {
   return cachedPlatform;
 }
 
-let cachedIcon: string | undefined | null = null;
-/** Our icon, where the desktop has to be told (Linux); see notify.rs. */
-async function getIcon(): Promise<string | undefined> {
-  if (cachedIcon !== null) return cachedIcon;
-  try {
-    cachedIcon =
-      (await invoke<string | null>("notification_icon")) ?? undefined;
-  } catch {
-    cachedIcon = undefined;
-  }
-  return cachedIcon;
-}
-
 /** Push or replace the running download notification. Resolves once
  *  the OS-level send has been attempted; surface errors via the
  *  console rather than throwing — the queue keeps running regardless. */
@@ -109,14 +97,18 @@ export async function pushDownloadNotification(
   if (p.ongoing) {
     return; // in-progress tick — dock progress is driven separately
   }
-  const icon = await getIcon();
   try {
+    // Linux sends its own; see notify.rs.
+    if (
+      plat === "linux" &&
+      (await invoke<boolean>("notify_linux", { title: p.title, body: p.body }))
+    )
+      return;
     sendNotification({
       id,
       channelId: DOWNLOAD_CHANNEL_ID,
       title: p.title,
       body: p.body,
-      ...(icon ? { icon } : null),
       ongoing: false,
       silent: false,
     });

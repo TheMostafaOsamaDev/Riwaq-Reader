@@ -120,7 +120,7 @@ pub fn run() {
             sources::source_render_and_extract,
             sources::source_session_fetch,
             notify::update_download_notification,
-            notify::notification_icon,
+            notify::notify_linux,
             notify::set_status_bar_style,
             notify::set_immersive_mode,
             title_bar::style_title_bar,

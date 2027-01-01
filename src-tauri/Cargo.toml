@@ -112,6 +112,9 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 # graph through tauri, at this version.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = { version = "0.18", features = ["v3_24"] }
+# notify.rs sends its own notifications. Already in the graph through the
+# notification plugin, at this version.
+notify-rust = "4"
 
 # Android-only: JNI bridge into the Kotlin DownloadNotifier class (see
 # src/notify.rs). Pinned to a version that matches the JNI ABI used by
