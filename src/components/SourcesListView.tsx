@@ -188,7 +188,7 @@ function SourceCard({ theme, source, onClick }: SourceCardProps) {
         display: "flex",
         flexDirection: "column",
         padding: 18,
-        background: theme.chrome,
+        background: theme.raised,
         color: theme.ink,
         border: `0.5px solid ${theme.rule}`,
         borderRadius: 12,
@@ -259,7 +259,6 @@ function SourceCard({ theme, source, onClick }: SourceCardProps) {
           fontSize: 11,
           color: theme.muted,
           marginTop: "auto",
-          opacity: 0.7,
         }}
       >
         {source.baseUrl.replace(/^https?:\/\//, "")}

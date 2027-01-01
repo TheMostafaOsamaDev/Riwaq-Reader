@@ -88,6 +88,8 @@ import {
   type Theme,
   type ThemeKey,
   readingStack,
+  onPanel,
+  themeScope,
 } from "../styles/tokens";
 import type { ReaderThemeSelection } from "../styles/readerThemes";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -213,6 +215,8 @@ export function DesktopReader({
   // book's words (and its chapter titles) take the text colour picked for
   // this theme, which BookBody gets as `textInk`. The chrome stays on `theme`.
   const surfaces = readingSurfaces(theme);
+  // The side panels sit one surface above the page.
+  const panelTheme = onPanel(theme);
   const contentTheme: Theme = theme;
   const textInk = resolveBookTextColor(theme, themeKey, t.textColor);
 
@@ -978,7 +982,7 @@ export function DesktopReader({
         width: "100%",
         height: "100%",
         background: theme.bg,
-        color: theme.ink,
+        ...themeScope(theme),
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
@@ -1130,7 +1134,7 @@ export function DesktopReader({
         >
           {activePanel === "toc" && (
             <TOCPanel
-              theme={theme}
+              theme={panelTheme}
               onClose={() => setActivePanel(null)}
               bookTitle={book.title}
               chapters={book.chapters}
@@ -1149,7 +1153,7 @@ export function DesktopReader({
           )}
           {activePanel === "highlights" && (
             <HighlightsPanel
-              theme={theme}
+              theme={panelTheme}
               themeKey={themeKey}
               onClose={() => setActivePanel(null)}
               highlights={state.highlights}
@@ -1165,7 +1169,7 @@ export function DesktopReader({
             <SettingsPanel
               docxMode={docxMode}
               onDocxModeChange={onDocxModeChange}
-              theme={theme}
+              theme={panelTheme}
               themeKey={themeKey}
               readerThemeSel={readerThemeSel}
               onReaderThemeChange={onReaderThemeChange}
@@ -1192,8 +1196,8 @@ export function DesktopReader({
                 // Logical, not physical: borderInlineStart always faces the
                 // reading column — physical right in LTR, physical left in
                 // RTL — matching PanelShell's own side-border logic.
-                borderInlineStart: `0.5px solid ${theme.rule}`,
-                background: theme.bg,
+                borderInlineStart: `0.5px solid ${panelTheme.rule}`,
+                background: panelTheme.bg,
                 padding: 24,
                 display: "flex",
                 alignItems: "flex-start",
@@ -1202,8 +1206,7 @@ export function DesktopReader({
               }}
             >
               <ProgressOverlay
-                theme={theme}
-                themeKey={themeKey}
+                theme={panelTheme}
                 currentChapter={currentChapter}
                 chapterCount={chapterCount}
                 chapterTitle={chapter.title}

@@ -2,13 +2,7 @@
 
 import { type CSSProperties, useEffect, useState } from "react";
 import { EASE } from "../../styles/motion";
-import {
-  ACCENT,
-  ACCENT_FILL,
-  type Theme,
-  type ThemeKey,
-  withAlpha,
-} from "../../styles/tokens";
+import { readable, type Theme, withAlpha } from "../../styles/tokens";
 import { Icon, type IconProps } from "../Icon";
 import { SIDEBAR_ROW_INSET } from "../sidebarFrame";
 import "./sidebar.css";
@@ -21,17 +15,8 @@ export const GAP = 5;
 
 export const SLIDE_MS = 220;
 
-/** Orange that reads as text on the sidebar, per theme (4.5:1 or better). */
-const ACCENT_TEXT: Record<ThemeKey, string> = {
-  sepia: "#a34424",
-  light: "#b04c2b",
-  dark: "#df8058",
-  oled: "#d9764e",
-};
-
 /** The theme as the custom properties sidebar.css reads. */
-export function sidebarVars(theme: Theme, themeKey: ThemeKey): CSSProperties {
-  const dark = themeKey === "dark" || themeKey === "oled";
+export function sidebarVars(theme: Theme): CSSProperties {
   const vars: Record<`--sb-${string}`, string> = {
     "--sb-bg": theme.bg,
     "--sb-paper": theme.paper,
@@ -43,14 +28,14 @@ export function sidebarVars(theme: Theme, themeKey: ThemeKey): CSSProperties {
     "--sb-hover": theme.hover,
     "--sb-danger": theme.danger,
     // The same red against the solid bar, which is the theme turned over.
-    "--sb-danger-on": dark ? "#8a2f29" : "#efa69d",
+    "--sb-danger-on": readable(theme.danger, theme.ink, theme.bg),
     "--sb-on-hover": withAlpha(theme.paper, 0.08),
     "--sb-on-rule": withAlpha(theme.paper, 0.28),
     "--sb-on-fill": withAlpha(theme.paper, 0.2),
-    "--sb-accent": ACCENT,
-    "--sb-accent-soft": withAlpha(ACCENT, 0.28),
-    "--sb-accent-text": ACCENT_TEXT[themeKey],
-    "--sb-accent-fill": ACCENT_FILL,
+    "--sb-accent": theme.accent,
+    "--sb-accent-soft": withAlpha(theme.accent, 0.28),
+    "--sb-accent-text": theme.accentText,
+    "--sb-accent-fill": theme.accent,
     "--sb-row": `${ROW}px`,
     "--sb-gap": `${GAP}px`,
     "--sb-slide": `${SLIDE_MS}ms`,

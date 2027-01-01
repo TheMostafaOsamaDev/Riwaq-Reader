@@ -2,7 +2,7 @@
 // starts out like the others.
 
 import type { CSSProperties } from "react";
-import { FONT_STACKS, inkAlpha, type Theme } from "./tokens";
+import { FONT_STACKS, type Theme, themeScope } from "./tokens";
 
 /** A dialog's card: as wide as `width` where the window allows, scrolling
  *  inside itself rather than growing past the window. */
@@ -14,11 +14,11 @@ export function dialogCard(theme: Theme, width: number): CSSProperties {
     display: "flex",
     flexDirection: "column",
     overflow: "hidden",
-    background: theme.bg,
-    color: theme.ink,
+    background: theme.raised,
+    ...themeScope(theme),
     border: `0.5px solid ${theme.rule}`,
     borderRadius: 14,
-    boxShadow: "0 24px 64px rgba(0,0,0,0.35)",
+    boxShadow: `0 24px 64px ${theme.shadow}`,
     fontFamily: FONT_STACKS.sans,
   };
 }
@@ -28,18 +28,41 @@ export function menuBox(theme: Theme): CSSProperties {
   return {
     boxSizing: "border-box",
     padding: 4,
-    background: theme.bg,
-    color: theme.ink,
+    background: theme.raised,
+    ...themeScope(theme),
     border: `0.5px solid ${theme.rule}`,
     borderRadius: 11,
-    boxShadow: "0 12px 32px rgba(0,0,0,0.25)",
+    boxShadow: `0 12px 32px ${theme.shadow}`,
     fontFamily: FONT_STACKS.sans,
   };
 }
 
 /** The outline of a tile that is all outline: "Add a book", an empty slot.
- *  Nothing else shows where it is, so it clears 3:1 in every theme, which
- *  `rule` and `ruleStrong` do not. */
+ *  Nothing else shows where it is, so it takes the 3:1 edge. */
 export function dashedEdge(theme: Theme): string {
-  return `1.5px dashed ${inkAlpha(theme, 0.55)}`;
+  return `1.5px dashed ${theme.control}`;
+}
+
+/** The look of a text field: its fill, and an edge that can be found. Around
+ *  the field, or on it where there is nothing around it. The class gives the
+ *  edge its focus colour (global.css), so nothing has to track focus. */
+export const FIELD_CLASS = "riwaq-field";
+export function fieldBox(theme: Theme, invalid = false): CSSProperties {
+  return {
+    background: theme.field,
+    color: theme.ink,
+    border: `1px solid ${invalid ? theme.danger : theme.control}`,
+  };
+}
+
+/** A message about something that went wrong, or needs care. */
+export function alertBox(
+  theme: Theme,
+  tone: "danger" | "warning" | "success" | "info",
+): CSSProperties {
+  return {
+    background: `linear-gradient(${theme[`${tone}Soft`]}, ${theme[`${tone}Soft`]}), ${theme.raised}`,
+    border: `0.5px solid ${theme[tone]}`,
+    color: theme.ink,
+  };
 }

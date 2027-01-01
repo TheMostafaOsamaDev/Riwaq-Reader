@@ -14,7 +14,7 @@ import {
 import { useSliderGesture } from "../../hooks/useSliderGesture";
 import { formatNum } from "../../i18n";
 import { useI18n } from "../../i18n/useI18n";
-import { ACCENT, type Theme } from "../../styles/tokens";
+import type { Theme } from "../../styles/tokens";
 import { Icon } from "../Icon";
 import { gotStretches, type Plan, positionOf, snapToVolume } from "./plan";
 
@@ -307,7 +307,7 @@ function RangeSlider({ theme, plan, from, to, onChange }: Props) {
               ...bar,
               insetInlineStart: `${pct(from)}%`,
               width: `${pct(to) - pct(from)}%`,
-              background: ACCENT,
+              background: theme.accent,
             }}
           />
           {stretches.map((s) => (

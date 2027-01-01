@@ -30,7 +30,7 @@ import {
 } from "../../store/navigation";
 import { paletteForId } from "../../store/palette";
 import { attentionDot } from "../../store/updateFlow";
-import type { Theme, ThemeKey } from "../../styles/tokens";
+import type { Theme } from "../../styles/tokens";
 import { BookCover } from "../BookCover";
 import { Button } from "../Button";
 import { Icon } from "../Icon";
@@ -70,7 +70,6 @@ export { BookStatsDialog } from "./dialogs";
 
 interface PageProps {
   theme: Theme;
-  themeKey: ThemeKey;
   layout: Layout;
   books: BookIndexEntry[];
   covers: Record<string, string>;
@@ -102,7 +101,6 @@ let left: PageView = FRESH;
 
 export function ProfilePage({
   theme,
-  themeKey,
   layout,
   books,
   covers,
@@ -166,7 +164,6 @@ export function ProfilePage({
   const since = readingSince(data.since, books, firstDay(log));
   const dialogProps = {
     theme,
-    themeKey,
     layout,
     onClose: () => setDialog(null),
   };
@@ -175,7 +172,7 @@ export function ProfilePage({
     <div
       ref={root}
       className={rootClass(layout, "pf-page")}
-      style={themeVars(theme, themeKey)}
+      style={themeVars(theme)}
       dir={dir}
     >
       <div className="pf-wrap">
@@ -891,7 +888,6 @@ function Favorites({
 
 export function FavoritesPage({
   theme,
-  themeKey,
   layout,
   books,
   covers,
@@ -908,7 +904,7 @@ export function FavoritesPage({
   return (
     <div
       className={rootClass(layout, "pf-page")}
-      style={themeVars(theme, themeKey)}
+      style={themeVars(theme)}
       dir={dir}
     >
       <div className="pf-wrap pf-favpage">

@@ -23,6 +23,7 @@ import { AnimatedDialog } from "../AnimatedDialog";
 import { Button } from "../Button";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Icon } from "../Icon";
+import { FIELD_CLASS, fieldBox } from "../../styles/surfaces";
 
 export interface RepoContent {
   repoUrl: string;
@@ -178,7 +179,7 @@ export function RepoList({
                 role="listitem"
                 data-testid={`repo-row-${repo.url}`}
                 style={{
-                  background: theme.chrome,
+                  background: theme.raised,
                   border: `0.5px solid ${theme.rule}`,
                   borderRadius: 12,
                   padding: "12px 14px",
@@ -375,18 +376,17 @@ export function RepoList({
             }}
             placeholder={tr("extensions.repoAddPlaceholder")}
             aria-invalid={urlError ? true : undefined}
+            className={FIELD_CLASS}
             style={{
+              ...fieldBox(theme, !!urlError),
               flex: 1,
               minWidth: 200,
               minHeight: 44,
               boxSizing: "border-box",
-              background: theme.bg,
-              border: `1px solid ${urlError ? theme.danger : theme.rule}`,
               borderRadius: 10,
               padding: "10px 12px",
               font: "inherit",
               fontSize: 13,
-              color: theme.ink,
               textAlign: "start",
             }}
           />

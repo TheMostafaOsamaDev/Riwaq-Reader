@@ -12,13 +12,13 @@ import { BookCover } from "./BookCover";
 import { paletteForId } from "../store/palette";
 import { isOpaqueUri } from "../store/bookFormat";
 import {
-  ACCENT,
   FONT_SERIF_DISPLAY,
   FONT_STACKS,
   type Theme,
   Z,
+  onCard,
 } from "../styles/tokens";
-import { dashedEdge } from "../styles/surfaces";
+import { dashedEdge, FIELD_CLASS, fieldBox } from "../styles/surfaces";
 import { useI18n } from "../i18n/useI18n";
 import type {
   CoverCandidate,
@@ -54,7 +54,7 @@ function defaultChoice(draft: FixedImportDraft): CoverChoice {
 }
 
 export function ImportDetailsDialog({
-  theme,
+  theme: page,
   draft,
   index,
   total,
@@ -66,6 +66,7 @@ export function ImportDetailsDialog({
   pickCustomImage,
   fmt,
 }: Props) {
+  const theme = onCard(page);
   const { tr, locale } = useI18n();
   const isAr = locale === "ar";
   const single = total <= 1;
@@ -204,12 +205,11 @@ export function ImportDetailsDialog({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           spellCheck={false}
+          className={FIELD_CLASS}
           style={{
+            ...fieldBox(theme),
             width: "100%",
             boxSizing: "border-box",
-            background: theme.chrome,
-            color: theme.ink,
-            border: `0.5px solid ${theme.rule}`,
             borderRadius: 8,
             padding: "10px 12px",
             fontSize: 14,
@@ -434,7 +434,7 @@ function TileShell({
         cursor: "pointer",
         background: theme.chrome,
         border: dashed ? dashedEdge(theme) : `0.5px solid ${theme.rule}`,
-        outline: selected ? `2.5px solid ${ACCENT}` : "none",
+        outline: selected ? `2.5px solid ${theme.accent}` : "none",
         outlineOffset: 1,
         transition: "outline-color 120ms ease",
       }}
@@ -449,12 +449,12 @@ function TileShell({
             width: 18,
             height: 18,
             borderRadius: "50%",
-            background: ACCENT,
-            color: "#fff",
+            background: theme.accent,
+            color: theme.onAccent,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            boxShadow: "0 1px 3px rgba(0,0,0,0.4)",
+            boxShadow: `0 1px 3px ${theme.shadow}`,
           }}
         >
           <Icon name="check" size={11} stroke={2.4} />

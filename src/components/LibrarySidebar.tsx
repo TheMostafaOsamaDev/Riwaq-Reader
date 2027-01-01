@@ -34,6 +34,7 @@ import {
 } from "./sidebar/parts";
 import { SIDEBAR_ROW_INSET, sidebarFrame } from "./sidebarFrame";
 import { SidebarUpdateCard } from "./update/SidebarUpdateCard";
+import { fieldBox } from "../styles/surfaces";
 
 interface Props {
   theme: Theme;
@@ -105,7 +106,7 @@ export function LibrarySidebar({
       className={calm ? "sb sb-calm" : "sb"}
       style={{
         ...sidebarFrame(theme),
-        ...sidebarVars(theme, themeKey),
+        ...sidebarVars(theme),
         fontFamily: FONT_STACKS.sans,
       }}
     >
@@ -142,13 +143,12 @@ export function LibrarySidebar({
         <button
           onClick={onOpenSearch}
           style={{
+            ...fieldBox(theme),
             display: "flex",
             alignItems: "center",
             gap: 9,
             width: "calc(100% - 8px)",
             margin: `0 ${SIDEBAR_ROW_INSET}px 12px`,
-            background: theme.bg,
-            border: `1px solid ${theme.rule}`,
             borderRadius: 11,
             padding: "9px 11px",
             cursor: "pointer",
@@ -160,7 +160,7 @@ export function LibrarySidebar({
           onMouseEnter={(e) =>
             (e.currentTarget.style.background = theme.chromeHover)
           }
-          onMouseLeave={(e) => (e.currentTarget.style.background = theme.bg)}
+          onMouseLeave={(e) => (e.currentTarget.style.background = theme.field)}
         >
           <Icon name="search" size={16} />
           <span style={{ flex: 1, fontSize: 13 }}>

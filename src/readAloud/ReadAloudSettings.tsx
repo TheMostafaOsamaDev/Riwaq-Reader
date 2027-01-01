@@ -206,7 +206,7 @@ export function ReadAloudSettings({ theme }: { theme: Theme }) {
             size={16}
             className="rtl-flip-x"
             style={{
-              opacity: 0.55,
+              color: theme.muted,
               transform: libraryOpen ? "rotate(90deg)" : "none",
               transition: "transform 160ms ease",
             }}
@@ -683,9 +683,7 @@ function EdgeOnlyTest({ theme, on }: { theme: Theme; on: boolean }) {
         padding: "12px 14px",
         borderRadius: 12,
         border: `${on ? 1 : 0.5}px ${on ? "solid" : "dashed"} ${on ? theme.ink : theme.ruleStrong}`,
-        background: on
-          ? `color-mix(in srgb, ${theme.ink} 6%, ${theme.paper})`
-          : "transparent",
+        background: on ? theme.hover : "transparent",
       }}
     >
       <span

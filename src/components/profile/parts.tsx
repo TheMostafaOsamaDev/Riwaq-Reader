@@ -23,12 +23,12 @@ import type { ProfileCover } from "../../profile/profileStore";
 import type { BookIndexEntry } from "../../store/library";
 import { paletteForId } from "../../store/palette";
 import {
-  ACCENT,
   FONT_STACKS,
   type Theme,
-  type ThemeKey,
   withAlpha,
   Z,
+  onCard,
+  onPanel,
 } from "../../styles/tokens";
 import { dashedEdge } from "../../styles/surfaces";
 import { BookCover } from "../BookCover";
@@ -43,7 +43,7 @@ export type Layout = "desktop" | "mobile";
 export type OpenMenu = (id: string, x: number, y: number) => void;
 
 /** The theme as the custom properties profile.css reads. */
-export function themeVars(theme: Theme, themeKey: ThemeKey): CSSProperties {
+export function themeVars(theme: Theme): CSSProperties {
   const vars: Record<`--pf-${string}`, string> = {
     "--pf-bg": theme.bg,
     "--pf-paper": theme.paper,
@@ -56,10 +56,12 @@ export function themeVars(theme: Theme, themeKey: ThemeKey): CSSProperties {
     "--pf-hover": theme.hover,
     "--pf-dashed": dashedEdge(theme),
     "--pf-danger": theme.danger,
-    "--pf-accent": ACCENT,
-    "--pf-track": withAlpha(ACCENT, 0.2),
-    // On OLED the chrome is too near black for an empty day to show.
-    "--pf-cell": themeKey === "oled" ? theme.chromeHover : theme.chrome,
+    "--pf-accent": theme.accent,
+    "--pf-track": withAlpha(theme.accent, 0.2),
+    "--pf-field": theme.field,
+    "--pf-control": theme.control,
+    // An empty day, on the page and in a dialog alike.
+    "--pf-cell": theme.pressed,
   };
   return { ...vars, fontFamily: FONT_STACKS.sans } as CSSProperties;
 }
@@ -478,20 +480,19 @@ export function Tips({ root }: { root: RefObject<HTMLElement | null> }) {
 /** A dialog on desktop, the shared bottom sheet on a phone. Mount it to open;
  *  `onClose` runs when it can be unmounted. `children` get `close`. */
 export function ProfileDialog({
-  theme,
-  themeKey,
+  theme: page,
   layout,
   title,
   onClose,
   children,
 }: {
   theme: Theme;
-  themeKey: ThemeKey;
   layout: Layout;
   title: string;
   onClose: () => void;
   children: (close: () => void) => ReactNode;
 }) {
+  const theme = layout === "mobile" ? onPanel(page) : onCard(page);
   const { tr, dir } = useI18n();
   const [open, setOpen] = useState(true);
   const card = useRef<HTMLDivElement>(null);
@@ -520,7 +521,7 @@ export function ProfileDialog({
     <div
       ref={card as Ref<HTMLDivElement>}
       className={rootClass(layout, "pf-dialog")}
-      style={themeVars(theme, themeKey)}
+      style={themeVars(theme)}
       dir={dir}
       tabIndex={-1}
       {...(phone

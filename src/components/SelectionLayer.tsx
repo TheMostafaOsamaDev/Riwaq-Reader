@@ -12,8 +12,9 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import type { Caret } from "../reader/selection/textCaret";
 import type { SelectionGeometry } from "../reader/selection/selectionGeometry";
 
-const TINT = "rgba(120, 180, 220, 0.32)";
-const HANDLE_COLOR = "rgba(110, 200, 220, 0.95)";
+/** The theme's own (`themeScope`), the same as a mouse selection's. */
+const TINT = "var(--selection)";
+const HANDLE_COLOR = "var(--handle)";
 const BAR_WIDTH = 2;
 /** The visible dot. */
 const HANDLE_DOT = 16;
@@ -141,7 +142,7 @@ function Handle({
             height: HANDLE_DOT,
             borderRadius: HANDLE_DOT / 2,
             background: HANDLE_COLOR,
-            boxShadow: "0 1px 3px rgba(0,0,0,0.35)",
+            boxShadow: "0 1px 3px var(--shadow)",
           }}
         />
       </div>

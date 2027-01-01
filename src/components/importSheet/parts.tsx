@@ -69,7 +69,7 @@ export function Heading({
           {title}
         </h2>
         {detail && (
-          <EdgeText style={{ fontSize: 12.5, opacity: 0.75 }}>
+          <EdgeText style={{ fontSize: 12.5, opacity: 0.85 }}>
             {detail}
           </EdgeText>
         )}

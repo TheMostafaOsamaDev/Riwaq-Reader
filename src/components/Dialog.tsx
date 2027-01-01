@@ -48,7 +48,7 @@ export function Overlay({
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: "rgba(0,0,0,0.42)",
+        background: "var(--scrim)",
         fontFamily: FONT_STACKS.sans,
         ...style,
       }}

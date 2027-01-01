@@ -883,14 +883,14 @@ export function SeekLine({
             textAlign: "center",
             padding: "5px 10px",
             borderRadius: 10,
-            background: theme.chrome,
+            background: theme.raised,
             border: `0.5px solid ${theme.ruleStrong}`,
             color: theme.ink,
             fontSize: 12,
             whiteSpace: "nowrap",
             overflow: "hidden",
             textOverflow: "ellipsis",
-            boxShadow: "0 6px 18px rgba(0,0,0,0.18)",
+            boxShadow: `0 6px 18px ${theme.shadow}`,
             pointerEvents: "none",
           }}
         >

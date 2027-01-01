@@ -24,7 +24,7 @@ import {
 } from "../../profile/profileStore";
 import { type BookIndexEntry, readImageFile } from "../../store/library";
 import { paletteForId } from "../../store/palette";
-import type { Theme, ThemeKey } from "../../styles/tokens";
+import type { Theme } from "../../styles/tokens";
 import { BookCover } from "../BookCover";
 import { Button } from "../Button";
 import { Icon } from "../Icon";
@@ -33,7 +33,6 @@ import { Avatar, CoverArt, DayBars, type Layout, ProfileDialog } from "./parts";
 
 interface DialogProps {
   theme: Theme;
-  themeKey: ThemeKey;
   layout: Layout;
   onClose: () => void;
 }
@@ -123,7 +122,6 @@ function Stepper({
 
 export function GoalsDialog({
   theme,
-  themeKey,
   layout,
   onClose,
   average,
@@ -143,7 +141,6 @@ export function GoalsDialog({
   return (
     <ProfileDialog
       theme={theme}
-      themeKey={themeKey}
       layout={layout}
       title={tr("profile.goals")}
       onClose={onClose}
@@ -237,12 +234,7 @@ interface PickedImage {
   image: Promise<PreparedImage | null>;
 }
 
-export function EditProfileDialog({
-  theme,
-  themeKey,
-  layout,
-  onClose,
-}: DialogProps) {
+export function EditProfileDialog({ theme, layout, onClose }: DialogProps) {
   const { tr, locale } = useI18n();
   const f = useFormat();
   const saved = profile.state;
@@ -312,7 +304,6 @@ export function EditProfileDialog({
   return (
     <ProfileDialog
       theme={theme}
-      themeKey={themeKey}
       layout={layout}
       title={tr("profile.edit")}
       onClose={onClose}
@@ -344,7 +335,7 @@ export function EditProfileDialog({
           <label className="pf-field" style={{ display: "block" }}>
             <h3>{tr("profile.name")}</h3>
             <input
-              className="pf-input"
+              className="pf-input riwaq-field"
               dir={name ? "auto" : locale === "ar" ? "rtl" : "ltr"}
               maxLength={NAME_MAX}
               value={name}
@@ -408,7 +399,6 @@ export function EditProfileDialog({
 
 export function BookStatsDialog({
   theme,
-  themeKey,
   layout,
   bookId,
   books,
@@ -465,7 +455,6 @@ export function BookStatsDialog({
   return (
     <ProfileDialog
       theme={theme}
-      themeKey={themeKey}
       layout={layout}
       title={tr("profile.stats")}
       onClose={onClose}

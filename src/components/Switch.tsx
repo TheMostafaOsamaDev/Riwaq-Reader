@@ -63,7 +63,7 @@ export function SwitchRow({
           height: 24,
           borderRadius: 12,
           flexShrink: 0,
-          background: on ? theme.ink : theme.ruleStrong,
+          background: on ? theme.ink : theme.control,
           transition: "background 0.15s",
         }}
       >
@@ -76,7 +76,7 @@ export function SwitchRow({
             height: 18,
             borderRadius: 9,
             background: theme.paper,
-            boxShadow: "0 1px 2px rgba(0,0,0,0.2)",
+            boxShadow: `0 1px 2px ${theme.shadow}`,
             transition: "inset-inline-start 0.15s",
           }}
         />

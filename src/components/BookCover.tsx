@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import {
-  ACCENT,
+  BRAND_ACCENT,
+  ON_BRAND_ACCENT,
   FONT_SERIF_DISPLAY,
   FONT_READING_SANS,
   isArabicTitle,
@@ -75,8 +76,8 @@ export function BookCover({
         position: "absolute",
         bottom: 6,
         insetInlineStart: 6,
-        background: ACCENT,
-        color: "#fff",
+        background: BRAND_ACCENT,
+        color: ON_BRAND_ACCENT,
         fontSize: 8.5,
         fontWeight: 700,
         letterSpacing: "0.06em",

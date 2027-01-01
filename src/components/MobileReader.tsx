@@ -82,6 +82,8 @@ import {
   resolveBookTextColor,
   Z,
   readingStack,
+  onPanel,
+  themeScope,
 } from "../styles/tokens";
 import type { ReaderThemeSelection } from "../styles/readerThemes";
 import {
@@ -466,6 +468,8 @@ export function MobileReader({
   // needing a border; the book's words take the text colour picked for this
   // theme (BookBody's `textInk`).
   const surfaces = readingSurfaces(theme);
+  // What the bottom sheet shows sits one surface above the page.
+  const panelTheme = onPanel(theme);
   const contentTheme: Theme = theme;
   const textInk = resolveBookTextColor(theme, themeKey, t.textColor);
 
@@ -1194,7 +1198,7 @@ export function MobileReader({
         width: "100%",
         height: "100%",
         background: theme.bg,
-        color: theme.ink,
+        ...themeScope(theme),
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
@@ -1591,7 +1595,7 @@ export function MobileReader({
         }
       >
         <PanelSwitcher
-          theme={theme}
+          theme={panelTheme}
           panels={contentsPanels(t.readerBar, true)}
           active={sheet}
           onSelect={setSheet}
@@ -1599,7 +1603,7 @@ export function MobileReader({
         <div style={{ flex: 1, overflow: "hidden", minHeight: 0 }}>
           {sheet === "toc" && (
             <TOCPanel
-              theme={theme}
+              theme={panelTheme}
               onClose={() => setSheet(null)}
               bookTitle={book.title}
               chapters={book.chapters}
@@ -1619,7 +1623,7 @@ export function MobileReader({
           )}
           {sheet === "highlights" && (
             <HighlightsPanel
-              theme={theme}
+              theme={panelTheme}
               themeKey={themeKey}
               onClose={() => setSheet(null)}
               highlights={state.highlights}
@@ -1637,7 +1641,7 @@ export function MobileReader({
             <SettingsPanel
               docxMode={docxMode}
               onDocxModeChange={onDocxModeChange}
-              theme={theme}
+              theme={panelTheme}
               themeKey={themeKey}
               readerThemeSel={readerThemeSel}
               onReaderThemeChange={onReaderThemeChange}
@@ -1667,8 +1671,7 @@ export function MobileReader({
               }}
             >
               <ProgressOverlay
-                theme={theme}
-                themeKey={themeKey}
+                theme={panelTheme}
                 currentChapter={currentChapter}
                 chapterCount={chapterCount}
                 chapterTitle={chapter.title}

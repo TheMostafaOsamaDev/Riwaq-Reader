@@ -1,6 +1,7 @@
 import { FONT_STACKS, type Theme } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
 import { Icon } from "./Icon";
+import { FIELD_CLASS, fieldBox } from "../styles/surfaces";
 
 /** The outlined search box of the Settings and Downloads pages. */
 export function SearchField({
@@ -42,7 +43,9 @@ export function SearchField({
         }}
         placeholder={label}
         aria-label={label}
+        className={FIELD_CLASS}
         style={{
+          ...fieldBox(theme),
           width: "100%",
           boxSizing: "border-box",
           paddingInlineStart: 34,
@@ -50,9 +53,6 @@ export function SearchField({
           // The library search's size, whose place this takes.
           height: 37,
           borderRadius: 11,
-          border: `1px solid ${theme.rule}`,
-          background: theme.bg,
-          color: theme.ink,
           fontFamily: FONT_STACKS.sans,
           fontSize: 13,
           outline: "none",

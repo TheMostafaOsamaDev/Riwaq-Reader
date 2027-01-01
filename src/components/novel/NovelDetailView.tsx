@@ -62,6 +62,7 @@ import { NovelAbout } from "./NovelAbout";
 import { NovelHero } from "./NovelHero";
 import { VolumesAccordion } from "./VolumesAccordion";
 import { buildFlagMap } from "./flagMap";
+import { alertBox } from "../../styles/surfaces";
 
 interface Props {
   theme: Theme;
@@ -504,8 +505,7 @@ export function NovelDetailView({
           style={{
             margin: 32,
             padding: 24,
-            background: "rgba(180,60,60,0.10)",
-            border: "0.5px solid rgba(180,60,60,0.4)",
+            ...alertBox(theme, "danger"),
             borderRadius: 10,
             fontSize: 13,
             lineHeight: 1.5,

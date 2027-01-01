@@ -6,7 +6,7 @@ import { Fragment, useMemo } from "react";
 import type { MsgKey } from "../../i18n";
 import { useI18n } from "../../i18n/useI18n";
 import type { BookIndexEntry } from "../../store/library";
-import { ACCENT, withAlpha, type Theme } from "../../styles/tokens";
+import { withAlpha, type Theme } from "../../styles/tokens";
 import { Icon } from "../Icon";
 import { useFormat } from "../profile/format";
 import { type LibraryTab, matchesTab } from "./tabs";
@@ -29,7 +29,7 @@ export function pillVars(theme: Theme): React.CSSProperties {
     "--lp-hover": theme.chromeHover,
     "--lp-rule": theme.rule,
     "--lp-rule-strong": theme.ruleStrong,
-    "--lp-accent": ACCENT,
+    "--lp-accent": theme.accent,
     "--lp-count": withAlpha(theme.ink, 0.12),
     "--lp-count-on": withAlpha(theme.paper, 0.2),
   } as React.CSSProperties;

@@ -22,7 +22,7 @@ export function Segmented({
         padding: 3,
         gap: 2,
         borderRadius: 12,
-        background: `color-mix(in srgb, ${theme.chromeInk} 7%, transparent)`,
+        background: theme.hover,
       }}
     >
       {options.map((o) => {

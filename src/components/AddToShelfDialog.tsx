@@ -10,9 +10,14 @@ import { VirtualList } from "./VirtualList";
 import { paletteForId } from "../store/palette";
 import { isOnShelf } from "../store/shelfLogic";
 import type { BookIndexEntry } from "../store/library";
-import { FONT_SERIF_DISPLAY, titleFontFor, type Theme } from "../styles/tokens";
+import {
+  FONT_SERIF_DISPLAY,
+  titleFontFor,
+  type Theme,
+  onCard,
+} from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
-import { dialogCard } from "../styles/surfaces";
+import { dialogCard, FIELD_CLASS, fieldBox } from "../styles/surfaces";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 
 interface Props {
@@ -28,7 +33,7 @@ interface Props {
 const ROW_HEIGHT = 60;
 
 export function AddToShelfDialog({
-  theme,
+  theme: page,
   shelfName,
   shelfId,
   books,
@@ -36,6 +41,7 @@ export function AddToShelfDialog({
   onConfirm,
   onClose,
 }: Props) {
+  const theme = onCard(page);
   const { tr } = useI18n();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -152,15 +158,14 @@ export function AddToShelfDialog({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={tr("shelves.pickerSearch")}
+            className={FIELD_CLASS}
             style={{
+              ...fieldBox(theme),
               width: "100%",
               boxSizing: "border-box",
               paddingInlineStart: 34,
               paddingInlineEnd: 12,
               paddingBlock: 9,
-              border: `1px solid ${theme.rule}`,
-              background: theme.chrome,
-              color: theme.ink,
               borderRadius: 9,
               font: "inherit",
               fontSize: 13.5,

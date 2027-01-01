@@ -5,7 +5,7 @@
 
 import { useI18n } from "../../i18n/useI18n";
 import { closeImportSheet, useImportSheet } from "../../store/importSheet";
-import { FONT_STACKS, type Theme } from "../../styles/tokens";
+import { FONT_STACKS, type Theme, onPanel } from "../../styles/tokens";
 import { MobileSheet } from "../MobileSheet";
 import { BooksView } from "./BooksView";
 import { ChooseView } from "./ChooseView";
@@ -16,7 +16,8 @@ interface Props {
   onOpenBook: (bookId: string) => void;
 }
 
-export function ImportSheet({ theme, onOpenBook }: Props) {
+export function ImportSheet({ theme: page, onOpenBook }: Props) {
+  const theme = onPanel(page);
   const { tr } = useI18n();
   const { open, view, folder, rows, running } = useImportSheet();
   return (

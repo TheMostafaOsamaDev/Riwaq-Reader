@@ -55,7 +55,7 @@ export function PanelSwitcher({
           ...indicatorBaseStyle,
           borderRadius: 9,
           background: raisedSurface(theme),
-          boxShadow: "0 1px 3px rgba(0,0,0,0.14)",
+          boxShadow: `0 1px 3px ${theme.shadow}`,
         }}
       />
       {panels.map((p) => {

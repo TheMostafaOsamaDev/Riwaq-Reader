@@ -168,7 +168,7 @@ export function NoticeCard({
         background: c.bg,
         color: c.detail,
         border: `1px solid ${c.border}`,
-        boxShadow: "0 10px 30px rgba(0,0,0,0.2)",
+        boxShadow: `0 10px 30px ${theme.shadow}`,
         fontSize: 13.5,
         lineHeight: 1.4,
         transform: entered ? "translateY(0)" : "translateY(12px)",

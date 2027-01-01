@@ -447,7 +447,7 @@ function GroupCard({
             name="chevronD"
             size={16}
             style={{
-              opacity: 0.4,
+              color: theme.muted,
               flexShrink: 0,
               transform: open ? "rotate(180deg)" : "none",
               transition: "transform 150ms ease",
@@ -900,9 +900,7 @@ function FilterChip({
       }}
     >
       {label}
-      <span style={{ opacity: 0.6, fontVariantNumeric: "tabular-nums" }}>
-        {count}
-      </span>
+      <span style={{ fontVariantNumeric: "tabular-nums" }}>{count}</span>
     </button>
   );
 }

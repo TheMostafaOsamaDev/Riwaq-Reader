@@ -21,7 +21,14 @@ import { createPortal } from "react-dom";
 import { MobileSheet } from "./MobileSheet";
 import { Icon, type IconProps } from "./Icon";
 import { useI18n } from "../i18n/useI18n";
-import { FONT_STACKS, type Theme, TOUCH_TARGET_MIN, Z } from "../styles/tokens";
+import {
+  FONT_STACKS,
+  type Theme,
+  TOUCH_TARGET_MIN,
+  Z,
+  onCard,
+  onPanel,
+} from "../styles/tokens";
 import { MenuSurface } from "./MenuSurface";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useOutsidePress } from "../hooks/useOutsidePress";
@@ -85,7 +92,7 @@ export interface ActionsMenuProps<Id extends string> {
 }
 
 export function ActionsMenu<Id extends string>({
-  theme,
+  theme: page,
   layout,
   open,
   anchor,
@@ -99,6 +106,10 @@ export function ActionsMenu<Id extends string>({
   onPick,
   onClose,
 }: ActionsMenuProps<Id>) {
+  const theme =
+    presentation === "auto" && layout === "mobile"
+      ? onPanel(page)
+      : onCard(page);
   const rows = (
     <Rows
       theme={theme}

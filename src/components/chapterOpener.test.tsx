@@ -8,7 +8,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { makeTr, type Locale } from "../i18n";
 import { I18nProvider } from "../i18n/I18nProvider";
-import { FONT_CHAPTER_DISPLAY, FONT_STACKS, THEMES } from "../styles/tokens";
+import {
+  FONT_CHAPTER_DISPLAY,
+  FONT_STACKS,
+  inkAlpha,
+  THEMES,
+} from "../styles/tokens";
 import { ChapterOpener } from "./ChapterOpener";
 import { chapterTitleSize } from "./chapterTitleSize";
 
@@ -96,6 +101,6 @@ describe("chapter opener text color", () => {
     expect(html).toContain("color:#3d4a2a");
     // inkAlpha(THEMES.sepia, …): the rules either side of the number stay on
     // the theme, so only the words change colour.
-    expect(html).toContain("rgba(58,47,31,");
+    expect(html).toContain(inkAlpha(THEMES.sepia, 0.5).replace("0.5)", ""));
   });
 });

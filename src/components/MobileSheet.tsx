@@ -26,7 +26,7 @@ import { createPortal } from "react-dom";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useBackLayer } from "../store/useBackLayer";
 import type { Theme } from "../styles/tokens";
-import { Z } from "../styles/tokens";
+import { onPanel, themeScope, Z } from "../styles/tokens";
 import {
   layOutSheet,
   readSafeAreaInsetTop,
@@ -73,7 +73,10 @@ type Props = CommonProps & SizingProps;
 export const SheetHost = createContext<HTMLElement | null>(null);
 
 export function MobileSheet(props: Props) {
-  const { theme, open, onClose, children, label, onExited } = props;
+  const { open, onClose, children, label, onExited } = props;
+  // A sheet is a panel: one surface above the page. What it holds should wear
+  // `onPanel(theme)` too.
+  const theme = onPanel(props.theme);
   const sizing: SheetSizing = props.fitContent
     ? { fitContent: true }
     : {
@@ -288,7 +291,7 @@ function SheetFrame({
         style={{
           position: "absolute",
           inset: 0,
-          background: "rgba(0,0,0,0.3)",
+          background: theme.scrim,
         }}
       />
       {/* Behind the sheet's top edge: at full it covers the strip the sheet
@@ -325,7 +328,7 @@ function SheetFrame({
           display: "flex",
           flexDirection: "column",
           background: theme.bg,
-          color: theme.ink,
+          ...themeScope(theme),
           borderTopLeftRadius: SHEET_RADIUS_PX,
           borderTopRightRadius: SHEET_RADIUS_PX,
           overflow: "hidden",

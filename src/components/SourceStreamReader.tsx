@@ -70,6 +70,7 @@ import {
   isDarkTheme,
   type Theme,
   type ThemeKey,
+  withAlpha,
   Z,
   Z_LOCAL,
 } from "../styles/tokens";
@@ -106,7 +107,7 @@ interface Props {
   /** Report the colour behind the phone's status/nav bar while this reader is
    *  on screen (its own reader theme, not the app appearance), and `null` on
    *  unmount so the app can restore its bar. See App's status-bar effect. */
-  onStatusBar?: (v: { bg: string; darkIcons: boolean } | null) => void;
+  onStatusBar?: (v: { theme: Theme; darkIcons: boolean } | null) => void;
   onClose: () => void;
 }
 
@@ -169,11 +170,11 @@ export function SourceStreamReader({
   // icons). Cleared on unmount so the shell falls back to the app appearance.
   useEffect(() => {
     onStatusBar?.({
-      bg: readerTheme.bg,
+      theme: readerTheme,
       darkIcons: !isDarkTheme(readerThemeKey),
     });
     return () => onStatusBar?.(null);
-  }, [onStatusBar, readerTheme.bg, readerThemeKey]);
+  }, [onStatusBar, readerTheme, readerThemeKey]);
 
   // Novel-level load state. Three top-level slices because they all
   // change together: when the index page resolves, we set `novel`,
@@ -1420,13 +1421,13 @@ function ChapterErrorOverlay({
         alignItems: "center",
         justifyContent: "center",
         padding: 24,
-        background: `${theme.bg}f0`,
+        background: withAlpha(theme.bg, 0.94),
         fontFamily: FONT_STACKS.sans,
       }}
     >
       <div
         style={{
-          background: theme.chrome,
+          background: theme.raised,
           border: `0.5px solid ${theme.rule}`,
           borderRadius: 10,
           padding: 20,

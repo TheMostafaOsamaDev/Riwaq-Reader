@@ -3,7 +3,12 @@ import { type ReactNode, useRef } from "react";
 import { useArmed } from "../../hooks/useArmed";
 import { useI18n } from "../../i18n/useI18n";
 import { parseReleaseNotes } from "../../store/releaseNotes";
-import { type Theme, TOUCH_TARGET_MIN } from "../../styles/tokens";
+import {
+  type Theme,
+  TOUCH_TARGET_MIN,
+  onCard,
+  onPanel,
+} from "../../styles/tokens";
 import { AnimatedDialog } from "../AnimatedDialog";
 import { Button } from "../Button";
 import { MobileSheet } from "../MobileSheet";
@@ -25,7 +30,7 @@ const imageUrl = (n: string) => images[n];
  *  pages. Every release gets the centred dialog, big ones with their
  *  stories as cards, and the dialog's body scrolls when it is long. */
 export function WhatsNewAfterUpdate({
-  theme,
+  theme: page,
   open,
   onClose,
   layout = "mobile",
@@ -35,6 +40,7 @@ export function WhatsNewAfterUpdate({
   onClose: () => void;
   layout?: "mobile" | "desktop";
 }) {
+  const theme = layout === "mobile" ? onPanel(page) : onCard(page);
   const { tr } = useI18n();
   const notes = bundledNotes;
   if (!notes) return null;
@@ -59,7 +65,7 @@ export function WhatsNewAfterUpdate({
     return open ? (
       <StoryPages
         notes={notes}
-        theme={theme}
+        theme={page}
         imageUrl={imageUrl}
         onDone={onClose}
       />

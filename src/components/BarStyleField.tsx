@@ -278,7 +278,7 @@ function ReaderPreview({
               borderRadius: 8,
               background: theme.chrome,
               border: `0.5px solid ${theme.ruleStrong}`,
-              boxShadow: "0 2px 6px rgba(0,0,0,0.16)",
+              boxShadow: `0 2px 6px ${theme.shadow}`,
               display: "flex",
               alignItems: "center",
               gap: 6,
@@ -411,7 +411,7 @@ function Float({ theme, d }: { theme: Theme; d: number }) {
         borderRadius: "50%",
         background: theme.chrome,
         border: `0.5px solid ${theme.ruleStrong}`,
-        boxShadow: "0 2px 5px rgba(0,0,0,0.16)",
+        boxShadow: `0 2px 5px ${theme.shadow}`,
         flexShrink: 0,
       }}
     />

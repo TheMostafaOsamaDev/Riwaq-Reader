@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Icon } from "../components/Icon";
-import { FONT_STACKS, type Theme } from "../styles/tokens";
+import { FONT_STACKS, type Theme, themeScope } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
 
 interface PanelShellProps {
@@ -40,12 +40,8 @@ export function PanelShell({
       style={{
         width,
         height: "100%",
-        // Match the reader body so the panel reads as continuous with
-        // the page — only the rule border separates them. Using
-        // theme.chrome here produced a subtle but visible step against
-        // the reader column, which looked like a theming bug.
         background: theme.bg,
-        color: theme.ink,
+        ...themeScope(theme),
         display: "flex",
         flexDirection: "column",
         fontFamily: FONT_STACKS.sans,

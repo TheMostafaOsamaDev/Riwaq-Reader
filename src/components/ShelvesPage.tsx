@@ -7,7 +7,6 @@
 
 import { useRef, useState, memo, type RefObject } from "react";
 import {
-  ACCENT,
   FONT_SERIF_DISPLAY,
   FONT_STACKS,
   homeBarInset,
@@ -280,7 +279,7 @@ function FavoritesSection({
           marginBottom: 12,
         }}
       >
-        <span style={{ color: ACCENT, display: "flex", flexShrink: 0 }}>
+        <span style={{ color: theme.accent, display: "flex", flexShrink: 0 }}>
           <Icon name="heart" size={16} fill="currentColor" />
         </span>
         <h2

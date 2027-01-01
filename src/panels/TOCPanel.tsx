@@ -33,6 +33,7 @@ import {
   nearestScrollableAncestor,
 } from "./tocReveal";
 import { rowOffsets, windowRange } from "./virtualWindow";
+import { FIELD_CLASS, fieldBox } from "../styles/surfaces";
 
 interface Props {
   theme: Theme;
@@ -777,7 +778,7 @@ const ChapterRow = memo(function ChapterRow({
         width: "100%",
         textAlign: "start",
         border: "none",
-        background: active ? theme.hover : "transparent",
+        background: active ? theme.pressed : "transparent",
         padding: "11px 14px",
         borderRadius: 8,
         cursor: "pointer",
@@ -793,11 +794,10 @@ const ChapterRow = memo(function ChapterRow({
           fontFamily: FONT_STACKS.sans,
           fontSize: 10.5,
           fontWeight: 600,
-          color: active ? theme.ink : theme.muted,
+          color: active ? theme.accentText : theme.muted,
           minWidth: 36,
           letterSpacing: "0.04em",
           fontVariantNumeric: "tabular-nums",
-          opacity: read ? 0.55 : 1,
         }}
       >
         {String(chapter.order + 1).padStart(2, "0")}
@@ -815,12 +815,19 @@ const ChapterRow = memo(function ChapterRow({
       >
         {chapter.title}
       </span>
+      {read && !active && (
+        <Icon
+          name="check"
+          size={13}
+          style={{ color: theme.muted, flexShrink: 0, alignSelf: "center" }}
+        />
+      )}
       {active && (
         <span
           style={{
             fontFamily: FONT_STACKS.sans,
             fontSize: 9,
-            color: theme.muted,
+            color: theme.accentText,
             fontWeight: 600,
             letterSpacing: isAr ? "normal" : "0.06em",
             textTransform: isAr ? "none" : "uppercase",
@@ -860,12 +867,12 @@ function SearchBar({
       }}
     >
       <div
+        className={FIELD_CLASS}
         style={{
+          ...fieldBox(theme),
           position: "relative",
           display: "flex",
           alignItems: "center",
-          background: theme.hover,
-          border: `0.5px solid ${theme.rule}`,
           borderRadius: 8,
         }}
       >

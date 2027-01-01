@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { THEMES, type ThemeKey } from "./tokens";
+import { THEMES, type AppThemeKey } from "./tokens";
 import { DEFAULT_TWEAKS } from "../hooks/useTweaks";
 
 /**
@@ -42,7 +42,7 @@ describe("index.html first-paint bootstrap", () => {
     expect(Object.keys(boot).sort()).toEqual(Object.keys(THEMES).sort());
   });
 
-  it.each(Object.keys(THEMES) as ThemeKey[])(
+  it.each(Object.keys(THEMES) as AppThemeKey[])(
     "matches tokens.ts for the %s theme",
     (key) => {
       expect(boot[key]).toEqual({

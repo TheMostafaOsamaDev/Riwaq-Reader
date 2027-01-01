@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import type { IconProps } from "./Icon";
-import { FONT_STACKS, type Theme, type ThemeKey, Z } from "../styles/tokens";
+import { FONT_STACKS, type Theme, Z } from "../styles/tokens";
 import { dashedEdge } from "../styles/surfaces";
 import type { BookIndexEntry } from "../store/library";
 import type { LibraryTab } from "./library/tabs";
@@ -39,7 +39,6 @@ function saveRecent(list: string[]) {
 
 interface Props {
   theme: Theme;
-  themeKey: ThemeKey;
   books: BookIndexEntry[];
   covers: Record<string, string>;
   onOpen: (id: string) => void;
@@ -85,7 +84,6 @@ const JUMPS: {
 
 export function SearchOverlay({
   theme,
-  themeKey,
   books,
   covers,
   onOpen,
@@ -100,7 +98,6 @@ export function SearchOverlay({
   layout = "desktop",
 }: Props) {
   const { tr } = useI18n();
-  const dark = themeKey === "dark" || themeKey === "oled";
   const isMobile = layout === "mobile";
   const [term, setTerm] = useState("");
   const [recent, setRecent] = useState<string[]>(loadRecent);
@@ -185,7 +182,7 @@ export function SearchOverlay({
       zIndex={Z.overlay}
       onScrimClick={onClose}
       style={{
-        background: dark ? "rgba(0,0,0,0.55)" : "rgba(20,15,8,0.4)",
+        background: theme.scrim,
         backdropFilter: "blur(10px)",
         WebkitBackdropFilter: "blur(10px)",
         alignItems: "flex-start",
@@ -202,16 +199,16 @@ export function SearchOverlay({
           width: "100%",
           maxWidth: 720,
           fontFamily: FONT_STACKS.sans,
-          // The whole palette — input AND body — is one opaque `paper` card.
+          // The whole palette — input AND body — is one opaque card.
           // The body used to be transparent, which painted `ink`/`muted` text
           // straight onto the blurred library behind the scrim; contrast then
           // depended on whichever cover happened to sit under the text
-          // (measured 1.0:1–10.3:1). On `paper` every token is back on the
+          // (measured 1.0:1–10.3:1). On `raised` every token is back on the
           // surface it was toned against, in all four themes.
-          background: theme.paper,
+          background: theme.raised,
           border: `1px solid ${theme.rule}`,
           borderRadius: 16,
-          boxShadow: "0 24px 60px rgba(0,0,0,0.35)",
+          boxShadow: `0 24px 60px ${theme.shadow}`,
           overflow: "hidden",
           display: "flex",
           flexDirection: "column",
@@ -500,9 +497,7 @@ export function SearchOverlay({
                       >
                         {tr("store.search.go", { term: term.trim() })}
                       </span>
-                      <span
-                        style={{ display: "block", fontSize: 12, opacity: 0.8 }}
-                      >
+                      <span style={{ display: "block", fontSize: 12 }}>
                         {tr("store.search.goHint")}
                       </span>
                     </span>

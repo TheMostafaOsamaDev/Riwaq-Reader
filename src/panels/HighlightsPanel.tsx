@@ -11,6 +11,7 @@ import {
 } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
 import { PanelShell } from "./PanelShell";
+import { FIELD_CLASS, fieldBox } from "../styles/surfaces";
 
 interface Props {
   theme: Theme;
@@ -216,11 +217,10 @@ function HighlightRow({
             }}
             placeholder={tr("highlights.notePlaceholder")}
             rows={3}
+            className={FIELD_CLASS}
             style={{
+              ...fieldBox(theme),
               width: "100%",
-              background: theme.chrome,
-              color: theme.ink,
-              border: `0.5px solid ${theme.rule}`,
               borderRadius: 6,
               padding: "6px 8px",
               fontSize: 11.5,
@@ -277,7 +277,8 @@ function HighlightRow({
         <div
           style={{
             fontSize: 10,
-            color: theme.muted,
+            // On the tint of the highlight, where `muted` is a shade short.
+            color: theme.chromeInk,
             fontFamily: FONT_STACKS.sans,
           }}
         >
@@ -366,7 +367,7 @@ function iconBtn(theme: Theme): React.CSSProperties {
     border: "none",
     borderRadius: 5,
     background: "transparent",
-    color: theme.muted,
+    color: theme.chromeInk,
     cursor: "pointer",
     display: "flex",
     alignItems: "center",

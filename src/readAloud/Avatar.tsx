@@ -4,6 +4,7 @@
 // looks the same everywhere.
 
 import { Voiceprint } from "./Voiceprint";
+import { withAlpha } from "../styles/tokens";
 
 export function Avatar({
   seed,
@@ -32,7 +33,7 @@ export function Avatar({
         flexShrink: 0,
         display: "grid",
         placeItems: "center",
-        background: `color-mix(in srgb, ${color} ${tint}%, transparent)`,
+        background: withAlpha(color, tint / 100),
       }}
     >
       {/* A ring that breathes while the voice speaks, and turns while the

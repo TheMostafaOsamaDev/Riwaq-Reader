@@ -18,7 +18,7 @@ import {
   useImportProgress,
   type Step,
 } from "../store/importProgress";
-import { ACCENT, FONT_SERIF_DISPLAY, type Theme, Z } from "../styles/tokens";
+import { FONT_SERIF_DISPLAY, type Theme, Z, onCard } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
 import { errorLabel, phaseLabel } from "../i18n/statusLabels";
 import { Dialog } from "./Dialog";
@@ -60,7 +60,8 @@ export function ImportProgress({ theme }: Props) {
 
 // ── Modal ─────────────────────────────────────────────────────────────────
 
-function Modal({ theme }: { theme: Theme }) {
+function Modal({ theme: page }: { theme: Theme }) {
+  const theme = onCard(page);
   const { tr } = useI18n();
   const state = useImportProgress();
   const onMinimize = () => setMinimized(true);
@@ -220,7 +221,7 @@ function ProgressBar({
   errored: boolean;
 }) {
   const pct = Math.round(value * 100);
-  const fill = errored ? theme.danger : ACCENT;
+  const fill = errored ? theme.danger : theme.accent;
   return (
     <div
       role="progressbar"
@@ -256,9 +257,14 @@ function StepRow({ theme, step }: { theme: Theme; step: Step }) {
   const isDone = step.status === "done";
   const isError = step.status === "error";
 
-  const opacity = isActive ? 1 : isDone ? 0.7 : isError ? 1 : 0.4;
   const fontWeight = isActive ? 600 : 500;
-  const color = isError ? theme.danger : isActive ? ACCENT : theme.ink;
+  const color = isError
+    ? theme.danger
+    : isActive
+      ? theme.accentText
+      : isDone
+        ? theme.ink
+        : theme.muted;
 
   return (
     <div
@@ -267,8 +273,7 @@ function StepRow({ theme, step }: { theme: Theme; step: Step }) {
         alignItems: "center",
         gap: 12,
         padding: "8px 4px",
-        opacity,
-        transition: "opacity 280ms ease, color 280ms ease",
+        transition: "color 280ms ease",
         color,
       }}
     >
@@ -302,11 +307,11 @@ function StepIcon({ status, theme }: { status: Step["status"]; theme: Theme }) {
         }}
       >
         <svg width={18} height={18} viewBox="0 0 18 18" aria-hidden>
-          <circle cx={9} cy={9} r={8} fill={ACCENT} />
+          <circle cx={9} cy={9} r={8} fill={theme.accent} />
           <path
             d="M5 9l3 3 5-6"
             fill="none"
-            stroke="#fff"
+            stroke={theme.onAccent}
             strokeWidth={1.8}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -318,15 +323,14 @@ function StepIcon({ status, theme }: { status: Step["status"]; theme: Theme }) {
   if (status === "done") {
     return (
       <svg width={18} height={18} viewBox="0 0 18 18" aria-hidden>
-        <circle cx={9} cy={9} r={8} fill={theme.muted} opacity={0.45} />
+        <circle cx={9} cy={9} r={8} fill={theme.muted} />
         <path
           d="M5 9l3 3 5-6"
           fill="none"
-          stroke="#fff"
+          stroke={theme.raised}
           strokeWidth={1.6}
           strokeLinecap="round"
           strokeLinejoin="round"
-          opacity={0.95}
         />
       </svg>
     );

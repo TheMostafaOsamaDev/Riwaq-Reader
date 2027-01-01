@@ -11,7 +11,7 @@ import { activity } from "../../profile/activityStore";
 import { profile } from "../../profile/profileStore";
 import { useToday } from "../../profile/useToday";
 import { MOTION } from "../../styles/motion";
-import { ACCENT, type Theme, withAlpha } from "../../styles/tokens";
+import { type Theme, withAlpha } from "../../styles/tokens";
 import { Icon } from "../Icon";
 import { useFormat } from "./format";
 import { ProfilePicture } from "./ProfilePicture";
@@ -144,7 +144,7 @@ export function SidebarProfile({
                 cy={RING / 2}
                 r={RADIUS}
                 fill="none"
-                stroke={withAlpha(ACCENT, 0.25)}
+                stroke={withAlpha(theme.accent, 0.25)}
                 strokeWidth={STROKE}
               />
               {/* Under a minute a round cap would still draw a dot. */}
@@ -155,7 +155,7 @@ export function SidebarProfile({
                   cy={RING / 2}
                   r={RADIUS}
                   fill="none"
-                  stroke={ACCENT}
+                  stroke={theme.accent}
                   strokeWidth={STROKE}
                   strokeLinecap="round"
                   strokeDasharray={`${LENGTH * Math.min(1, total / goal)} ${LENGTH}`}

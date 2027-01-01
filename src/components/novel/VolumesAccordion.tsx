@@ -710,7 +710,7 @@ export function VolumesAccordion({
             gap: 10,
             paddingBlock: 10,
             paddingInline: 14,
-            background: theme.chrome,
+            background: theme.raised,
             borderBottom: `0.5px solid ${theme.rule}`,
             position: "sticky",
             top: 0,
@@ -819,7 +819,7 @@ export function VolumesAccordion({
             paddingBlock: 8,
             paddingInline: 14,
             borderRadius: 10,
-            background: theme.chrome,
+            background: theme.raised,
             border: `0.5px solid ${theme.rule}`,
             color: theme.muted,
             fontSize: 11.5,
@@ -852,7 +852,7 @@ export function VolumesAccordion({
               border: `0.5px solid ${isOpen ? theme.ruleStrong : theme.rule}`,
               borderRadius: 12,
               overflow: "hidden",
-              background: isOpen ? theme.chrome : theme.bg,
+              background: isOpen ? theme.raised : theme.bg,
               transition: transition("background", "fast", "out"),
             }}
           >

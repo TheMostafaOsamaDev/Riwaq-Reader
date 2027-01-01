@@ -5,7 +5,13 @@
 import { useI18n } from "../../i18n/useI18n";
 import type { NovelGroup } from "../../sources/globalSearch";
 import { getSourceMeta } from "../../sources/registry";
-import { FONT_STACKS, type Theme, Z } from "../../styles/tokens";
+import {
+  FONT_STACKS,
+  type Theme,
+  Z,
+  onCard,
+  onPanel,
+} from "../../styles/tokens";
 import { Dialog } from "../Dialog";
 import { Icon } from "../Icon";
 import { MobileSheet } from "../MobileSheet";
@@ -19,7 +25,7 @@ export type SearchPopup =
 type OpenNovel = (sourceId: string, novelUrl: string) => void;
 
 export function SearchPopups({
-  theme,
+  theme: page,
   layout,
   popup,
   onClose,
@@ -31,6 +37,7 @@ export function SearchPopups({
   onClose: () => void;
   onOpenNovel: OpenNovel;
 }) {
+  const theme = layout === "mobile" ? onPanel(page) : onCard(page);
   const { tr } = useI18n();
   const isMobile = layout === "mobile";
   const chooser = popup?.kind === "choose" && (

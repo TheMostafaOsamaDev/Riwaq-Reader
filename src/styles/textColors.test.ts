@@ -4,7 +4,7 @@ import {
   HIGHLIGHT_COLOR_ORDER,
   hlBg,
   readingSurfaces,
-  resolveTextColor,
+  resolveBookTextColor,
   sanitizeTextColors,
   TEXT_COLORS,
   type Theme,
@@ -96,7 +96,9 @@ describe("text-color palettes", () => {
 
   it("Default is the theme's own ink", () => {
     for (const k of KEYS) {
-      expect(resolveTextColor(k, DEFAULT_TEXT_COLORS)).toBe(THEMES[k].ink);
+      expect(resolveBookTextColor(THEMES[k], k, DEFAULT_TEXT_COLORS)).toBe(
+        THEMES[k].ink,
+      );
     }
   });
 
@@ -107,15 +109,20 @@ describe("text-color palettes", () => {
       dark: "amber",
       oled: "sage",
     } as const;
-    expect(resolveTextColor("light", picks)).toBe("#1f3a5f");
-    expect(resolveTextColor("dark", picks)).toBe("#eabb70");
-    expect(resolveTextColor("oled", picks)).toBe("#9fc0a0");
-    expect(resolveTextColor("sepia", picks)).toBe(THEMES.sepia.ink);
+    expect(resolveBookTextColor(THEMES.light, "light", picks)).toBe("#1f3a5f");
+    expect(resolveBookTextColor(THEMES.dark, "dark", picks)).toBe("#eabb70");
+    expect(resolveBookTextColor(THEMES.oled, "oled", picks)).toBe("#9fc0a0");
+    expect(resolveBookTextColor(THEMES.sepia, "sepia", picks)).toBe(
+      THEMES.sepia.ink,
+    );
   });
 
   it("falls back to the theme ink for an id the theme does not offer", () => {
     expect(
-      resolveTextColor("light", { ...DEFAULT_TEXT_COLORS, light: "moon" }),
+      resolveBookTextColor(THEMES.light, "light", {
+        ...DEFAULT_TEXT_COLORS,
+        light: "moon",
+      }),
     ).toBe(THEMES.light.ink);
   });
 
@@ -125,20 +132,27 @@ describe("text-color palettes", () => {
   // lifted above `paper` — and under every highlight tint laid over it.
   it("every color stays readable on the page and under every highlight", () => {
     for (const k of KEYS) {
-      const page = readingSurfaces(THEMES[k]).page;
-      for (const { id } of TEXT_COLORS[k]) {
-        const ink = resolveTextColor(k, { ...DEFAULT_TEXT_COLORS, [k]: id });
-        expect(
-          contrast(ink, page),
-          `${k}/${id} on page`,
-        ).toBeGreaterThanOrEqual(4.5);
-        for (const c of HIGHLIGHT_COLOR_ORDER) {
+      // Every reading page of the family, not only the app's own: the pick
+      // follows the reader from one to the next.
+      const pages = [THEMES[k], ...Object.values(READER_THEMES[k].themes)];
+      for (const t of pages)
+        for (const { id } of TEXT_COLORS[k]) {
+          const page = readingSurfaces(t).page;
+          const ink = resolveBookTextColor(t, k, {
+            ...DEFAULT_TEXT_COLORS,
+            [k]: id,
+          });
           expect(
-            contrast(ink, over(page, hlBg(c, k))),
-            `${k}/${id} under ${c}`,
+            contrast(ink, page),
+            `${k}/${id} on ${page}`,
           ).toBeGreaterThanOrEqual(4.5);
+          for (const c of HIGHLIGHT_COLOR_ORDER) {
+            expect(
+              contrast(ink, over(page, hlBg(c, k))),
+              `${k}/${id} on ${page} under ${c}`,
+            ).toBeGreaterThanOrEqual(4.5);
+          }
         }
-      }
     }
   });
 });
@@ -150,7 +164,7 @@ describe("edges and fills on the dark themes", () => {
     ["dark", THEMES.dark],
     ["oled", THEMES.oled],
     ...Object.entries(READER_THEMES.oled.themes).map(
-      ([id, t]): [string, Theme] => [`reader ${id}`, t.theme],
+      ([id, t]): [string, Theme] => [`reader ${id}`, t],
     ),
   ];
 

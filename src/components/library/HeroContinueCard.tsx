@@ -25,7 +25,7 @@ import { Icon } from "../Icon";
 import { useLongPress } from "../../hooks/useLongPress";
 import type { BookIndexEntry } from "../../store/library";
 import { paletteForId } from "../../store/palette";
-import { ACCENT, titleFontFor, type Theme } from "../../styles/tokens";
+import { titleFontFor, type Theme } from "../../styles/tokens";
 import type { HeroStyle } from "../../types/reader";
 import { formatNum } from "../../i18n";
 import { useI18n } from "../../i18n/useI18n";
@@ -434,7 +434,7 @@ function RefinedCard({
           position: "relative",
           padding: 14,
           borderRadius: 16,
-          background: theme.chrome,
+          background: theme.raised,
           display: "flex",
           flexDirection: "column",
           gap: 14,
@@ -722,7 +722,7 @@ function Ruler({
               t.state === "read"
                 ? theme.ink
                 : t.state === "current"
-                  ? ACCENT
+                  ? theme.accent
                   : theme.ruleStrong,
           }}
         />
@@ -732,13 +732,13 @@ function Ruler({
 }
 
 /** The ribbon hanging out of the bottom of the cover. */
-function Ribbon({ style }: { style: CSSProperties }) {
+function Ribbon({ theme, style }: { theme: Theme; style: CSSProperties }) {
   return (
     <div
       aria-hidden
       style={{
         position: "absolute",
-        background: ACCENT,
+        background: theme.accent,
         clipPath: "polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%)",
         ...style,
       }}
@@ -777,14 +777,17 @@ function BookmarkCard({
           position: "relative",
           padding: 18,
           borderRadius: 16,
-          background: theme.chrome,
+          background: theme.raised,
           display: "flex",
           flexDirection: "column",
           gap: 16,
           overflow: "hidden",
         }}
       >
-        <Ribbon style={{ top: 0, insetInlineEnd: 64, width: 14, height: 40 }} />
+        <Ribbon
+          theme={theme}
+          style={{ top: 0, insetInlineEnd: 64, width: 14, height: 40 }}
+        />
         <div>
           <div style={eyebrow(theme.muted)}>{tr("library.pickUp")}</div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
@@ -847,6 +850,7 @@ function BookmarkCard({
     <div style={desktopRow(52)}>
       <div style={{ position: "relative", flexShrink: 0 }}>
         <Ribbon
+          theme={theme}
           style={{ insetInlineStart: 150, top: 240, width: 18, height: 92 }}
         />
         <div style={{ position: "relative" }}>
@@ -1141,7 +1145,7 @@ function StackCard({
           position: "relative",
           padding: 14,
           borderRadius: 16,
-          background: theme.chrome,
+          background: theme.raised,
           display: "flex",
           flexDirection: "column",
           gap: 14,
@@ -1200,7 +1204,7 @@ function StackCard({
           flex: "1.6 1 420px",
           padding: 28,
           borderRadius: 16,
-          background: theme.chrome,
+          background: theme.raised,
           ...desktopRow(28),
           alignItems: "center",
           minWidth: 0,

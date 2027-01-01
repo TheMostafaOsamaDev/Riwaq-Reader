@@ -3,7 +3,7 @@ import type { SourceChapter } from "../../sources/types";
 import type { DownloadJob } from "../../store/downloadQueue";
 import { transition } from "../../styles/motion";
 
-import { ACCENT, type Theme } from "../../styles/tokens";
+import type { Theme } from "../../styles/tokens";
 import { useI18n } from "../../i18n/useI18n";
 import { Icon } from "../Icon";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
@@ -162,16 +162,14 @@ export const ChapterRow = memo(function ChapterRow({
         style={{
           flex: 1,
           textAlign: "start",
-          background: selected
-            ? `color-mix(in srgb, ${ACCENT} 10%, transparent)`
-            : "transparent",
+          background: selected ? theme.accentSoft : "transparent",
           border: "none",
           // Start-edge accent bar — transparent by default, theme.rule when
-          // read, ACCENT on hover or when selected. A fixed 2px logical
+          // read, the accent on hover or when selected. A fixed 2px logical
           // border (never toggled to 0) so the colour change never shifts
           // the row's layout.
           borderInlineStart: `2px solid ${
-            selected ? ACCENT : read ? theme.rule : "transparent"
+            selected ? theme.accent : read ? theme.rule : "transparent"
           }`,
           paddingBlock: 13,
           paddingInlineStart: 26,
@@ -193,7 +191,7 @@ export const ChapterRow = memo(function ChapterRow({
         onMouseEnter={(e) => {
           if (selected) return;
           e.currentTarget.style.background = theme.hover;
-          e.currentTarget.style.borderInlineStartColor = ACCENT;
+          e.currentTarget.style.borderInlineStartColor = theme.accent;
         }}
         onMouseLeave={(e) => {
           if (selected) return;
@@ -213,9 +211,9 @@ export const ChapterRow = memo(function ChapterRow({
               flexShrink: 0,
               display: "grid",
               placeItems: "center",
-              border: `1.5px solid ${selected ? ACCENT : theme.ruleStrong}`,
-              background: selected ? ACCENT : "transparent",
-              color: "#fff",
+              border: `1.5px solid ${selected ? theme.accent : theme.control}`,
+              background: selected ? theme.accent : "transparent",
+              color: theme.onAccent,
               opacity: downloaded ? 1 : 0.3,
               transition: transition("background-color", "fast", "out"),
             }}

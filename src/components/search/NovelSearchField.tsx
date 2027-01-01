@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useI18n } from "../../i18n/useI18n";
 import type { Theme } from "../../styles/tokens";
 import { Icon } from "../Icon";
+import { FIELD_CLASS, fieldBox } from "../../styles/surfaces";
 
 export function NovelSearchField({
   theme,
@@ -28,7 +29,9 @@ export function NovelSearchField({
         (document.activeElement as HTMLElement | null)?.blur?.();
         onSearch(text.trim());
       }}
+      className={FIELD_CLASS}
       style={{
+        ...fieldBox(theme),
         flex: "1 1 240px",
         minWidth: 0,
         display: "flex",
@@ -37,8 +40,6 @@ export function NovelSearchField({
         height: 44,
         boxSizing: "border-box",
         paddingInline: "13px 0",
-        background: theme.bg,
-        border: `1px solid ${theme.ruleStrong}`,
         borderRadius: 11,
       }}
     >

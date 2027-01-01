@@ -20,7 +20,8 @@ import {
   useState,
 } from "react";
 import {
-  ACCENT,
+  onPanel,
+  themeScope,
   FONT_SERIF_DISPLAY,
   resolveBookTextColor,
   titleFontFor,
@@ -496,6 +497,8 @@ export function FixedPageReader(props: FixedPageReaderProps) {
 
   // ── Read aloud ────────────────────────────────────────────────────────────
   const readAloudOn = readAloud.useSelect((r) => r.active);
+  // The panels sit one surface above the page.
+  const panelTheme = onPanel(theme);
   const pageInk = resolveBookTextColor(pageTheme, pageThemeKey, t.textColor);
   const pagesOf = (s: FixedPageSource, closed: () => boolean) =>
     readAloudPages(
@@ -643,7 +646,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
       case "toc":
         return (
           <OutlinePanel
-            theme={theme}
+            theme={panelTheme}
             outline={source ? source.outline : []}
             title={book.title}
             current={progress.page}
@@ -656,7 +659,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
       case "highlights":
         return (
           <HighlightsPanel
-            theme={theme}
+            theme={panelTheme}
             themeKey={themeKey}
             onClose={closePanel}
             highlights={highlights}
@@ -670,14 +673,14 @@ export function FixedPageReader(props: FixedPageReaderProps) {
       case "progress":
         return (
           <PanelShell
-            theme={theme}
+            theme={panelTheme}
             title={tr("reader.readingProgress")}
             onClose={closePanel}
             side={side}
             width={width}
           >
             <PageProgressBody
-              theme={theme}
+              theme={panelTheme}
               page={progress.page}
               total={sourcePageCount(source)}
               fmt={fmt}
@@ -811,6 +814,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
       style={{
         position: "absolute",
         inset: 0,
+        ...themeScope(theme),
         background: pageTheme.bg,
         overflow: "hidden",
         display: "flex",
@@ -1210,7 +1214,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
           label={panelLabel}
         >
           <PanelSwitcher
-            theme={theme}
+            theme={panelTheme}
             panels={contentsPanels(t.readerBar, true)}
             active={panel}
             onSelect={setPanel}
@@ -1405,7 +1409,7 @@ function PageProgressBody({
           borderRadius: "50%",
           display: "grid",
           placeItems: "center",
-          background: `conic-gradient(${ACCENT} ${pct}%, ${theme.rule} 0)`,
+          background: `conic-gradient(${theme.accent} ${pct}%, ${theme.rule} 0)`,
         }}
       >
         <div
@@ -1413,7 +1417,7 @@ function PageProgressBody({
             width: 104,
             height: 104,
             borderRadius: "50%",
-            background: theme.chrome,
+            background: theme.raised,
             display: "grid",
             placeItems: "center",
             fontSize: 24,

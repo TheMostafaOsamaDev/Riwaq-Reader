@@ -1271,7 +1271,6 @@ export function Library({
         <Suspense fallback={null}>
           <BookStatsDialog
             theme={theme}
-            themeKey={themeKey}
             layout={layout}
             bookId={statsId}
             books={books}

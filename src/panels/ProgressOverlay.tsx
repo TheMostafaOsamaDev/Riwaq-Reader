@@ -1,14 +1,8 @@
-import {
-  FONT_SERIF_DISPLAY,
-  FONT_STACKS,
-  type Theme,
-  type ThemeKey,
-} from "../styles/tokens";
+import { FONT_SERIF_DISPLAY, FONT_STACKS, type Theme } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
 
 interface Props {
   theme: Theme;
-  themeKey: ThemeKey;
   currentChapter: number;
   chapterCount: number;
   chapterTitle: string;
@@ -16,7 +10,6 @@ interface Props {
 
 export function ProgressOverlay({
   theme,
-  themeKey,
   currentChapter,
   chapterCount,
   chapterTitle,
@@ -28,8 +21,6 @@ export function ProgressOverlay({
       ? Math.round(((currentChapter + 1) / chapterCount) * 100)
       : 0;
   const chaptersLeft = Math.max(0, chapterCount - currentChapter - 1);
-
-  const shadow = themeKey === "light" ? "rgba(0,0,0,0.18)" : "rgba(0,0,0,0.5)";
 
   // Evenly-spaced chapter ticks — skip the tick at the current position so
   // the scrubber reads cleanly on top of it.
@@ -44,12 +35,12 @@ export function ProgressOverlay({
   return (
     <div
       style={{
-        background: theme.chrome,
+        background: theme.raised,
         color: theme.ink,
         borderRadius: 14,
         padding: 22,
         minWidth: 340,
-        boxShadow: `0 20px 60px ${shadow}`,
+        boxShadow: `0 20px 60px ${theme.shadow}`,
         border: `0.5px solid ${theme.rule}`,
         fontFamily: FONT_STACKS.sans,
       }}

@@ -13,7 +13,7 @@
 
 import { useRef, type CSSProperties } from "react";
 import { clamp01 } from "../../components/readerProgress";
-import { ACCENT, type Theme, Z_LOCAL } from "../../styles/tokens";
+import { type Theme, Z_LOCAL } from "../../styles/tokens";
 import { ReaderIconButton } from "./ReaderIconButton";
 import { useScrubGesture } from "./useScrubGesture";
 
@@ -73,9 +73,9 @@ function Knob({
         height: size,
         boxSizing: "border-box",
         borderRadius: 999,
-        background: dragging ? ACCENT : theme.chrome,
-        border: `2px solid ${dragging ? ACCENT : theme.ink}`,
-        boxShadow: "0 1px 4px rgba(0, 0, 0, 0.32)",
+        background: dragging ? theme.accent : theme.chrome,
+        border: `2px solid ${dragging ? theme.accent : theme.ink}`,
+        boxShadow: `0 1px 4px ${theme.shadow}`,
         transition: reduced
           ? "none"
           : "transform 140ms cubic-bezier(0.2, 0, 0, 1), background-color 160ms ease-out, border-color 160ms ease-out",
@@ -141,7 +141,7 @@ function ScrubChip({
         insetInlineStart: `${pct}%`,
         bottom: "calc(100% + 12px)",
         transform: `translateX(${(rtl ? 1 : -1) * pct}%)`,
-        background: theme.chrome,
+        background: theme.raised,
         color: theme.ink,
         border: `0.5px solid ${theme.rule}`,
         borderRadius: 9,
@@ -153,7 +153,7 @@ function ScrubChip({
         overflow: "hidden",
         textOverflow: "ellipsis",
         pointerEvents: "none",
-        boxShadow: "0 6px 18px rgba(0, 0, 0, 0.22)",
+        boxShadow: `0 6px 18px ${theme.shadow}`,
         zIndex: Z_LOCAL.top,
       }}
     >

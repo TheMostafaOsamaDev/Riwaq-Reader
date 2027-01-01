@@ -34,6 +34,8 @@ import { SectionCarousel } from "./SectionCarousel";
 import { SourceIcon } from "./SourceIcon";
 import { goStorePage } from "../store/navigation";
 import { NovelCardSkeleton, SectionsListSkeleton } from "./Skeleton";
+import { alertBox } from "../styles/surfaces";
+import { SearchBox } from "./SearchBox";
 
 interface Props {
   theme: Theme;
@@ -463,45 +465,19 @@ function SearchInput({
         width: isMobile ? "100%" : 320,
       }}
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 6,
-          background: theme.chrome,
-          border: `0.5px solid ${theme.rule}`,
-          borderRadius: 9,
-          padding: "6px 10px",
-          width: "100%",
-          boxSizing: "border-box",
+      <SearchBox
+        theme={theme}
+        value={searchInput}
+        onChange={setSearchInput}
+        label={tr("store.searchPlaceholder")}
+        inputRef={inputRef}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            onSubmitSearch();
+          }
         }}
-      >
-        <Icon name="search" size={14} style={{ color: theme.muted }} />
-        <input
-          ref={inputRef}
-          type="search"
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              onSubmitSearch();
-            }
-          }}
-          placeholder={tr("store.searchPlaceholder")}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            background: "transparent",
-            color: theme.ink,
-            border: "none",
-            outline: "none",
-            fontSize: 13,
-            fontFamily: "inherit",
-            padding: "4px 0",
-          }}
-        />
-      </div>
+      />
     </div>
   );
 }
@@ -524,9 +500,7 @@ function SectionsList({ theme, state, onOpenNovel }: SectionsListProps) {
       <div
         style={{
           padding: 24,
-          color: theme.ink,
-          background: "rgba(180,60,60,0.10)",
-          border: "0.5px solid rgba(180,60,60,0.4)",
+          ...alertBox(theme, "danger"),
           borderRadius: 10,
           fontSize: 13,
           lineHeight: 1.5,
@@ -684,9 +658,7 @@ function SearchResults({
         <div
           style={{
             padding: 24,
-            color: theme.ink,
-            background: "rgba(180,60,60,0.10)",
-            border: "0.5px solid rgba(180,60,60,0.4)",
+            ...alertBox(theme, "danger"),
             borderRadius: 10,
             fontSize: 13,
           }}
@@ -718,9 +690,7 @@ function SearchResults({
             <div
               style={{
                 padding: 24,
-                color: theme.ink,
-                background: "rgba(180,60,60,0.10)",
-                border: "0.5px solid rgba(180,60,60,0.4)",
+                ...alertBox(theme, "danger"),
                 borderRadius: 10,
                 fontSize: 13,
               }}

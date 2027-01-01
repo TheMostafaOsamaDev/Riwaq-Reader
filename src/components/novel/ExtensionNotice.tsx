@@ -86,7 +86,7 @@ export function ExtensionNotice({
         flexDirection: isMobile ? "column" : "row",
         alignItems: isMobile ? "stretch" : "center",
         gap: 14,
-        background: theme.chrome,
+        background: theme.raised,
         border: `0.5px solid ${theme.ruleStrong}`,
         borderRadius: 12,
       }}

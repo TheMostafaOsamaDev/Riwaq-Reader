@@ -245,7 +245,7 @@ export function SideSheet({
           style={{
             position: "absolute",
             inset: 0,
-            background: "rgba(0,0,0,0.42)",
+            background: "var(--scrim)",
             opacity: shown ? 1 : 0,
             transition: fadeTransition,
             cursor: "pointer",

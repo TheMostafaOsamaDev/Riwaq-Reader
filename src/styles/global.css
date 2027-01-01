@@ -244,11 +244,11 @@
     env(safe-area-inset-bottom, 0px),
     var(--android-nav-bottom, 0px)
   );
-  --ph: #6f5a3d; /* placeholder text = theme.muted */
-  /* Overlay-scrollbar bar = theme.muted. Must stay a SOLID colour: the bar's
-     translucency comes from its own opacity, so an alpha-baked value here
-     would multiply down to nearly invisible. */
-  --sb-thumb: #6f5a3d;
+  /* --ph, --caret, --selection, --focus, --field, --shadow and the rest of
+     the theme's own colours are set from the theme in use, on <html> and on
+     anything that wears another one: themeScope() in styles/tokens.ts. The
+     overlay scrollbar's --sb-thumb is one of them and must stay a SOLID
+     colour: the bar's translucency comes from its own opacity. */
 }
 
 html,
@@ -323,22 +323,52 @@ select {
   color: inherit;
 }
 
-/* Placeholder text is dimmed to `theme.muted` in every theme. Without this,
+/* Placeholder text takes the theme's own placeholder colour (`--ph`). Without this,
    the browser default renders it as a translucent tint of the input's `color`
    (theme.ink) — which in dark themes is a light tan, so an empty field looks
    like it already has text typed in. `opacity: 1` overrides the reduced
    opacity Firefox applies to placeholders. */
 input::placeholder,
 textarea::placeholder {
-  color: var(--ph, #6f5a3d);
+  color: var(--ph, currentColor);
   opacity: 1;
 }
 
-/* Text selection uses a translucent warm-accent tint so it's consistent with
-   the brand (not the browser's default blue) and keeps the selected text
-   legible in both light and dark themes. */
+input,
+textarea,
+[contenteditable] {
+  caret-color: var(--caret, auto);
+}
+
+/* The browser paints a field it filled in by itself pale yellow or blue, which
+   no theme here is. It ignores `background`, so an inset shadow covers it. */
+input:-webkit-autofill,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--field-ink);
+  box-shadow: 0 0 0 100px var(--field) inset;
+}
+
+/* A text field, or the box around one (styles/surfaces.ts, fieldBox). The box
+   is what is seen, so the box shows the focus and the input inside does not
+   draw a second ring. */
+.riwaq-field {
+  transition: border-color 120ms ease-out;
+}
+.riwaq-field:focus,
+.riwaq-field:focus-within {
+  border-color: var(--focus) !important;
+  box-shadow: 0 0 0 1px var(--focus);
+}
+input.riwaq-field:focus-visible,
+textarea.riwaq-field:focus-visible,
+.riwaq-field input:focus-visible {
+  outline: none;
+}
+
+/* Selected text: each theme's own wash of the accent, so the words on it stay
+   readable (the pair is measured in palettes.test.ts). */
 ::selection {
-  background: rgba(201, 100, 66, 0.28);
+  background: var(--selection);
 }
 
 /* Scrollbars — the native bar is hidden app-wide and replaced by our own
@@ -395,7 +425,7 @@ textarea::placeholder {
    reads correctly on a sepia page and on OLED black. */
 #riwaq-scrollbars .riwaq-sb-bar {
   height: 100%;
-  background: var(--sb-thumb, #6f5a3d);
+  background: var(--sb-thumb, currentColor);
 }
 
 /* Font-picker option rows (FontSelect). The resting background has to live
@@ -462,7 +492,7 @@ input[type="range"] {
 /* The bottom sheet's lift. At full there is nothing above it to stand off
    from, and a shadow on the cap would still read as a card. */
 [data-sheet-box] {
-  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 -10px 40px var(--shadow, rgba(0, 0, 0, 0.25));
   transition: box-shadow 160ms ease-out;
 }
 [data-sheet-box][data-full] {
@@ -518,7 +548,7 @@ input[type="range"]::-webkit-slider-thumb {
   transform: scale(1.14);
 }
 input[type="range"]:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px rgba(201, 100, 66, 0.45);
+  box-shadow: 0 0 0 3px var(--focus);
 }
 
 /* Gecko equivalents. The shipped webviews are all WebKit/Blink, so these
@@ -552,12 +582,15 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
-/* Focus — soft amber ring, matches the design's warm accent */
+/* Focus: the theme's focus colour, at least 3:1 on every surface. */
 button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
 input:focus-visible,
 [role="button"]:focus-visible,
 [role="checkbox"]:focus-visible {
-  outline: 2px solid rgba(201, 100, 66, 0.55);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -567,7 +600,7 @@ input:focus-visible,
   outline: none;
 }
 .riwaq-update-pill:focus-visible > .riwaq-update-pill-face {
-  outline: 2px solid rgba(201, 100, 66, 0.55);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 /* The desktop sidebar card's compact actions use the same trick. */
@@ -575,7 +608,7 @@ input:focus-visible,
   outline: none;
 }
 .riwaq-compact-action:focus-visible > .riwaq-compact-action-face {
-  outline: 2px solid rgba(201, 100, 66, 0.55);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
