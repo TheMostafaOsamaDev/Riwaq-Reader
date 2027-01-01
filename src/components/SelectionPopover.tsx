@@ -116,7 +116,7 @@ export function SelectionPopover({
               }}
               aria-label={tr("selection.copy")}
               style={{
-                flex: "0 0 27%",
+                flex: "0 0 25%",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",

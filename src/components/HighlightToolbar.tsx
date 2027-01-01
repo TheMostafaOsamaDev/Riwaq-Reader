@@ -118,7 +118,7 @@ export function QuoteButton({
       aria-haspopup="dialog"
       aria-label={tr("quote.make")}
       style={{
-        flex: "0 0 30%",
+        flex: "0 0 26%",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -176,7 +176,7 @@ export function NoteFieldButton({
         fontFamily: FONT_STACKS.sans,
         fontSize: 12.5,
         textAlign: "start",
-        padding: "0 12px",
+        padding: "0 10px",
         minWidth: 0,
         whiteSpace: "nowrap",
       }}

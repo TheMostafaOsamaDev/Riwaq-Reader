@@ -19,6 +19,7 @@ import {
 } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
 import { Icon } from "./Icon";
+import { isRtl } from "../quote/text";
 
 interface Props {
   theme: Theme;
@@ -132,6 +133,7 @@ export function HighlightActionPopover({
           />
           {hasNote && (
             <div
+              dir={isRtl(highlight.note ?? "") ? "rtl" : "ltr"}
               style={{
                 maxHeight: NOTE_MAX_H,
                 overflowY: "auto",
@@ -169,7 +171,7 @@ export function HighlightActionPopover({
                 confirming ? "highlights.deleteConfirm" : "highlights.delete",
               )}
               style={{
-                flex: confirming ? 1 : "0 0 27%",
+                flex: confirming ? 1 : "0 0 23%",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
