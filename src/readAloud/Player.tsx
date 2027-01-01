@@ -11,7 +11,13 @@
 // being read, each with a sample. On a phone it is the app's bottom sheet;
 // on a wide window, a panel rising from the dock.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Icon } from "../components/Icon";
 import { MobileSheet } from "../components/MobileSheet";
 import { useEscapeKey } from "../hooks/useEscapeKey";
@@ -55,6 +61,7 @@ import { revealVoiceLibrary } from "./prefs";
 import { Segmented } from "./Segmented";
 import { stopPreview } from "./preview";
 import { formatBytes } from "./ReadAloudSettings";
+import { DOCK_QUERY } from "../reader/chrome/dockContents";
 import { readerChrome } from "./chrome";
 import { currentVoice, VoicePicker } from "./VoicePicker";
 import { Avatar } from "./Avatar";
@@ -67,6 +74,9 @@ interface Props {
   /** Read aloud has stopped: the bar slides away before it unmounts. */
   leaving?: boolean;
 }
+
+/** The voices panel, on a window with room for it beside the bars. */
+const VOICES_WIDTH = 400;
 
 const SLEEP_MINUTES = [15, 30, 60] as const;
 
@@ -95,6 +105,29 @@ export function Player({
     stopPreview();
     setOpen(false);
   };
+  // The reader's top bar stops beside the voices panel, as it does beside the
+  // reader's own (reader/chrome/panelFrame.ts).
+  const roomBeside = useMediaQuery(DOCK_QUERY);
+  const voicesOpen = open && wide;
+  useLayoutEffect(() => {
+    readerChrome.set({
+      voicesOpen,
+      voicesWidth: voicesOpen && roomBeside ? VOICES_WIDTH : 0,
+    });
+  }, [voicesOpen, roomBeside]);
+  useEffect(
+    () => () => readerChrome.set({ voicesOpen: false, voicesWidth: 0 }),
+    [],
+  );
+  // One panel over the page at a time: opening one of the reader's puts this
+  // one away, and this one puts away the reader's (focusChrome.tsx). Docked
+  // Contents stays, on its own side.
+  const readerPanel = readerChrome.useSelect((c) => c.overlayOpen);
+  useEffect(() => {
+    if (!readerPanel) return;
+    stopPreview();
+    setOpen(false);
+  }, [readerPanel]);
   return (
     <>
       <Dock
@@ -271,7 +304,13 @@ function Dock({
   barRef: (el: HTMLDivElement | null) => void;
 }) {
   const { tr, locale } = useI18n();
-  const glass = glassBar(theme, "bottom");
+  // Beside a side panel the bar is solid and stops at its edge, like the
+  // reader's own bars (focusChrome's `barTheme`).
+  const beside = readerChrome.useSelect((c) => c.besidePanel);
+  const glass = glassBar(
+    beside || panelOpen ? { ...theme, chromeGlass: theme.chrome } : theme,
+    "bottom",
+  );
   const st = useStatus(s);
   const wide = useMediaQuery("(min-width: 720px)");
   const barsHidden = readerChrome.useSelect((c) => c.barsHidden) && !pinned;
@@ -424,9 +463,10 @@ function Dock({
         style={{
           ...glass.style,
           position: "fixed",
-          insetInline: 0,
+          insetInlineStart: beside?.insetInlineStart ?? 0,
+          insetInlineEnd: beside?.insetInlineEnd ?? 0,
           bottom: 0,
-          zIndex: Z.readAloudCapsule,
+          zIndex: beside?.zIndex ?? Z.readAloudCapsule,
           borderTop: `0.5px solid ${theme.ruleStrong}`,
           paddingBottom: "var(--safe-bottom, 0px)",
           color: ink,
@@ -436,7 +476,9 @@ function Dock({
           pointerEvents: away ? "none" : "auto",
           transition: reduced
             ? "none"
-            : `transform ${MOTION.med}ms ${EASE.enter}`,
+            : [`transform ${MOTION.med}ms ${EASE.enter}`, beside?.transition]
+                .filter(Boolean)
+                .join(", "),
         }}
       >
         <SeekLine s={s} theme={theme} />
@@ -977,14 +1019,13 @@ function SidePanel({
         top: 0,
         bottom: barClear > 0 ? barClear : 0,
         insetInlineEnd: 0,
-        width: "min(400px, 44vw)",
-        zIndex: Z.floating,
+        width: `min(${VOICES_WIDTH}px, 44vw)`,
+        zIndex: Z.sidePanel,
         display: "flex",
         flexDirection: "column",
         background: theme.chrome,
         color: theme.chromeInk,
         borderInlineStart: `0.5px solid ${theme.ruleStrong}`,
-        boxShadow: `0 0 40px ${theme.shadow}`,
         overflow: "hidden",
         outline: "none",
         animation: reduced

@@ -939,8 +939,12 @@ export const Z = {
   /** Floats over the page but under any overlay: side sheets, the font-select
    *  dropdown, the full-page cover shown while a book loads. */
   floating: 400,
-  /** Focus mode's floating bars, revealed at the page edge. */
+  /** The desktop reader's bars: pinned, or revealed at the page edge in focus
+   *  mode. Over a side panel's scrim, so they stay lit and usable. */
   focusBar: 420,
+  /** A desktop side panel. Over the reader's bars: they stop beside it, and
+   *  where the window is too narrow for that it covers their end. */
+  sidePanel: 425,
   /** Transient centred hints, and the app's inline error strip. */
   hint: 430,
   /** The update banner. */

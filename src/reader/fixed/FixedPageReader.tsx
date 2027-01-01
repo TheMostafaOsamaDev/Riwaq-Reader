@@ -93,11 +93,8 @@ import {
   useFocusChrome,
 } from "../chrome/focusChrome";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
-import {
-  DOCK_QUERY,
-  DOCK_WIDTH,
-  shouldDockContents,
-} from "../chrome/dockContents";
+import { DOCK_QUERY, shouldDockContents } from "../chrome/dockContents";
+import { sidePanelEdge, sidePanelFrame } from "../chrome/panelFrame";
 import { useI18n } from "../../i18n/useI18n";
 import { formatNum } from "../../i18n";
 
@@ -360,8 +357,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
     theme,
     reducedMotion: reduced,
     enabled: !isMobile,
-    // A docked Contents panel keeps the floating bars off its own header.
-    dockInset: tocDocked ? DOCK_WIDTH : 0,
+    panel: isMobile ? null : sidePanelFrame(panel, roomToDock),
   });
 
   // The top bar, measured for the same reason as the bottom one: the
@@ -405,30 +401,10 @@ export function FixedPageReader(props: FixedPageReaderProps) {
     return () => ro.disconnect();
   }, [isMobile, t.readerBar]);
 
-  // How much room the two floating bars take, for the desktop's side panels to
-  // keep clear of. (The page runs under the bars; see `pageInsets`.)
-  //
-  // The top bar's own padding carries `env(safe-area-inset-top)`, so this
-  // does too — an Android tablet in landscape reports `isMobile === false`
-  // and runs this reader's desktop branch with a real notch (see App.tsx).
-  const padTop = `calc(${CHROME_INSET_TOP}px + env(safe-area-inset-top, 0px))`;
-  // The phone's bottom bar stacks: 8px of its own padding, the scrubber row
-  // when it is showing (a 44px track plus its 6px tail), the 44px tab row,
-  // then 6px above the gesture bar. Desktop shows the scrubber alone.
-  //
-  // That arithmetic is the classic bar's. The other bar styles (Settings ▸
-  // Appearance) differ in height, so once the bar has been measured the page
-  // keeps clear of what is really there; the arithmetic covers the first
-  // frame, before the measurement lands.
-  const padBottom = isMobile
-    ? barHeight !== null
-      ? `${barHeight}px`
-      : `calc(${8 + (showProgress ? 50 : 0) + 44 + 6}px + var(--safe-bottom))`
-    : `${CHROME_INSET_BOTTOM}px`;
   // Where the floating bars sit relative to an open panel, which differs by
   // platform because the panels do. Desktop keeps `pin`'s default `Z.focusBar`,
-  // above SideSheet's scrim — that is what leaves a revealed bar undimmed with
-  // its buttons still clickable. A phone raises MobileSheet to `Z.panel`
+  // above SideSheet's scrim — that is what leaves a bar undimmed with its
+  // buttons still clickable. A phone raises MobileSheet to `Z.panel`
   // instead, which is meant to cover the chrome the way it does in the reflow
   // reader, so the bars drop to `Z.readerChrome` and go under it.
   const barLayer = isMobile ? { zIndex: Z.readerChrome } : null;
@@ -629,11 +605,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
   // edge-to-edge — so panels get `side: undefined` and a fluid width, exactly
   // as MobileReader passes them.
   const panelSide = (p: Panel): "left" | "right" | undefined =>
-    isMobile
-      ? undefined
-      : p === "settings" || p === "progress"
-        ? "right"
-        : "left";
+    isMobile || !p ? undefined : sidePanelEdge(p);
 
   // Body for the currently-open panel, reused by the desktop SideSheet and the
   // mobile bottom sheet so the panel content lives in exactly one place.
@@ -695,7 +667,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
         return (
           <SettingsPanel
             variant="fixed"
-            theme={theme}
+            theme={panelTheme}
             themeKey={pageThemeKey}
             pageTheme={pageTheme}
             readerThemeSel={readerThemeSel}
@@ -824,7 +796,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
       {/* top chrome — shared with the reflow reader. It floats over the page
           in both modes so it reads like the phone reader's; focus mode adds
           the clip window that lets it slide away, out of focus mode it is
-          simply pinned. The page area insets itself by `padTop` either way. */}
+          simply pinned. The page keeps clear of it by `pageInsets`. */}
       <div
         ref={topBarRef}
         aria-hidden={chromeHidden || undefined}
@@ -838,7 +810,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
           style={focus.floating ? focus.slide("top", focus.showTop) : undefined}
         >
           <ReaderTopBar
-            theme={theme}
+            theme={focus.barTheme}
             onBack={onBack}
             backLabel={tr("common.back")}
             title={title}
@@ -962,14 +934,7 @@ export function FixedPageReader(props: FixedPageReaderProps) {
             open={panel !== null}
             onClose={closePanel}
             dock={tocDocked}
-            // Same reasoning as the reflow reader: clear of the pinned bars,
-            // full height in focus mode where they start hidden.
-            chromeInset={
-              focus.floating ? undefined : { top: padTop, bottom: padBottom }
-            }
-            side={
-              panel === "settings" || panel === "progress" ? "right" : "left"
-            }
+            side={panel ? sidePanelEdge(panel) : "left"}
             label={panelLabel}
           >
             {renderPanelBody()}
@@ -1101,7 +1066,8 @@ export function FixedPageReader(props: FixedPageReaderProps) {
         // Arranged the way the reader chose, as in the reflow reader's
         // desktop bar (DesktopReaderBar). Pages, not chapters, are the steps.
         <DesktopReaderBar
-          theme={theme}
+          theme={focus.barTheme}
+          pageDimmed={focus.pageDimmed}
           style={t.readerBar}
           outer={
             focus.floating || readAloudOn

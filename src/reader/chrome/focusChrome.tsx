@@ -13,6 +13,8 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -21,7 +23,9 @@ import {
 import { EASE, MOTION } from "../../styles/motion";
 import { FONT_STACKS, type Theme, Z } from "../../styles/tokens";
 import { chromeEdges } from "./focusEdges";
-import { glassBar, type GlassBar, type GlassEdge } from "./glass";
+import { readerChrome } from "../../readAloud/chrome";
+import type { GlassEdge } from "./glass";
+import { type Beside, barGlide, type SidePanelFrame } from "./panelFrame";
 import { useOnceHint } from "./useOnceHint";
 
 /** How long a revealed bar lingers after the pointer leaves its edge, in ms. */
@@ -61,10 +65,9 @@ export interface FocusChromeOptions {
   reducedMotion: boolean;
   /** Wire the pointer tracking at all. False on phones. */
   enabled?: boolean;
-  /** Width of a docked panel on the leading edge, or 0 when none is docked.
-   *  The floating bars stop short of it instead of lying across it — see the
-   *  note on `clip`. */
-  dockInset?: number;
+  /** The open side panel (panelFrame.ts), or null. The bars stop beside it
+   *  instead of lying across it — see the note on `overlay`. */
+  panel?: SidePanelFrame | null;
 }
 
 export interface FocusChrome {
@@ -89,10 +92,12 @@ export interface FocusChrome {
   clip: (edge: "top" | "bottom", shown: boolean) => CSSProperties;
   /** Inner sliding layer for one edge. */
   slide: (edge: "top" | "bottom", shown: boolean) => CSSProperties;
-  /** The frosted fill for a bar on one edge. Handed out from here so a reader
-   *  gets the bar's material and its float behaviour from the same place, and
-   *  so the two stay in step whether focus mode is on or off. */
-  glass: (edge: GlassEdge) => GlassBar;
+  /** The theme for the bars. The reader's own, except that beside a panel the
+   *  frost is filled in: bars and panel are then one colour, one frame. */
+  barTheme: Theme;
+  /** A panel lies over the page and dims it. The bottom-bar styles that are
+   *  only a few controls on the page dim along with it. */
+  pageDimmed: boolean;
 }
 
 export function useFocusChrome({
@@ -103,7 +108,7 @@ export function useFocusChrome({
   theme,
   reducedMotion,
   enabled = true,
-  dockInset = 0,
+  panel = null,
 }: FocusChromeOptions): FocusChrome {
   // The chrome stays out of the layout while a panel is open, too. Letting it
   // back in meant that opening a sheet grew the flow by both bar heights and
@@ -199,6 +204,97 @@ export function useFocusChrome({
     return () => document.removeEventListener("keydown", onKey);
   }, [floating, panelOpen, setActive]);
 
+  // ── Beside a side panel ──────────────────────────────────────────────────
+  const voicesOpen = readerChrome.useSelect((c) => c.voicesOpen) && enabled;
+  const voicesWidth = readerChrome.useSelect((c) => c.voicesWidth);
+  const beside: Beside = panel
+    ? panel.docked
+      ? "docked"
+      : "overlay"
+    : voicesOpen
+      ? "voices"
+      : "none";
+  // Worked out when the arrangement changes and kept until the next change: a
+  // re-render halfway must not take the transition away and make the bar jump.
+  const glideRef = useRef<{ at: Beside; glide: string | null }>({
+    at: beside,
+    glide: null,
+  });
+  if (glideRef.current.at !== beside)
+    glideRef.current = {
+      at: beside,
+      glide: barGlide(glideRef.current.at, beside),
+    };
+  const glide = reducedMotion ? null : glideRef.current.glide;
+
+  // Held for as long as an overlay panel takes to leave: its scrim is still
+  // fading then, and would darken a bar that had gone see-through again.
+  const [leaving, setLeaving] = useState<Beside>("none");
+  useEffect(() => {
+    if (beside !== "none") {
+      setLeaving(beside);
+      return;
+    }
+    const id = window.setTimeout(() => setLeaving("none"), MOTION.fast);
+    return () => window.clearTimeout(id);
+  }, [beside]);
+  const frame = beside === "none" ? leaving : beside;
+  const framed = frame !== "none";
+  const pageDimmed = frame === "overlay";
+  const barTheme = useMemo<Theme>(
+    () => (framed ? { ...theme, chromeGlass: theme.chrome } : theme),
+    [framed, theme],
+  );
+
+  // SideSheet paints the panel off-screen first and slides it in two frames
+  // later. The bars wait for that same frame: on a busy machine two frames are
+  // long enough for them to draw back alone and bare a strip of page.
+  const [seated, setSeated] = useState(glideRef.current);
+  useEffect(() => {
+    const step = glideRef.current;
+    if (beside === "none" || step.glide === null) return;
+    let raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => setSeated(step));
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [beside]);
+  const waiting =
+    beside !== "none" && glide !== null && seated !== glideRef.current;
+  const width = waiting ? 0 : (panel?.width ?? 0);
+  const insetStart = panel?.side === "left" ? width : 0;
+  const insetEnd = panel?.side === "right" ? width : 0;
+
+  const overlayOpen = panel !== null && !panel.docked;
+  // One panel over the page at a time (Player.tsx has the other half).
+  const closeOverlay = useRef(() => {});
+  closeOverlay.current = () => {
+    if (overlayOpen) closePanels();
+  };
+  useEffect(() => {
+    if (voicesOpen) closeOverlay.current();
+  }, [voicesOpen]);
+
+  // Read aloud's player stands in for the bottom bar, from outside the reader.
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    readerChrome.set({
+      overlayOpen,
+      besidePanel:
+        frame === "docked" || frame === "overlay"
+          ? {
+              insetInlineStart: insetStart,
+              insetInlineEnd: insetEnd,
+              zIndex: Z.focusBar,
+              transition: glide ?? undefined,
+            }
+          : null,
+    });
+  }, [enabled, overlayOpen, frame, insetStart, insetEnd, glide]);
+  useEffect(
+    () => () => readerChrome.set({ overlayOpen: false, besidePanel: null }),
+    [],
+  );
+
   // Transform only — see the note on `slide` for why the opacity fade went.
   const chromeTransition = reducedMotion
     ? "none"
@@ -224,23 +320,29 @@ export function useFocusChrome({
   // exit smooth and takes a hidden bar's buttons out of the tab order instead
   // of leaving invisible focus stops behind.
   //
-  // A floating bar stops short of a docked panel rather than lying across it.
-  // Spanning the full width put the bar on top of the panel's own header, so
-  // once it was out the close button sat underneath it — and because the bar
-  // occupies the same band that summons it, hovering the covered button held
-  // the bar there. The control was unreachable until you moved away and
-  // waited. `insetInlineStart` is logical, so this lands on whichever edge the
-  // strip is on and needs no separate RTL case.
+  // A bar stops beside a side panel rather than lying across it, in focus mode
+  // and out of it. Spanning the full width put the bar on top of the panel's
+  // own header, so once it was out the close button sat underneath it — and
+  // because the bar occupies the same band that summons it, hovering the
+  // covered button held the bar there. The control was unreachable until you
+  // moved away and waited. The insets are logical, so they land on whichever
+  // edge the panel is on and need no separate RTL case.
   //
   // Where a floating bar sits, shared by both modes.
   const overlay = (edge: GlassEdge): CSSProperties => ({
     position: "absolute",
     [edge]: 0,
-    insetInlineStart: dockInset,
-    insetInlineEnd: 0,
-    // Above `Z.floating`, which SideSheet's overlay sits on, so a revealed bar
-    // is never dimmed by, or buried under, a panel's scrim; below `Z.hint`.
+    insetInlineStart: insetStart,
+    // The voices panel stands ON the player, which is the bottom bar then, so
+    // only the top bar makes room for it.
+    insetInlineEnd:
+      edge === "top" && voicesOpen && !waiting
+        ? Math.max(insetEnd, voicesWidth)
+        : insetEnd,
+    // Above `Z.floating`, where SideSheet's scrim is, so a bar in use is never
+    // dimmed; below `Z.sidePanel`, the panel itself.
     zIndex: Z.focusBar,
+    ...(glide ? { transition: glide } : null),
   });
 
   // Focus mode OFF: the bar is simply pinned over the page. Deliberately NOT
@@ -257,7 +359,9 @@ export function useFocusChrome({
     pointerEvents: shown ? "auto" : "none",
     transition: reducedMotion
       ? "none"
-      : `visibility 0s linear ${shown ? "0s" : `${MOTION.med}ms`}`,
+      : [`visibility 0s linear ${shown ? "0s" : `${MOTION.med}ms`}`, glide]
+          .filter(Boolean)
+          .join(", "),
   });
 
   // The INNER layer is what actually moves.
@@ -362,7 +466,8 @@ export function useFocusChrome({
     pin,
     clip,
     slide,
-    glass: (edge) => glassBar(theme, edge),
+    barTheme,
+    pageDimmed,
   };
 }
 

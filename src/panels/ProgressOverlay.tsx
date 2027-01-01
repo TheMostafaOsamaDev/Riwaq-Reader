@@ -6,6 +6,9 @@ interface Props {
   currentChapter: number;
   chapterCount: number;
   chapterTitle: string;
+  /** Inside a panel that already has the title and the surface: only the
+   *  figures, no card of their own. */
+  bare?: boolean;
 }
 
 export function ProgressOverlay({
@@ -13,6 +16,7 @@ export function ProgressOverlay({
   currentChapter,
   chapterCount,
   chapterTitle,
+  bare = false,
 }: Props) {
   const { tr, locale } = useI18n();
   const isAr = locale === "ar";
@@ -35,28 +39,34 @@ export function ProgressOverlay({
   return (
     <div
       style={{
-        background: theme.raised,
         color: theme.ink,
-        borderRadius: 14,
         padding: 22,
-        minWidth: 340,
-        boxShadow: `0 20px 60px ${theme.shadow}`,
-        border: `0.5px solid ${theme.rule}`,
+        ...(bare
+          ? null
+          : {
+              background: theme.raised,
+              borderRadius: 14,
+              minWidth: 340,
+              boxShadow: `0 20px 60px ${theme.shadow}`,
+              border: `0.5px solid ${theme.rule}`,
+            }),
         fontFamily: FONT_STACKS.sans,
       }}
     >
-      <div
-        style={{
-          fontSize: 10.5,
-          fontWeight: 600,
-          letterSpacing: isAr ? "normal" : "0.08em",
-          textTransform: isAr ? "none" : "uppercase",
-          color: theme.muted,
-          marginBottom: 14,
-        }}
-      >
-        {tr("reader.readingProgress")}
-      </div>
+      {!bare && (
+        <div
+          style={{
+            fontSize: 10.5,
+            fontWeight: 600,
+            letterSpacing: isAr ? "normal" : "0.08em",
+            textTransform: isAr ? "none" : "uppercase",
+            color: theme.muted,
+            marginBottom: 14,
+          }}
+        >
+          {tr("reader.readingProgress")}
+        </div>
+      )}
 
       <div
         style={{

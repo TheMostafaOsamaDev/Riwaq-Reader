@@ -3,6 +3,9 @@ import { Icon } from "../components/Icon";
 import { FONT_STACKS, type Theme, themeScope } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
 
+/** ReaderTopBar's height, without a notch. */
+const BAR_HEIGHT = 65;
+
 interface PanelShellProps {
   theme: Theme;
   title: string;
@@ -51,9 +54,18 @@ export function PanelShell({
     >
       <div
         style={{
-          padding: "18px 18px 14px",
+          // Beside the reader's top bar its line carries on the bar's own.
+          // `--sheet-top` is the notch, where the panel reaches the top of
+          // the window (SideSheet sets it).
+          ...(side
+            ? {
+                padding: "calc(15px + var(--sheet-top, 0px)) 18px 13px",
+                minHeight: `calc(${BAR_HEIGHT}px + var(--sheet-top, 0px))`,
+                boxSizing: "border-box",
+              }
+            : { padding: "18px 18px 14px" }),
           display: "flex",
-          alignItems: "flex-start",
+          alignItems: side ? "center" : "flex-start",
           justifyContent: "space-between",
           gap: 12,
           borderBottom: `0.5px solid ${theme.rule}`,
