@@ -103,7 +103,11 @@ export const LibraryCard = memo(function LibraryCard({
         </div>
         <div
           title={displayTitle}
+          // Its own direction, so a long title is cut at its end, lined up
+          // with the interface.
+          dir="auto"
           style={{
+            textAlign: isAr ? "right" : "left",
             marginTop: 12,
             fontFamily: titleFontFor(displayTitle),
             fontSize: 14,
@@ -120,7 +124,9 @@ export const LibraryCard = memo(function LibraryCard({
         </div>
         <div
           title={displayAuthor}
+          dir="auto"
           style={{
+            textAlign: isAr ? "right" : "left",
             fontSize: 11,
             color: theme.muted,
             marginTop: 2,

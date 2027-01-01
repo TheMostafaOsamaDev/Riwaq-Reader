@@ -1,14 +1,12 @@
 <div align="center">
 
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="docs/assets/app-icon-dark.webp"/>
-<img src="docs/assets/app-icon.webp" width="128" alt="Riwaq"/>
-</picture>
+<img src="docs/assets/cover.webp" width="100%" alt="Riwaq on a computer and a phone: your novels and books, read aloud to you. Free and open source, for Android, Windows, macOS and Linux."/>
 
 # رواق · Riwaq
 
-**A calm, offline-first e-book reader.** EPUB, PDF and Word files, on Windows,
-macOS, Linux and Android. No accounts, no sync, no analytics.
+**A calm, offline-first e-book reader that can also read to you.** EPUB, PDF and
+Word files, on Windows, macOS, Linux and Android. No accounts, no sync, no
+analytics.
 
 <p align="center">
 <a href="https://github.com/TheMostafaOsamaDev/Riwaq-Reader/releases/latest"><img height="58" alt="Get it on GitHub" src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png"/></a>
@@ -21,8 +19,6 @@ submitted yet; badges go up as each store goes live.</sub>
 
 </div>
 
-![The Riwaq library on desktop](docs/screenshots/desktop/01-library.png)
-
 Riwaq (رواق) reads the books you already own: EPUBs, scanned PDFs, `.docx` drafts,
 translated web novels, whatever language they happen to be written in. Arabic gets the same
 care as English rather than a mirrored stylesheet and a shrug. Six of the sixteen bundled
@@ -34,19 +30,46 @@ moves the sidebar, flips the icons and translates every label.
 | | |
 |---|---|
 | Read | EPUB 2/3, PDF, `.docx`. A continuous scroll, one page, or two. Word files open either as flowing text or page-for-page, and your highlights follow you between the two. |
-| Library | Shelves, and four styles for the Continue Reading card — pick the one you like in Settings. |
-| Bars | On the phone, six styles for the bar under your book and six for the home screen's tabs, from a full labelled bar to two corner buttons. Settings ▸ Appearance. |
-| Updates | Riwaq tells you what changed and installs it: in the app on Windows, macOS, the Linux AppImage and Android. |
+| Listen | Read aloud in Arabic and English, for all three formats. Download a voice once and it works offline. The page follows the line being spoken. |
+| Mark | Eight highlight colours you can change later, notes, and bookmarks for chapters and PDF pages. |
+| Share a line | Turn a passage into a picture: five looks, 18 backgrounds or your own photo, for a post, a square or a story. |
+| Your reading | A profile with reading time, streaks, charts, a daily and a yearly goal, favorites, and every highlight you have made. |
+| Store | Browse Arabic and English web novel sites inside the app and search all of them at once. Read online, download a range of chapters, or bake the lot into one EPUB. |
+| Extensions | Sites install at runtime from a repository. Add your own. Nothing is compiled in. |
+| Library | Shelves, filters, whole-folder import, and four styles for the Continue Reading card. |
+| Themes | Light, Sepia, Dark, a true black for OLED, and High Contrast. Follow the system, or give each book its own. |
 | Type | 16 bundled faces across Naskh, modern sans, Kufi and display. Size, line height, letter spacing, paragraph spacing, width, alignment, hyphenation. |
-| Themes | Light, Sepia, Dark, a true black for OLED, and High Contrast. Or follow the system. |
-| Focus mode | Everything but the page goes, including Android's system bars. On desktop your progress stays as a thin rail along the top. Double tap, or tap the lock, to come back. |
-| Highlight | Eight colours, notes, and a sidebar that collects every one with the chapter it came from. |
-| Store | Browse Arabic and English web novel sites inside the app, filtered by language. Read online, add to the library, download a range of chapters, or bake the lot into one EPUB. |
-| Extensions | Sources install at runtime from a repository. Add your own. Nothing is compiled in. |
+| Focus mode | Everything but the page goes, including Android's system bars. Double tap, or tap the lock, to come back. |
+| Bars | On the phone, six styles for the bar under your book and three for the home screen's tabs. Settings ▸ Appearance. |
+| Updates | Riwaq tells you what changed and installs it: in the app on Windows, macOS, the Linux AppImage and Android. |
 | Languages | English and العربية, mirrored all the way down. |
 | Privacy | No account, no sync, no telemetry. Plain JSON on your disk. |
 
-## Four things it does differently
+## What it does differently
+
+### It reads to you, in Arabic too
+
+Pick a voice in Settings ▸ Read aloud, download it once, and Riwaq reads your EPUBs, PDFs
+and Word files with nothing leaving the device. The sentence being spoken is marked and the
+page follows it. On Android it carries on with the screen off, with controls on the lock
+screen. Microsoft's online voices are there if you want them, and Riwaq asks first, because
+they send the text to Microsoft.
+
+![Listening to a novel, with the sentence being read marked](docs/screenshots/desktop/09-read-aloud.png)
+
+### A line you like becomes a picture
+
+Select a passage and choose **Create quote**. Set it as a marker, a page, a poster or a scene,
+on one of 18 backgrounds, the book's own cover or a photo of yours, then copy it or save it.
+
+![Making a picture from a line of a novel](docs/screenshots/desktop/08-quote.png)
+
+### Your reading, kept on your device
+
+Reading time, streaks, charts, goals, favorites and every highlight from every book, in one
+place. It is never sent anywhere, and you can turn the recording off.
+
+![The profile, with goals and reading time](docs/screenshots/desktop/10-profile.png)
 
 ### Word files are read, not converted
 
@@ -66,7 +89,10 @@ version of the app. Riwaq's own repository is set up out of the box, and you can
 others. If a repository cannot be reached, the list falls back to the copy already on your
 device instead of emptying itself.
 
-![The extensions manager](docs/screenshots/desktop/25-extensions.png)
+One search asks every site you have installed and shows each novel once, with the sites that
+carry it.
+
+![One search across every installed site](docs/screenshots/desktop/12-search-all.png)
 
 An extension runs inside the app with the app's reach, so adding a repository asks you to
 confirm that you trust whoever publishes it.
@@ -82,9 +108,9 @@ can press.
 
 <table>
 <tr>
-<td width="33%"><img src="docs/screenshots/mobile/02-reader.png" alt="Focus mode lives in the header's corner"/></td>
-<td width="33%"><img src="docs/screenshots/mobile/09-focus-entry.png" alt="Entering names the mode and the exit"/></td>
-<td width="33%"><img src="docs/screenshots/mobile/10-focus-mode.png" alt="At rest: the page, and a lock"/></td>
+<td width="33%"><img src="docs/screenshots/mobile/02-reader.png" alt="The reader on the phone"/></td>
+<td width="33%"><img src="docs/screenshots/mobile/13-focus-entry.png" alt="Entering names the mode and the exit"/></td>
+<td width="33%"><img src="docs/screenshots/mobile/14-focus.png" alt="At rest: the page, and a lock"/></td>
 </tr>
 </table>
 
@@ -97,7 +123,7 @@ you chose too, at a fixed ratio to the body.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/desktop/05-fonts.png" alt="Font picker previewing both scripts"/></td>
+<td width="50%"><img src="docs/screenshots/desktop/04b-fonts.png" alt="Font picker previewing both scripts"/></td>
 <td width="50%"><img src="docs/screenshots/desktop/04-typography.png" alt="Typography controls"/></td>
 </tr>
 </table>
@@ -105,87 +131,61 @@ you chose too, at a fixed ratio to the body.
 ## Screenshots
 
 <details>
-<summary><b>Desktop</b>: reader, contents, progress, settings, store, palette</summary>
+<summary><b>Desktop</b></summary>
 <br/>
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/desktop/02-reader.png" alt="Reader"/><br/><b>Reader</b></td>
-    <td width="50%"><img src="docs/screenshots/desktop/08-contents.png" alt="Contents"/><br/><b>Contents</b></td>
+    <td width="50%"><img src="docs/screenshots/desktop/07-passage.png" alt="A passage, and what you can do with it"/><br/><b>A passage, and what you can do with it</b></td>
   </tr>
   <tr>
+    <td width="50%"><img src="docs/screenshots/desktop/06-highlights.png" alt="Highlights and notes"/><br/><b>Highlights and notes</b></td>
+    <td width="50%"><img src="docs/screenshots/desktop/05-bookmarks.png" alt="Contents and bookmarks"/><br/><b>Contents and bookmarks</b></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/desktop/11-profile-highlights.png" alt="Every highlight, from every book"/><br/><b>Every highlight, from every book</b></td>
+    <td width="50%"><img src="docs/screenshots/desktop/13-novel.png" alt="A novel in the Store"/><br/><b>A novel in the Store</b></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/desktop/15-downloads.png" alt="Downloads"/><br/><b>Downloads</b></td>
+    <td width="50%"><img src="docs/screenshots/desktop/01-library.png" alt="The library"/><br/><b>The library</b></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/desktop/16-dark-reader.png" alt="Dark"/><br/><b>Dark</b></td>
     <td width="50%"><img src="docs/screenshots/desktop/03-focus-mode.png" alt="Focus mode"/><br/><b>Focus mode</b></td>
-    <td width="50%"><img src="docs/screenshots/desktop/09-progress.png" alt="Progress"/><br/><b>Progress</b></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/desktop/19-dark-reader.png" alt="Dark reader"/><br/><b>Dark</b></td>
-    <td width="50%"><img src="docs/screenshots/desktop/18-arabic-rtl.png" alt="Arabic RTL"/><br/><b>Arabic, mirrored</b></td>
+    <td width="50%"><img src="docs/screenshots/desktop/17-arabic-library.png" alt="Arabic, mirrored"/><br/><b>Arabic, mirrored</b></td>
+    <td width="50%"><img src="docs/screenshots/desktop/18-arabic-dark.png" alt="Arabic, dark"/><br/><b>Arabic, dark</b></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/desktop/06-highlights.png" alt="Highlights"/><br/><b>Highlights</b></td>
-    <td width="50%"><img src="docs/screenshots/desktop/07-highlight-colors.png" alt="Highlight colours"/><br/><b>Colours &amp; notes</b></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/desktop/10-store-sources.png" alt="Sources"/><br/><b>Sources</b></td>
-    <td width="50%"><img src="docs/screenshots/desktop/12-store-novel.png" alt="Novel"/><br/><b>Novel detail</b></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/desktop/11-store-browse.png" alt="Browsing a source"/><br/><b>Browsing a source</b></td>
-    <td width="50%"><img src="docs/screenshots/desktop/26-extension-repos.png" alt="Repositories"/><br/><b>Repositories</b></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/desktop/13-downloads.png" alt="Downloads"/><br/><b>Download queue</b></td>
-    <td width="50%"><img src="docs/screenshots/desktop/27-save-as-epub.png" alt="Save as EPUB"/><br/><b>Save as one EPUB</b></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/desktop/22-delete-row.png" alt="Delete a download"/><br/><b>Take a download back</b></td>
-    <td width="50%"><img src="docs/screenshots/desktop/23-delete-selection.png" alt="Select a run of chapters"/><br/><b>…or a run of them</b></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/desktop/24-delete-volume-menu.png" alt="Volume delete menu"/><br/><b>Or a whole volume</b></td>
     <td width="50%"><img src="docs/screenshots/desktop/14-pdf.png" alt="PDF"/><br/><b>PDF</b></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/desktop/15-pdf-controls.png" alt="PDF controls"/><br/><b>PDF controls</b></td>
-    <td width="50%"><img src="docs/screenshots/desktop/17-settings.png" alt="Settings"/><br/><b>Settings</b></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/desktop/16-search.png" alt="Command palette"/><br/><b>⌘K palette</b></td>
-    <td width="50%"><img src="docs/screenshots/desktop/21-search-jump.png" alt="Jump to"/><br/><b>Jump to any view</b></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/desktop/20-dark-library.png" alt="Dark library"/><br/><b>Dark library</b></td>
-    <td width="50%"><img src="docs/screenshots/desktop/25-extensions.png" alt="Extensions"/><br/><b>Extensions</b></td>
+    <td width="50%"><img src="docs/screenshots/desktop/28-docx-modes.png" alt="Word"/><br/><b>Word</b></td>
   </tr>
 </table>
 </details>
 
 <details>
-<summary><b>Android</b>: library, reader, highlighting, bar styles, store, focus mode</summary>
+<summary><b>Android</b></summary>
 <br/>
 <table>
   <tr>
     <td align="center" width="25%"><img src="docs/screenshots/mobile/01-library.png" alt="Library"/><br/><b>Library</b></td>
     <td align="center" width="25%"><img src="docs/screenshots/mobile/02-reader.png" alt="Reader"/><br/><b>Reader</b></td>
-    <td align="center" width="25%"><img src="docs/screenshots/mobile/03-reading-sheet.png" alt="Reading sheet"/><br/><b>Reading sheet</b></td>
-    <td align="center" width="25%"><img src="docs/screenshots/mobile/05-toc.png" alt="Contents"/><br/><b>Contents</b></td>
+    <td align="center" width="25%"><img src="docs/screenshots/mobile/03-passage.png" alt="A passage"/><br/><b>A passage</b></td>
+    <td align="center" width="25%"><img src="docs/screenshots/mobile/04-quote.png" alt="Quote picture"/><br/><b>Quote picture</b></td>
   </tr>
   <tr>
-    <td align="center" width="25%"><img src="docs/screenshots/mobile/07-store.png" alt="Store"/><br/><b>Store</b></td>
-    <td align="center" width="25%"><img src="docs/screenshots/mobile/04-novel-detail.png" alt="Novel"/><br/><b>Novel</b></td>
-    <td align="center" width="25%"><img src="docs/screenshots/mobile/06-pdf.png" alt="PDF"/><br/><b>PDF</b></td>
-    <td align="center" width="25%"><img src="docs/screenshots/mobile/08-settings.png" alt="Settings"/><br/><b>Settings</b></td>
+    <td align="center" width="25%"><img src="docs/screenshots/mobile/05-read-aloud.png" alt="Read aloud"/><br/><b>Read aloud</b></td>
+    <td align="center" width="25%"><img src="docs/screenshots/mobile/06-profile.png" alt="Profile"/><br/><b>Profile</b></td>
+    <td align="center" width="25%"><img src="docs/screenshots/mobile/07-search-all.png" alt="Search every site"/><br/><b>Search every site</b></td>
+    <td align="center" width="25%"><img src="docs/screenshots/mobile/08-novel.png" alt="Novel"/><br/><b>Novel</b></td>
   </tr>
   <tr>
-    <td align="center" width="25%"><img src="docs/screenshots/mobile/11-docx-layout.png" alt="A Word file set to flowing text"/><br/><b>Word · flowing</b></td>
-    <td align="center" width="25%"><img src="docs/screenshots/mobile/12-docx-pages.png" alt="The same Word file page-for-page"/><br/><b>Word · pages</b></td>
-    <td align="center" width="25%"><img src="docs/screenshots/mobile/09-focus-entry.png" alt="Entering focus mode"/><br/><b>Focus, entering</b></td>
-    <td align="center" width="25%"><img src="docs/screenshots/mobile/10-focus-mode.png" alt="Focus at rest"/><br/><b>Focus, at rest</b></td>
-  </tr>
-  <tr>
-    <td align="center" width="25%"><img src="docs/screenshots/mobile/14-highlight.png" alt="Selecting three lines, with the highlight toolbar under them"/><br/><b>Highlighting</b></td>
-    <td align="center" width="25%"><img src="docs/screenshots/mobile/15-reader-status.png" alt="The Status line reader bar, with minutes left in the chapter"/><br/><b>Status line bar</b></td>
-    <td align="center" width="25%"><img src="docs/screenshots/mobile/13-appearance-bars.png" alt="Choosing the reader bar and home bar in Appearance"/><br/><b>Bar styles</b></td>
-    <td width="25%"></td>
+    <td align="center" width="25%"><img src="docs/screenshots/mobile/09-bookmarks.png" alt="Bookmarks"/><br/><b>Bookmarks</b></td>
+    <td align="center" width="25%"><img src="docs/screenshots/mobile/10-library-ar.png" alt="Arabic"/><br/><b>Arabic</b></td>
+    <td align="center" width="25%"><img src="docs/screenshots/mobile/11-reader-dark.png" alt="Dark"/><br/><b>Dark</b></td>
+    <td align="center" width="25%"><img src="docs/screenshots/mobile/12-reading-sheet.png" alt="Reading settings"/><br/><b>Reading settings</b></td>
   </tr>
 </table>
 </details>
@@ -337,6 +337,7 @@ offers:
 | **فضاء الروايات** | [cenele.com](https://cenele.com) | Chinese and Korean web novels translated into Arabic. Some pages sit behind bot protection, so the first request to a chapter may need a session refresh. |
 | **ملوك الروايات** | [kolnovel.com](https://kolnovel.com) | Arabic translations of web novels from KolNovel. |
 | **بحر الروايات** | [seanovel.org](https://seanovel.org) | Korean, Chinese and Japanese web novels translated into Arabic. |
+| **ديسبير** | [despair-world.com](https://despair-world.com) | Arabic translations of web novels and light novels. |
 | **شمس الروايات** | [sunovels.com](https://sunovels.com) | Arabic translated and original web novels, updated daily. |
 | **NovelBuddy** | [novelbuddy.me](https://novelbuddy.me) | Translated web novels and light novels in English, with new chapters every day. |
 | **Novel Archive** | [novelarchive.st](https://novelarchive.st) | A large archive of English web novels and translations, gathered from many sources. |

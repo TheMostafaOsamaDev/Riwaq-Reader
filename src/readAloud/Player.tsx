@@ -20,31 +20,35 @@ import {
 } from "react";
 import { Icon } from "../components/Icon";
 import { MobileSheet } from "../components/MobileSheet";
+import { SearchBox } from "../components/SearchBox";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useSliderGesture } from "../hooks/useSliderGesture";
 import { useI18n } from "../i18n/useI18n";
+import { DOCK_QUERY } from "../reader/chrome/dockContents";
 import { glassBar } from "../reader/chrome/glass";
 import {
   installVoice,
+  loadEdgeVoices,
   modelViews,
   type VoicesState,
-  loadEdgeVoices,
   voices,
 } from "../store/voices";
 import { EASE, MOTION, useReducedMotion } from "../styles/motion";
 import {
   FONT_STACKS,
   type Theme,
+  withAlpha,
   Z,
   Z_LOCAL,
-  withAlpha,
 } from "../styles/tokens";
+import { Avatar } from "./Avatar";
+import { readerChrome } from "./chrome";
 import {
-  isPreparing,
   changeVoice,
   chapterSecondsLeft,
   extendSleepTimer,
+  isPreparing,
   nextParagraph,
   previousParagraph,
   RATES,
@@ -58,14 +62,10 @@ import {
 import type { ReadAloudLang } from "./language";
 import { modelBytes } from "./manifest";
 import { revealVoiceLibrary } from "./prefs";
-import { Segmented } from "./Segmented";
 import { stopPreview } from "./preview";
 import { formatBytes } from "./ReadAloudSettings";
-import { DOCK_QUERY } from "../reader/chrome/dockContents";
-import { readerChrome } from "./chrome";
+import { Segmented } from "./Segmented";
 import { currentVoice, VoicePicker } from "./VoicePicker";
-import { Avatar } from "./Avatar";
-import { SearchBox } from "../components/SearchBox";
 
 interface Props {
   s: ReadAloudState;
@@ -219,6 +219,7 @@ function useStatus(s: ReadAloudState) {
   const voice = currentVoice(vstate, lang, tr);
   const noVoice = !s.playing && s.error === "noArabicVoice";
   const noText = !s.playing && s.error === "noText";
+  const cantPlay = !s.playing && s.error === "playback";
   // Online voices need no download: with none installed, the way to a
   // voice is the list in the player, not the library.
   const online = !!vstate.snapshot?.edge;
@@ -252,6 +253,7 @@ function useStatus(s: ReadAloudState) {
     voice,
     noVoice,
     noText,
+    cantPlay,
     online,
     preparing,
     fraction,
@@ -326,9 +328,11 @@ function Dock({
         : tr("readAloud.getVoice")
     : st.noText
       ? tr("readAloud.noText")
-      : st.preparing
-        ? tr("readAloud.preparing")
-        : "";
+      : st.cantPlay
+        ? tr("readAloud.cantPlay")
+        : st.preparing
+          ? tr("readAloud.preparing")
+          : "";
   const ink = theme.chromeInk;
   // Mounted away, then brought in on the next frame, so starting read aloud
   // slides the bar up as the reader's own bar slides down.
@@ -1314,7 +1318,9 @@ function SheetBody({
           >
             {st.noText
               ? tr("readAloud.noText")
-              : s.chapterTitle || tr("readAloud.listen")}
+              : st.cantPlay
+                ? tr("readAloud.cantPlay")
+                : s.chapterTitle || tr("readAloud.listen")}
           </div>
         </div>
         <RoundButton

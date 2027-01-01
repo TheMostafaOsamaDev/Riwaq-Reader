@@ -70,6 +70,13 @@
        `gh release list` is the source of truth, not the version a branch
        happened to be carrying. -->
   <releases>
+    <release version="0.9.0" date="2027-01-01">
+      <description>
+        <p>Riwaq can read aloud. Listen to books, PDFs and Word files in Arabic or English, with the line being spoken marked and voices that work offline once downloaded.</p>
+        <p>Turn a passage into a picture to share, and see your reading time, goals, favorites and every highlight in a new profile. Bookmark a chapter, give each book its own theme, and change the colour of a highlight. One search asks every website you have installed.</p>
+        <p>On Linux, Riwaq has its own slim title bar and uses your desktop's file window. EPUB files that opened with missing text now read in full.</p>
+      </description>
+    </release>
     <release version="0.8.2" date="2026-11-04">
       <description>
         <p>Each reading theme now has five colours for the book's text, chosen under Theme in the reading settings, and each theme remembers its own. You can search your extensions and filter sites by language, and covers on some sites appear straight away. A fresh install opens books in Markazi Text, with a little margin either side of the text.</p>

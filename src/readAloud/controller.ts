@@ -14,7 +14,7 @@
 // the thread and the capsule from it, and App follows `followNonce` to keep
 // the spoken paragraph on screen.
 
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { invoke } from "@tauri-apps/api/core";
 import type { EpubBook } from "../epub/types";
 import { createStore } from "../store/updateStore";
 import {
@@ -28,6 +28,8 @@ import {
   voiceFor,
   voices,
 } from "../store/voices";
+import { clipUrl, releaseClip } from "./clipUrl";
+import { hasEdgeConsent, requestEdgeConsent } from "./edgeConsent";
 import {
   bookReadAloudLang,
   detectParagraphLang,
@@ -35,13 +37,12 @@ import {
 } from "./language";
 import { normalizeForSpeech } from "./normalize";
 import { chapterJobs, type ParagraphJob } from "./paragraphs";
+import { readAloudPrefs, sleepFromDefault } from "./prefs";
 import {
   groupSentences,
   sentenceAtProgress,
   splitSentences,
 } from "./sentences";
-import { hasEdgeConsent, requestEdgeConsent } from "./edgeConsent";
-import { readAloudPrefs, sleepFromDefault } from "./prefs";
 import { speakSystem, stopSystem } from "./systemVoice";
 
 export type PrepState = "waiting" | "preparing" | "ready" | "failed";
@@ -160,11 +161,11 @@ export const readAloud = createStore<ReadAloudState>(idle);
 // ---------------------------------------------------------------- session
 
 /** One synthesised piece of a paragraph: its sentences `[from, to)`, and
- *  the clip, which may still be in the making. */
+ *  the clip's file, which may still be in the making. */
 interface Part {
   from: number;
   to: number;
-  url: Promise<string>;
+  path: Promise<string>;
 }
 
 /** A paragraph is spoken in parts, so the first sentence can start playing
@@ -384,7 +385,7 @@ function prepare(job: ParagraphJob): Promise<Prepared> {
         : job.text.slice(spans[g.from].start, spans[g.to - 1].end);
     const text = normalizeForSpeech(slice, job.lang, { numbersAsWords });
     const jobId = `${key}#${n}#${mine}`;
-    const url = prepChain.then(async (): Promise<string> => {
+    const path = prepChain.then(async (): Promise<string> => {
       if (mine !== gen) throw new Error("cancelled");
       if (n === 0) setAhead(job, "preparing");
       inFlight.add(jobId);
@@ -396,19 +397,19 @@ function prepare(job: ParagraphJob): Promise<Prepared> {
           lang: job.lang,
           text,
         });
-        return convertFileSrc(clip.path);
+        return clip.path;
       } finally {
         inFlight.delete(jobId);
       }
     });
-    prepChain = url.then(
+    prepChain = path.then(
       () => undefined,
       () => undefined,
     );
-    url.catch(() => undefined); // a late part's failure is handled at its turn
-    return { from: g.from, to: g.to, url };
+    path.catch(() => undefined); // a late part's failure is handled at its turn
+    return { from: g.from, to: g.to, path };
   });
-  const p = parts[0].url.then((): Prepared => ({ kind: "clips", parts }));
+  const p = parts[0].path.then((): Prepared => ({ kind: "clips", parts }));
   p.then(
     () => setAhead(job, "ready"),
     () => {
@@ -507,12 +508,14 @@ async function speakWithSystem(job: ParagraphJob, signal: AbortSignal) {
   }
 }
 
+/** Play one clip to its end, or until `signal`. False when it can't be
+ *  played at all. */
 function playClip(
   job: ParagraphJob,
   part: Part,
   url: string,
   signal: AbortSignal,
-): Promise<void> {
+): Promise<boolean> {
   const all = splitSentences(job.text, job.lang);
   const spans = all.length ? all.slice(part.from, part.to) : all;
   const total = all.length ? all[all.length - 1].end : 1;
@@ -533,28 +536,30 @@ function playClip(
         sentence: i >= 0 ? spans[i] : null,
       });
     };
-    const finish = () => {
+    const finish = (ok: boolean) => {
       clipActive = false;
       a.removeEventListener("timeupdate", onTime);
-      a.removeEventListener("ended", finish);
+      a.removeEventListener("ended", onEnded);
       a.removeEventListener("error", onError);
       signal.removeEventListener("abort", onAbort);
-      resolve();
+      resolve(ok);
     };
-    const onError = () => {
-      readAloud.set({ error: "playback" });
-      finish();
-    };
+    const onEnded = () => finish(true);
+    const onError = () => finish(false);
     const onAbort = () => {
       a.pause();
-      finish();
+      finish(true);
     };
     a.addEventListener("timeupdate", onTime);
-    a.addEventListener("ended", finish);
+    a.addEventListener("ended", onEnded);
     a.addEventListener("error", onError);
     signal.addEventListener("abort", onAbort, { once: true });
     clipActive = true;
-    if (!paused) void a.play().catch(onError);
+    // Paused before it got going: resuming plays it, so it hasn't failed.
+    if (!paused)
+      a.play().catch((e: unknown) => {
+        if ((e as Error)?.name !== "AbortError") onError();
+      });
   });
 }
 
@@ -693,9 +698,9 @@ async function run(startPos: number) {
     if (mine !== gen) return;
     if (prep.kind === "clips") {
       for (const part of prep.parts) {
-        let url: string;
+        let path: string;
         try {
-          url = await part.url;
+          path = await part.path;
         } catch (e) {
           if (mine !== gen) return;
           // A later part failed: the rest of the paragraph is skipped.
@@ -705,8 +710,24 @@ async function run(startPos: number) {
         if (mine !== gen) return;
         await whilePaused(signal);
         if (mine !== gen) return;
-        await playClip(job, part, url, signal);
+        const url = await clipUrl(path).catch(() => null);
+        if (mine !== gen) {
+          if (url) releaseClip(url);
+          return;
+        }
+        const ok = !!url && (await playClip(job, part, url, signal));
+        if (url) releaseClip(url);
         if (mine !== gen) return;
+        if (!ok) {
+          // Wait here and say so. Going on would run through the book, one
+          // silent paragraph after another.
+          console.error("read aloud: couldn't play", path);
+          pauseReadAloud();
+          loopAbort = null; // play starts a new loop from this paragraph
+          prepared.delete(keyOf(job));
+          readAloud.set({ error: "playback", progress: 0 });
+          return;
+        }
       }
     } else await speakWithSystem(job, signal);
     if (mine !== gen) return;

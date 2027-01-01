@@ -284,6 +284,7 @@ export const en = {
   "reader.pageNumber": "Page {n}",
   "readAloud.timeLeft.page": "{n} min left on page",
   "readAloud.timeLeft.page.lessThanOne": "Under a minute left on page",
+  "readAloud.cantPlay": "The sound didn't play. Press play to try again",
   "readAloud.noText": "No text to read — these pages are images",
   "readAloud.timeLeft.lessThanOne": "Under a minute left in chapter",
   "readAloud.expand": "Open the player",

@@ -79,11 +79,16 @@ describe("StoryPages", () => {
       />,
       "en",
     );
-    expect(h.textContent).toContain("Page one");
+    // The highlight leads, then the stories.
+    expect(h.textContent).toContain("Make it yours");
     const primary = () =>
       h.querySelectorAll("button")[
         h.querySelectorAll("button").length - 1
       ] as HTMLButtonElement;
+    expect(primary().textContent).toBe("Next");
+    settle();
+    act(() => primary().click());
+    expect(h.textContent).toContain("Page one");
     expect(primary().textContent).toBe("Next");
     settle();
     act(() => primary().click());
@@ -99,6 +104,6 @@ describe("StoryPages", () => {
       <StoryPages notes={notes} theme={THEMES.sepia} onDone={() => {}} />,
       "ar",
     );
-    expect(h.textContent).toContain("الصفحة الأولى");
+    expect(h.textContent).toContain("على ذوقك");
   });
 });

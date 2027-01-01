@@ -142,9 +142,7 @@ function PassageCard({
           <MiniCover id={p.book.id} title={title} src={cover} />
         </span>
         <div>
-          <div>
-            <bdi>{title}</bdi>
-          </div>
+          <div dir="auto">{title}</div>
           <div className="pf-muted pf-passage-place">
             {place && <bdi>{place}</bdi>}
             <span>{place ? ` · ${ago}` : ago}</span>

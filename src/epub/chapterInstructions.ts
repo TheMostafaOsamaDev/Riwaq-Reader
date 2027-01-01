@@ -7,7 +7,15 @@
 
 const BLOCK_SELECTOR =
   "p, blockquote, h1, h2, h3, h4, h5, h6, li, figcaption, div.para";
-const ITEM_SELECTOR = `${BLOCK_SELECTOR}, img`;
+/** Boxes that hold blocks. Text straight inside one is still a paragraph:
+ *  plenty of books are written in bare `<div>`s, and Arabic poetry often is. */
+const BOX_SELECTOR =
+  "div, section, article, main, aside, header, footer, nav, address, center, figure, details, summary, form, table, caption, thead, tbody, tfoot, tr, td, th, ul, ol, dl, dt, dd, pre, hr";
+const BREAKS_RUN = `${BLOCK_SELECTOR}, ${BOX_SELECTOR}, img, br`;
+/** Never reading text. */
+const SKIP = /^(head|script|style|template|noscript|svg|math)$/i;
+
+const clean = (text: string | null) => (text ?? "").replace(/\s+/g, " ").trim();
 
 /** A flat document-order list of text spans + image references. The image
  *  step is deferred so a zip-read can run async without scattering awaits
@@ -44,63 +52,60 @@ export function collectInstructions(
   // Guard carried over from parser.ts: a spine item with no body must skip,
   // not throw out of the whole import.
   if (!container) return [];
-  const nodes = container.querySelectorAll(ITEM_SELECTOR);
-  const seen = new Set<Element>();
   const out: LocatedInstruction[] = [];
 
-  nodes.forEach((node) => {
-    const isImg = node.tagName.toLowerCase() === "img";
+  const image = (img: Element, node: Element) => {
+    const src = img.getAttribute("src");
+    if (!src) return;
+    const alt = img.getAttribute("alt") || undefined;
+    out.push({ inst: { kind: "image", src, alt }, node });
+  };
 
-    // Skip elements nested inside another matching block. Exception: a bare
-    // `<p><img/></p>` wrapper passes the img through, since EPUB content
-    // routinely wraps images in single-purpose paragraphs.
-    let anc = node.parentElement;
-    while (anc && anc !== container) {
-      if (anc.matches(BLOCK_SELECTOR)) {
-        const ancText = (anc.textContent ?? "").replace(/\s+/g, " ").trim();
-        if (!isImg || ancText.length > 0) return;
-      }
-      anc = anc.parentElement;
-    }
-    if (seen.has(node)) return;
-    seen.add(node);
-
-    if (isImg) {
-      const src = node.getAttribute("src");
-      if (!src) return;
-      const alt = node.getAttribute("alt") || undefined;
-      out.push({ inst: { kind: "image", src, alt }, node });
+  // One item for the whole block, nested blocks included.
+  const block = (node: Element) => {
+    const text = clean(node.textContent);
+    if (text) {
+      const level = headingLevel(node.tagName);
+      out.push({
+        inst: level ? { kind: "text", text, level } : { kind: "text", text },
+        node,
+      });
       return;
     }
-
-    // Block element. If its only meaningful content is an inner <img> with
-    // no surrounding text, emit that image directly so we don't drop it on
-    // the (text.length > 0) check below.
-    const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
-    if (text.length === 0) {
-      const innerImg = node.querySelector("img");
-      if (innerImg) {
-        const src = innerImg.getAttribute("src");
-        if (src) {
-          seen.add(innerImg);
-          out.push({
-            inst: {
-              kind: "image",
-              src,
-              alt: innerImg.getAttribute("alt") || undefined,
-            },
-            node,
-          });
-        }
-      }
-      return;
-    }
-    const level = headingLevel(node.tagName);
-    out.push({
-      inst: level ? { kind: "text", text, level } : { kind: "text", text },
-      node,
+    // No text: EPUB content routinely wraps a picture in its own paragraph.
+    node.querySelectorAll("img").forEach((img, i) => {
+      image(img, i === 0 ? node : img);
     });
-  });
+  };
+
+  const walk = (box: Element) => {
+    // Loose text, with its inline tags, up to the next block or line break.
+    let run = "";
+    const flush = () => {
+      const text = clean(run);
+      run = "";
+      if (text) out.push({ inst: { kind: "text", text }, node: box });
+    };
+    for (const child of box.childNodes) {
+      if (child.nodeType === 3 || child.nodeType === 4) {
+        run += child.textContent ?? "";
+        continue;
+      }
+      if (child.nodeType !== 1) continue;
+      const el = child as Element;
+      if (SKIP.test(el.tagName)) continue;
+      if (!el.matches(BREAKS_RUN) && !el.querySelector(BREAKS_RUN)) {
+        run += el.textContent ?? "";
+        continue;
+      }
+      flush();
+      if (el.matches(BLOCK_SELECTOR)) block(el);
+      else if (/^img$/i.test(el.tagName)) image(el, el);
+      else walk(el);
+    }
+    flush();
+  };
+  walk(container);
 
   return out;
 }

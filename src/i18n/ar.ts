@@ -262,6 +262,7 @@ export const ar: Messages = {
   "reader.pageNumber": "صفحة {n}",
   "readAloud.timeLeft.page": "بقي {n} د من الصفحة",
   "readAloud.timeLeft.page.lessThanOne": "بقي أقل من دقيقة من الصفحة",
+  "readAloud.cantPlay": "لم يعمل الصوت. اضغط تشغيل للمحاولة مرة أخرى",
   "readAloud.noText": "لا يوجد نص لقراءته، فهذه الصفحات صور",
   "readAloud.timeLeft.lessThanOne": "بقي أقل من دقيقة من الفصل",
   "readAloud.expand": "افتح المشغّل",
