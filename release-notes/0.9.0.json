@@ -1,0 +1,120 @@
+{
+  "version": "0.9.0",
+  "date": "2027-01-01",
+  "highlight": {
+    "image": "0.9.0-read-aloud.webp",
+    "title": {
+      "en": "Riwaq reads to you",
+      "ar": "رواق يقرأ لك"
+    },
+    "body": {
+      "en": "Listen to your books, PDFs and Word files in Arabic or English while Riwaq marks the line being spoken. Download a voice once in Settings and it works offline, with nothing leaving your device.",
+      "ar": "استمع إلى كتبك وملفات PDF وWord بالعربية أو الإنجليزية، ورواق يعلّم السطر الذي يُقرأ. نزّل الصوت مرة واحدة من الإعدادات ليعمل دون إنترنت، ودون أن يغادر شيء جهازك."
+    }
+  },
+  "stories": [
+    {
+      "kind": "new",
+      "image": "0.9.0-profile.webp",
+      "title": {
+        "en": "See how you read",
+        "ar": "شاهد كيف تقرأ"
+      },
+      "body": {
+        "en": "Your profile keeps your reading time, streaks and charts, and holds your favorites. Set a daily or yearly goal; all of it stays on your device.",
+        "ar": "يحفظ ملفك الشخصي وقت قراءتك وأيامك المتتالية ورسومها البيانية، ويجمع كتبك المفضلة. حدّد هدفًا يوميًا أو سنويًا، وكل ذلك يبقى على جهازك."
+      }
+    },
+    {
+      "kind": "new",
+      "image": "0.9.0-themes.webp",
+      "title": {
+        "en": "A theme for each book",
+        "ar": "سمة لكل كتاب"
+      },
+      "body": {
+        "en": "Read one book on warm paper and the next on black, whatever the app itself looks like. Pick the theme in the book's reading settings.",
+        "ar": "اقرأ كتابًا على ورق دافئ والذي يليه على الأسود، أيًّا كان مظهر التطبيق نفسه. اختر السمة من إعدادات القراءة داخل الكتاب."
+      }
+    },
+    {
+      "kind": "new",
+      "image": "0.9.0-search.webp",
+      "title": {
+        "en": "Search every website at once",
+        "ar": "ابحث في كل المواقع دفعة واحدة"
+      },
+      "body": {
+        "en": "One search asks all the websites you have installed and shows each novel once. You choose where to read it.",
+        "ar": "بحث واحد يسأل كل المواقع التي ثبّتّها ويعرض كل رواية مرة واحدة، وأنت تختار أين تقرؤها."
+      }
+    }
+  ],
+  "items": [
+    {
+      "kind": "new",
+      "en": "Change the colour of a highlight: tap it and pick another.",
+      "ar": "غيّر لون التظليل: انقر عليه واختر لونًا آخر."
+    },
+    {
+      "kind": "new",
+      "en": "On the phone, add a whole folder of books and choose which ones to keep.",
+      "ar": "على الهاتف، أضف مجلد كتب كاملًا واختر ما تريد الاحتفاظ به منه."
+    },
+    {
+      "kind": "new",
+      "en": "A Downloads page, and a new window for choosing chapters: all of them, only the unread ones, whole volumes, or a range.",
+      "ar": "صفحة للتنزيلات، ونافذة جديدة لاختيار الفصول: كلها، أو غير المقروء منها فقط، أو مجلدات كاملة، أو نطاق محدد."
+    },
+    {
+      "kind": "new",
+      "en": "Three styles for the phone's home bar, in Settings under Appearance.",
+      "ar": "ثلاثة أنماط لشريط الصفحة الرئيسية على الهاتف، في الإعدادات تحت المظهر."
+    },
+    {
+      "kind": "improved",
+      "en": "Books open straight to the page, and long novels import about three times faster on Android.",
+      "ar": "تفتح الكتب على الصفحة مباشرة، وصار استيراد الروايات الطويلة أسرع بنحو ثلاث مرات على أندرويد."
+    },
+    {
+      "kind": "improved",
+      "en": "On Android, downloads keep going at full speed while you use other apps or turn the screen off.",
+      "ar": "على أندرويد، تستمر التنزيلات بكامل سرعتها وأنت تستخدم تطبيقات أخرى أو بعد إطفاء الشاشة."
+    },
+    {
+      "kind": "improved",
+      "en": "The computer's sidebar is simpler, and filters above your books show what you are reading, have finished or want to read.",
+      "ar": "صار الشريط الجانبي على الحاسوب أبسط، وتعرض المرشّحات فوق كتبك ما تقرؤه وما أنهيته وما تنوي قراءته."
+    },
+    {
+      "kind": "improved",
+      "en": "Settings are easier to find your way around, and Reduce animations now covers the whole app.",
+      "ar": "صار التنقل في الإعدادات أسهل، وصار خيار تقليل الحركة يشمل التطبيق كله."
+    },
+    {
+      "kind": "improved",
+      "en": "On Linux, Riwaq has its own slim title bar and uses your desktop's file window.",
+      "ar": "على لينكس، لرواق شريط عنوان نحيف خاص به، ويستخدم نافذة الملفات الخاصة بسطح مكتبك."
+    },
+    {
+      "kind": "improved",
+      "en": "A new app icon: a simpler phoenix that stays clear at small sizes.",
+      "ar": "أيقونة جديدة للتطبيق: عنقاء أبسط تبقى واضحة في الأحجام الصغيرة."
+    },
+    {
+      "kind": "fixed",
+      "en": "The reader, its Progress panel and the library now show the same percentage.",
+      "ar": "صار القارئ ولوحة التقدّم والمكتبة تعرض النسبة نفسها."
+    },
+    {
+      "kind": "fixed",
+      "en": "Riwaq keeps your exact place when you leave a book right after scrolling.",
+      "ar": "يحفظ رواق موضعك بدقة حين تغادر الكتاب فور التمرير."
+    },
+    {
+      "kind": "fixed",
+      "en": "A library file that can't be read is never saved over, so a bad read can't cost you your books.",
+      "ar": "لا يُستبدل ملف المكتبة أبدًا إذا تعذّرت قراءته، فلا تضيع كتبك بسبب قراءة فاشلة."
+    }
+  ]
+}
