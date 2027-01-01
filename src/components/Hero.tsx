@@ -46,6 +46,8 @@ export function Hero({
   return (
     <div
       style={{
+        // Focus rings on a dark picture, whatever the theme around it.
+        ["--focus" as string]: "#ffffff",
         position: "relative",
         minHeight: resolvedMinHeight,
         // Float the hero: inset from the view edges with rounded corners + a

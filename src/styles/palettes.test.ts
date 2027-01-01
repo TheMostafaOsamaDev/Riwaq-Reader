@@ -35,6 +35,12 @@ const PAIRS: [what: string, fg: keyof Theme, on: string[], min: number][] = [
   ["focus ring", "focus", ["bg", "chrome", "raised", "field"], 3],
   ["accent mark", "accent", ["bg", "chrome", "raised"], 3],
   ["accent text", "accentText", ["bg", "chrome", "raised"], 4.5],
+  [
+    "accent text on the current row",
+    "accentText",
+    ["bg+hover", "chrome+hover", "raised+hover"],
+    4.5,
+  ],
   ["on accent", "onAccent", ["accent", "accentHover", "accentPressed"], 4.5],
   ["success", "success", ["bg", "chrome", "raised", "raised+successSoft"], 4.5],
   ["warning", "warning", ["bg", "chrome", "raised", "raised+warningSoft"], 4.5],

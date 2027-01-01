@@ -244,7 +244,11 @@ export function SideSheet({
           onClick={onClose}
           style={{
             position: "absolute",
-            inset: 0,
+            insetInline: 0,
+            // Not behind the reader's see-through bars, which stay in use:
+            // the dark showing through them took their text below AA.
+            top: chromeInset?.top ?? 0,
+            bottom: chromeInset?.bottom ?? 0,
             background: "var(--scrim)",
             opacity: shown ? 1 : 0,
             transition: fadeTransition,

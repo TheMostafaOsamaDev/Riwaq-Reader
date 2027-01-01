@@ -277,8 +277,8 @@ function HighlightRow({
         <div
           style={{
             fontSize: 10,
-            // On the tint of the highlight, where `muted` is a shade short.
-            color: theme.chromeInk,
+            // On the tint of the highlight, where `muted` falls short.
+            color: theme.ink,
             fontFamily: FONT_STACKS.sans,
           }}
         >

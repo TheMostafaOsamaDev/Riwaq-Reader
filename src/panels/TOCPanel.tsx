@@ -778,7 +778,7 @@ const ChapterRow = memo(function ChapterRow({
         width: "100%",
         textAlign: "start",
         border: "none",
-        background: active ? theme.pressed : "transparent",
+        background: active ? theme.hover : "transparent",
         padding: "11px 14px",
         borderRadius: 8,
         cursor: "pointer",
