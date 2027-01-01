@@ -15,6 +15,7 @@ import {
   COVER_PATTERNS,
   GOAL_BOOKS,
   GOAL_MINUTES,
+  IMAGE_CENTER,
   NAME_MAX,
   prepareImage,
   type PreparedImage,
@@ -24,16 +25,16 @@ import {
 } from "../../profile/profileStore";
 import { type BookIndexEntry, readImageFile } from "../../store/library";
 import { paletteForId } from "../../store/palette";
-import type { Theme, ThemeKey } from "../../styles/tokens";
+import type { Theme } from "../../styles/tokens";
 import { BookCover } from "../BookCover";
 import { Button } from "../Button";
 import { Icon } from "../Icon";
 import { useFormat } from "./format";
+import { ImagePosition } from "./ImagePosition";
 import { Avatar, CoverArt, DayBars, type Layout, ProfileDialog } from "./parts";
 
 interface DialogProps {
   theme: Theme;
-  themeKey: ThemeKey;
   layout: Layout;
   onClose: () => void;
 }
@@ -123,7 +124,6 @@ function Stepper({
 
 export function GoalsDialog({
   theme,
-  themeKey,
   layout,
   onClose,
   average,
@@ -143,7 +143,6 @@ export function GoalsDialog({
   return (
     <ProfileDialog
       theme={theme}
-      themeKey={themeKey}
       layout={layout}
       title={tr("profile.goals")}
       onClose={onClose}
@@ -237,18 +236,14 @@ interface PickedImage {
   image: Promise<PreparedImage | null>;
 }
 
-export function EditProfileDialog({
-  theme,
-  themeKey,
-  layout,
-  onClose,
-}: DialogProps) {
+export function EditProfileDialog({ theme, layout, onClose }: DialogProps) {
   const { tr, locale } = useI18n();
   const f = useFormat();
   const saved = profile.state;
   const [name, setName] = useState(saved.data.name);
   // undefined: as saved. null: taken off.
   const [picture, setPicture] = useState<PickedImage | null | undefined>();
+  const [pictureAt, setPictureAt] = useState(saved.data.pictureAt);
   const [cover, setCover] = useState<ProfileCover>(saved.data.cover);
   const [coverImage, setCoverImage] = useState<PickedImage | null>(null);
   const { busy, error, setError, run } = useSave();
@@ -269,16 +264,20 @@ export function EditProfileDialog({
       const image = prepareImage(kind, picked.bytes);
       const url = URL.createObjectURL(new Blob([picked.bytes.slice().buffer]));
       urls.current.push(url);
-      const before = { picture, cover, coverImage };
-      if (kind === "picture") setPicture({ url, image });
-      else {
+      const before = { picture, pictureAt, cover, coverImage };
+      if (kind === "picture") {
+        setPicture({ url, image });
+        setPictureAt(IMAGE_CENTER);
+      } else {
         setCoverImage({ url, image });
         // The file name comes with saving; until then the preview stands in.
-        setCover({ kind: "image", file: "", y: 50 });
+        setCover({ kind: "image", file: "", ...IMAGE_CENTER });
       }
       if (!(await image)) {
-        if (kind === "picture") setPicture(before.picture);
-        else {
+        if (kind === "picture") {
+          setPicture(before.picture);
+          setPictureAt(before.pictureAt);
+        } else {
           setCoverImage(before.coverImage);
           setCover(before.cover);
         }
@@ -298,6 +297,7 @@ export function EditProfileDialog({
       {
         name: name.trim(),
         ...(picture === null ? { picture: null } : {}),
+        pictureAt: pictureSrc ? pictureAt : IMAGE_CENTER,
         cover,
       },
       {
@@ -309,10 +309,10 @@ export function EditProfileDialog({
 
   const pictureSrc =
     picture === undefined ? saved.pictureSrc : (picture?.url ?? null);
+  const coverSrc = coverImage?.url ?? saved.coverSrc;
   return (
     <ProfileDialog
       theme={theme}
-      themeKey={themeKey}
       layout={layout}
       title={tr("profile.edit")}
       onClose={onClose}
@@ -321,8 +321,22 @@ export function EditProfileDialog({
         <>
           <div className="pf-field">
             <h3>{tr("profile.picture")}</h3>
+            {pictureSrc && (
+              <ImagePosition
+                kind="picture"
+                src={pictureSrc}
+                at={pictureAt}
+                onChange={setPictureAt}
+              />
+            )}
             <div className="pf-acts">
-              <Avatar src={pictureSrc} name={name || tr("profile.unnamed")} />
+              {!pictureSrc && (
+                <Avatar
+                  src={null}
+                  at={IMAGE_CENTER}
+                  name={name || tr("profile.unnamed")}
+                />
+              )}
               <Button
                 theme={theme}
                 variant="outline"
@@ -344,7 +358,7 @@ export function EditProfileDialog({
           <label className="pf-field" style={{ display: "block" }}>
             <h3>{tr("profile.name")}</h3>
             <input
-              className="pf-input"
+              className="pf-input riwaq-field"
               dir={name ? "auto" : locale === "ar" ? "rtl" : "ltr"}
               maxLength={NAME_MAX}
               value={name}
@@ -353,22 +367,17 @@ export function EditProfileDialog({
           </label>
           <div className="pf-field">
             <h3>{tr("profile.cover")}</h3>
-            <div className="pf-preview">
-              <CoverArt cover={cover} src={coverImage?.url ?? saved.coverSrc} />
-            </div>
-            {cover.kind === "image" && (
-              <label className="pf-muted">
-                {tr("profile.position")}
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={cover.y}
-                  onChange={(e) =>
-                    setCover({ ...cover, y: Number(e.target.value) })
-                  }
-                />
-              </label>
+            {cover.kind === "image" && coverSrc ? (
+              <ImagePosition
+                kind="cover"
+                src={coverSrc}
+                at={cover}
+                onChange={(at) => setCover({ ...cover, ...at })}
+              />
+            ) : (
+              <div className="pf-preview">
+                <CoverArt cover={cover} src={null} />
+              </div>
             )}
             <div className="pf-patterns">
               {Array.from({ length: COVER_PATTERNS }, (_, v) => (
@@ -408,7 +417,6 @@ export function EditProfileDialog({
 
 export function BookStatsDialog({
   theme,
-  themeKey,
   layout,
   bookId,
   books,
@@ -465,7 +473,6 @@ export function BookStatsDialog({
   return (
     <ProfileDialog
       theme={theme}
-      themeKey={themeKey}
       layout={layout}
       title={tr("profile.stats")}
       onClose={onClose}

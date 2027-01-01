@@ -8,6 +8,8 @@
 import { useEffect, useState } from "react";
 
 export const MOTION = {
+  /** The answer to a click that changes pages: a fade, over at once. */
+  tap: 110,
   /** Used for exits — short and snappy. */
   fast: 180,
   /** Used for enters and most state transitions. */
@@ -125,6 +127,7 @@ const reduceMotionListeners = new Set<() => void>();
 export function setReduceMotionOverride(pref: "auto" | "on" | "off"): void {
   if (pref === reduceMotionOverride) return;
   reduceMotionOverride = pref;
+  markCalm();
   reduceMotionListeners.forEach((listener) => listener());
 }
 
@@ -144,6 +147,17 @@ export function isReducedMotion(): boolean {
   if (reduceMotionOverride !== "auto") return reduceMotionOverride === "on";
   return osReducedQuery()?.matches ?? false;
 }
+
+/** Put the answer on the page itself, as `data-calm` on <html>. Most of the
+ *  app's motion is in stylesheets and inline transitions that never ask
+ *  `useReducedMotion`; one rule in global.css stops all of it from here, and
+ *  the blur behind glass with it, which is the costliest thing we draw. */
+function markCalm(): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.toggleAttribute("data-calm", isReducedMotion());
+}
+markCalm();
+osReducedQuery()?.addEventListener?.("change", markCalm);
 
 /** Call `onChange` whenever `isReducedMotion()` would return something new —
  *  from the settings override or from the OS. Returns an unsubscribe. */

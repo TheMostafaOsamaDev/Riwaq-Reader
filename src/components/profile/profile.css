@@ -28,7 +28,7 @@
   cursor: pointer;
 }
 .pf :focus-visible {
-  outline: 2px solid var(--pf-accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .pf-num {
@@ -100,12 +100,6 @@
   display: grid;
   place-items: center;
   font-size: 44px;
-}
-.pf-ava img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
 }
 .pf-id {
   flex: 1;
@@ -784,7 +778,7 @@
   max-height: calc(100vh - 40px);
   border: 1px solid var(--pf-rule-strong);
   border-radius: 16px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 24px 60px var(--shadow);
 }
 .pf-dialog > header {
   display: flex;
@@ -836,12 +830,63 @@
   color: var(--pf-muted);
   font-size: 12.5px;
 }
+/* an image being positioned: drag it inside its box */
+.pf .pf-stage {
+  display: block;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--pf-chrome);
+  cursor: grab;
+  /* The drag is ours, in every direction. */
+  touch-action: none;
+}
+.pf .pf-stage:active {
+  cursor: grabbing;
+}
+.pf .pf-stage:focus-visible {
+  outline: 2px solid var(--pf-accent);
+  outline-offset: 2px;
+}
+.pf .pf-stage-picture {
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  margin: 0 auto;
+}
+.pf .pf-stage-cover {
+  width: 100%;
+  height: 104px;
+  border-radius: 12px;
+}
+/* The page's own cover is taller there: same crop as on the page. */
+.pf-phone .pf-stage-cover {
+  height: 180px;
+}
+.pf-position {
+  margin-bottom: 12px;
+}
+.pf-position p {
+  text-align: center;
+  margin: 8px 0 0;
+}
+.pf-zoom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 360px;
+  margin: 0 auto;
+}
+.pf-zoom > [data-slider-track] {
+  flex: 1;
+  min-width: 0;
+}
 .pf .pf-input {
   width: 100%;
   height: 42px;
-  border: 1px solid var(--pf-rule-strong);
+  border: 1px solid var(--pf-control);
   border-radius: 10px;
-  background: var(--pf-chrome);
+  background: var(--pf-field);
   color: var(--pf-ink);
   padding: 0 13px;
   font: inherit;
@@ -849,6 +894,10 @@
   font-size: 16px;
 }
 .pf input[type="range"] {
+  --rng-fill: var(--pf-accent);
+  --rng-track: var(--pf-rule-strong);
+  --rng-thumb: var(--pf-ink);
+  --rng-thumb-ring: var(--pf-paper);
   width: 100%;
   accent-color: var(--pf-accent);
 }
@@ -924,7 +973,7 @@
   width: 42px;
   height: 25px;
   border-radius: 13px;
-  background: var(--pf-rule-strong);
+  background: var(--pf-control);
   position: relative;
   flex-shrink: 0;
   transition: background 0.2s;
@@ -935,13 +984,13 @@
   width: 19px;
   height: 19px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--pf-paper);
   top: 3px;
   inset-inline-start: 3px;
   transition: inset-inline-start 0.2s;
 }
 [aria-checked="true"] > .pf-switch {
-  background: var(--pf-accent);
+  background: var(--pf-ink);
 }
 [aria-checked="true"] > .pf-switch::after {
   inset-inline-start: 20px;
@@ -993,9 +1042,9 @@
   top: 0;
   left: 0;
   pointer-events: none;
-  background: #17130f;
-  color: #f3ead8;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--pf-ink);
+  color: var(--pf-paper);
+  border: 1px solid var(--pf-ink);
   font-size: 12px;
   line-height: 1.45;
   padding: 6px 10px;
@@ -1027,11 +1076,5 @@
   /* Room for a name, or the buttons go to the next line. */
   .pf-page:not(.pf-phone) .pf-id {
     flex-basis: 260px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pf-switch,
-  .pf-switch::after {
-    transition: none;
   }
 }

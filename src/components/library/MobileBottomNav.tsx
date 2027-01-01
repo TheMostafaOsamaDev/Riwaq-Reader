@@ -31,7 +31,7 @@ import {
 } from "../../hooks/useSlidingIndicator";
 import { EASE, MOTION, useReducedMotion } from "../../styles/motion";
 import { afterNextPaint } from "../../lib/afterNextPaint";
-import { ACCENT, Z_LOCAL } from "../../styles/tokens";
+import { withAlpha, Z_LOCAL } from "../../styles/tokens";
 import { profile } from "../../profile/profileStore";
 import { ProfilePicture } from "../profile/ProfilePicture";
 
@@ -130,16 +130,16 @@ export function NavFabButton({
         height: size,
         borderRadius: size / 2,
         border: ring ? `4px solid ${theme.bg}` : "none",
-        background: tone === "accent" ? ACCENT : theme.ink,
-        color: tone === "accent" ? "#fff" : theme.bg,
+        background: tone === "accent" ? theme.accent : theme.ink,
+        color: tone === "accent" ? theme.onAccent : theme.bg,
         cursor: ind.action === "none" ? "progress" : "pointer",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         boxShadow:
           tone === "accent"
-            ? "0 8px 20px rgba(201,100,66,0.38)"
-            : "0 3px 10px rgba(0,0,0,0.18)",
+            ? `0 8px 20px ${withAlpha(theme.accent, 0.38)}`
+            : `0 3px 10px ${theme.shadow}`,
         // Dimmed only while it genuinely can't be pressed. A tappable
         // control at 0.6 reads as disabled.
         opacity: ind.action === "none" ? 0.6 : 1,
@@ -335,7 +335,7 @@ function Marks({
           width: 9,
           height: 9,
           borderRadius: "50%",
-          background: "#c4573a",
+          background: theme.danger,
           boxShadow: `0 0 0 2px ${theme.bg}`,
         }}
       />
@@ -361,10 +361,11 @@ function NavGlyph({
   picture?: number;
 }) {
   const pictureSrc = profile.useSelect((s) => s.pictureSrc);
+  const pictureAt = profile.useSelect((s) => s.data.pictureAt);
   return (
     <span style={{ position: "relative", display: "inline-flex" }}>
       {k === "profile" && pictureSrc ? (
-        <ProfilePicture src={pictureSrc} size={picture} />
+        <ProfilePicture src={pictureSrc} at={pictureAt} size={picture} />
       ) : (
         <Icon name={NAV_ICON[k]} size={size} />
       )}
@@ -748,7 +749,7 @@ function SwitchNav(p: MobileBottomNavProps) {
               ? {
                   borderRadius: 22,
                   background: theme.ink,
-                  boxShadow: "0 1px 4px rgba(0,0,0,0.18)",
+                  boxShadow: `0 1px 4px ${theme.shadow}`,
                 }
               : {
                   borderRadius: 22,

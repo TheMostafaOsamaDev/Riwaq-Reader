@@ -6,7 +6,7 @@
 import { Icon } from "../components/Icon";
 import type { Tr } from "../i18n";
 import { useI18n } from "../i18n/useI18n";
-import { FONT_STACKS, type Theme } from "../styles/tokens";
+import { FONT_STACKS, type Theme, mixHex, withAlpha } from "../styles/tokens";
 import { useEffect, useRef } from "react";
 import {
   EDGE_MODEL_ID,
@@ -378,9 +378,7 @@ function VoiceRow({
   // text pair, so the swap reads in all four themes.
   const fg = selected ? theme.paper : theme.ink;
   const bg = selected ? theme.ink : theme.paper;
-  const soft = selected
-    ? `color-mix(in srgb, ${theme.paper} 72%, ${theme.ink})`
-    : theme.muted;
+  const soft = selected ? mixHex(theme.paper, theme.ink, 0.78) : theme.muted;
   const state = !selected
     ? null
     : tr(
@@ -496,9 +494,7 @@ function VoiceRow({
           display: "grid",
           placeItems: "center",
           border: `0.5px solid ${
-            selected
-              ? `color-mix(in srgb, ${theme.paper} 40%, transparent)`
-              : theme.ruleStrong
+            selected ? withAlpha(theme.paper, 0.4) : theme.ruleStrong
           }`,
           background: sampling ? fg : "transparent",
           color: sampling ? bg : fg,

@@ -9,7 +9,6 @@
 
 import { useI18n } from "../i18n/useI18n";
 import { dotFor, useDesktopUpdateSelect } from "../store/desktopUpdate";
-import { useReducedMotion } from "../styles/motion";
 import {
   FONT_SERIF_DISPLAY,
   FONT_STACKS,
@@ -28,12 +27,13 @@ import {
   Marker,
   NavRow,
   ROW,
-  SLIDE_MS,
+  FADE_MS,
   sidebarVars,
   useJustChanged,
 } from "./sidebar/parts";
 import { SIDEBAR_ROW_INSET, sidebarFrame } from "./sidebarFrame";
 import { SidebarUpdateCard } from "./update/SidebarUpdateCard";
+import { fieldBox } from "../styles/surfaces";
 
 interface Props {
   theme: Theme;
@@ -81,7 +81,6 @@ export function LibrarySidebar({
   onOpenShelves,
 }: Props) {
   const { tr, dir } = useI18n();
-  const calm = useReducedMotion();
   // A waiting update the user put off with Later (the desktop store; empty
   // on Android, which never feeds it). Selected, so a download's progress
   // ticks re-render the card, not the whole sidebar.
@@ -97,15 +96,14 @@ export function LibrarySidebar({
         : shelfActive
           ? 0
           : -1;
-  const slide = useJustChanged(String(at), SLIDE_MS + 40);
-  const swapped = useJustChanged(String(settingsActive), SLIDE_MS + 40);
+  const swapped = useJustChanged(String(settingsActive), FADE_MS + 40);
 
   return (
     <aside
-      className={calm ? "sb sb-calm" : "sb"}
+      className="sb"
       style={{
         ...sidebarFrame(theme),
-        ...sidebarVars(theme, themeKey),
+        ...sidebarVars(theme),
         fontFamily: FONT_STACKS.sans,
       }}
     >
@@ -142,13 +140,12 @@ export function LibrarySidebar({
         <button
           onClick={onOpenSearch}
           style={{
+            ...fieldBox(theme),
             display: "flex",
             alignItems: "center",
             gap: 9,
             width: "calc(100% - 8px)",
             margin: `0 ${SIDEBAR_ROW_INSET}px 12px`,
-            background: theme.bg,
-            border: `1px solid ${theme.rule}`,
             borderRadius: 11,
             padding: "9px 11px",
             cursor: "pointer",
@@ -160,7 +157,7 @@ export function LibrarySidebar({
           onMouseEnter={(e) =>
             (e.currentTarget.style.background = theme.chromeHover)
           }
-          onMouseLeave={(e) => (e.currentTarget.style.background = theme.bg)}
+          onMouseLeave={(e) => (e.currentTarget.style.background = theme.field)}
         >
           <Icon name="search" size={16} />
           <span style={{ flex: 1, fontSize: 13 }}>
@@ -193,17 +190,13 @@ export function LibrarySidebar({
       >
         <div
           key={settingsActive ? "settings" : "home"}
-          className={
-            swapped ? (settingsActive ? "sb-deeper" : "sb-higher") : undefined
-          }
+          className={swapped ? "sb-swap" : undefined}
         >
           {settingsActive ? (
             <SettingsNav />
           ) : (
             <nav className="sb-nav" aria-label={tr("sidebar.library")}>
-              {at >= 0 && (
-                <Marker spot={{ top: at * (ROW + GAP) }} slide={slide} />
-              )}
+              {at >= 0 && <Marker spot={{ top: at * (ROW + GAP) }} />}
               <NavRow
                 icon="grid"
                 label={tr("sidebar.library")}

@@ -187,7 +187,7 @@ export function SettingsPanel(props: Props) {
               name="chevronR"
               size={16}
               className="rtl-flip-x"
-              style={{ opacity: 0.5 }}
+              style={{ color: theme.muted }}
             />
           }
         />

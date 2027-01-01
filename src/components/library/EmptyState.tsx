@@ -24,7 +24,7 @@ export function EmptyState({
         margin: "64px auto",
         padding: 32,
         borderRadius: 14,
-        background: theme.chrome,
+        background: theme.raised,
         border: `0.5px solid ${theme.rule}`,
         textAlign: "center",
       }}

@@ -167,4 +167,6 @@ Books opened from outside the app (Open with, Share, drag and drop) go through
 | Changing a library filter is not a Back step | It isn't a place you went to. |
 | Book text, titles and site content are not translated | Only the app's own words are. |
 | Extensions are not sandboxed | They need real code. The app asks before adding a repository. |
+| On Linux the app draws its own title bar | The system's wears the desktop's colours and the app's icon. It is a real GTK bar (`title_bar.rs`), so the page's coordinates don't change. GTK takes one only before the window is shown, so `tauri.linux.conf.json` creates it hidden. Where the window manager would add a second bar, the system's is kept. |
+| On Linux files open in the desktop's own window | The dialog plugin's default is always GTK's. Its `xdg-portal` feature asks the desktop, and falls back to zenity. |
 | `.deb`, `.rpm` and Android don't use Tauri's updater | It doesn't support them. Android has [its own](./ANDROID.md#in-app-updates). |

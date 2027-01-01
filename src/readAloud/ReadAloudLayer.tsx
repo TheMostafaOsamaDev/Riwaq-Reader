@@ -22,7 +22,7 @@ import {
 import { readAloudPrefs } from "./prefs";
 import { type ReadAloudState, readAloud } from "./controller";
 import { Player } from "./Player";
-import type { Theme } from "../styles/tokens";
+import { withAlpha, type Theme } from "../styles/tokens";
 
 const SPOKEN_HIGHLIGHT = "riwaq-read-aloud";
 
@@ -226,9 +226,9 @@ function Thread({ s, theme }: { s: ReadAloudState; theme: Theme }) {
   const css = useMemo(() => {
     const sel = (i: number) => `[data-p-index="${i}"]`;
     const rules: string[] = [
-      `::highlight(${SPOKEN_HIGHLIGHT}) { background: color-mix(in srgb, ${theme.ink} 13%, transparent); }`,
+      `::highlight(${SPOKEN_HIGHLIGHT}) { background: ${withAlpha(theme.ink, 0.13)}; }`,
       `${sel(s.index)} { position: relative; }`,
-      `${sel(s.index)}::before { content: ""; position: absolute; inset-inline-start: calc(-1 * clamp(7px, 2vw, 16px)); top: 0.25em; bottom: 0.25em; width: 2px; border-radius: 2px; background: color-mix(in srgb, ${theme.ink} 14%, transparent); }`,
+      `${sel(s.index)}::before { content: ""; position: absolute; inset-inline-start: calc(-1 * clamp(7px, 2vw, 16px)); top: 0.25em; bottom: 0.25em; width: 2px; border-radius: 2px; background: ${withAlpha(theme.ink, 0.14)}; }`,
       `${sel(s.index)}::after { content: ""; position: absolute; inset-inline-start: calc(-1 * clamp(7px, 2vw, 16px)); top: 0.25em; bottom: 0.25em; width: 2px; border-radius: 2px; background: ${theme.ink}; transform: scaleY(var(--ra-progress, 0)); transform-origin: top; transition: transform 0.25s linear; }`,
     ];
     for (const [k, v] of Object.entries(s.ahead)) {
@@ -244,7 +244,7 @@ function Thread({ s, theme }: { s: ReadAloudState; theme: Theme }) {
               : "○";
       rules.push(
         `${sel(i)} { position: relative; }`,
-        `${sel(i)}::before { content: "${pip}"; position: absolute; inset-inline-start: calc(-1 * clamp(9px, 2.6vw, 20px)); top: 0.1em; font-size: 9px; line-height: 1.6; color: color-mix(in srgb, ${theme.ink} ${v === "ready" ? 55 : 35}%, transparent);${v === "preparing" ? " animation: riwaq-ra-spin 1.2s linear infinite;" : ""} }`,
+        `${sel(i)}::before { content: "${pip}"; position: absolute; inset-inline-start: calc(-1 * clamp(9px, 2.6vw, 20px)); top: 0.1em; font-size: 9px; line-height: 1.6; color: ${v === "ready" ? theme.muted : theme.disabled};${v === "preparing" ? " animation: riwaq-ra-spin 1.2s linear infinite;" : ""} }`,
       );
     }
     rules.push(

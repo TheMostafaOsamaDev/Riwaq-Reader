@@ -27,17 +27,24 @@
 // edge rather than sweeping across the reader under RTL.
 //
 // The sheet fills its positioning parent (`position: absolute; inset: 0`), so
-// mount it inside the reader's *content* region. Both readers now float their
-// chrome bars over that region rather than stacking them above it, so an
-// overlay panel takes `chromeInset` to stay clear of them — the bars sit at a
-// higher z-index and would otherwise cover the panel's own header. The bars
-// being above the scrim is deliberate: their toggle buttons stay clickable and
-// undimmed while a panel is open.
+// mount it inside the reader's *content* region, which runs the full height of
+// the window under the reader's floating bars. The panel takes that full height
+// and the bars stop beside it (reader/chrome/panelFrame.ts), so nothing shows
+// above or below it. Three layers, all in the reader's own stacking context:
+// the scrim over the page, the bars over the scrim — lit, their toggle buttons
+// still clickable — and the panel over the bars, for a window too narrow to
+// hold them side by side.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useI18n } from "../i18n/useI18n";
 import { EASE, MOTION, useReducedMotion } from "../styles/motion";
-import { Z, Z_LOCAL } from "../styles/tokens";
+import { Z } from "../styles/tokens";
 
 interface Props {
   open: boolean;
@@ -55,17 +62,13 @@ interface Props {
   dock?: boolean;
   /** Accessible name for the dialog surface. */
   label?: string;
-  /** Base stacking level from `Z`; the panel sits one above the scrim inside
-   *  this component's own context. Defaults to `Z.floating`. */
-  zIndex?: number;
-  /** Room to leave at the top/bottom of an OVERLAY panel, for a reader whose
-   *  chrome bars float over the content region rather than sitting above it.
-   *  Without it the panel spans the full height and its own header — the close
-   *  button included — ends up underneath the top bar, which is stacked above
-   *  it. Ignored while docked: a docked panel is meant to run the full height,
-   *  and the bars stop short of it instead (see focusChrome's `dockInset`). */
-  chromeInset?: { top?: number | string; bottom?: number | string };
 }
+
+/** The panel reaches the top of the window, notch and all on a tablet: its
+ *  header (PanelShell) pads itself by this. */
+const SHEET_TOP = {
+  "--sheet-top": "env(safe-area-inset-top, 0px)",
+} as CSSProperties;
 
 export function SideSheet({
   open,
@@ -76,8 +79,6 @@ export function SideSheet({
   dim = true,
   dock = false,
   label,
-  zIndex = Z.floating,
-  chromeInset,
 }: Props) {
   const { dir } = useI18n();
   const reduced = useReducedMotion();
@@ -209,6 +210,7 @@ export function SideSheet({
         aria-label={label}
         tabIndex={-1}
         style={{
+          ...SHEET_TOP,
           display: "flex",
           flexShrink: 0,
           minHeight: 0,
@@ -234,9 +236,10 @@ export function SideSheet({
       style={{
         position: "absolute",
         inset: 0,
-        zIndex,
-        // Don't swallow clicks meant for the reader while off-screen / exiting.
-        pointerEvents: shown ? "auto" : "none",
+        // No z-index: the bars belong between the two layers inside. And no
+        // clicks of its own, which would be the bars' to take; nor do the
+        // layers take any while off-screen / exiting.
+        pointerEvents: "none",
       }}
     >
       {dim && (
@@ -245,7 +248,9 @@ export function SideSheet({
           style={{
             position: "absolute",
             inset: 0,
-            background: "rgba(0,0,0,0.42)",
+            zIndex: Z.floating,
+            pointerEvents: shown ? "auto" : "none",
+            background: "var(--scrim)",
             opacity: shown ? 1 : 0,
             transition: fadeTransition,
             cursor: "pointer",
@@ -259,15 +264,16 @@ export function SideSheet({
         aria-label={label}
         tabIndex={-1}
         style={{
+          ...SHEET_TOP,
           position: "absolute",
-          top: chromeInset?.top ?? 0,
-          bottom: chromeInset?.bottom ?? 0,
+          insetBlock: 0,
           ...anchor,
           ...(width != null ? { width } : null),
           maxWidth: "100%",
           display: "flex",
           outline: "none",
-          zIndex: Z_LOCAL.base,
+          zIndex: Z.sidePanel,
+          pointerEvents: shown ? "auto" : "none",
           transform: shown ? "translateX(0)" : offscreen,
           transition: slideTransition,
           // Hint the compositor so the slide stays smooth under reader load.

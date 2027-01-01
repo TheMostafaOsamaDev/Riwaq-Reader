@@ -8,7 +8,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { StylePicker } from "./StylePicker";
 import { HERO_STYLES } from "./library/heroModel";
-import { ACCENT, type Theme } from "../styles/tokens";
+import type { Theme } from "../styles/tokens";
 import type { HeroStyle } from "../types/reader";
 
 export function HeroStyleField({
@@ -177,7 +177,7 @@ function Preview({ style, theme }: { style: HeroStyle; theme: Theme }) {
                 top: 36,
                 width: 5,
                 height: 14,
-                background: ACCENT,
+                background: theme.accent,
                 clipPath: "polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%)",
               }}
             />
@@ -205,7 +205,7 @@ function Preview({ style, theme }: { style: HeroStyle; theme: Theme }) {
                       flex: 1,
                       height: i === 5 ? 10 : 6,
                       background:
-                        i < 5 ? ink : i === 5 ? ACCENT : theme.ruleStrong,
+                        i < 5 ? ink : i === 5 ? theme.accent : theme.ruleStrong,
                     }}
                   />
                 ))}

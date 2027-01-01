@@ -33,13 +33,21 @@ export function Overlay({
 }: OverlayProps) {
   const ref = useRef<HTMLDivElement>(null);
   usePop(ref, "dialog");
+  // A drag that starts in the dialog and ends outside it can be reported as a
+  // click on the backdrop. It isn't one.
+  const pressedInside = useRef(false);
   return (
     <div
       {...rest}
       ref={ref}
       data-scrim
+      onPointerDownCapture={(e) => {
+        pressedInside.current = e.target !== e.currentTarget;
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onScrimClick?.();
+        const dragged = pressedInside.current;
+        pressedInside.current = false;
+        if (e.target === e.currentTarget && !dragged) onScrimClick?.();
       }}
       style={{
         position: "fixed",
@@ -48,7 +56,7 @@ export function Overlay({
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: "rgba(0,0,0,0.42)",
+        background: "var(--scrim)",
         fontFamily: FONT_STACKS.sans,
         ...style,
       }}

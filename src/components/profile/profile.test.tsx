@@ -134,7 +134,6 @@ describe("the page", () => {
         <I18nProvider locale={locale}>
           <Page
             theme={THEMES.sepia}
-            themeKey="sepia"
             layout={layout}
             books={books}
             covers={{}}

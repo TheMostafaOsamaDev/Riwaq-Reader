@@ -16,6 +16,7 @@ import {
   type Ref,
 } from "react";
 import { Icon, type IconProps } from "../components/Icon";
+import { SearchBox } from "../components/SearchBox";
 import type { EpubChapter } from "../epub/types";
 import {
   FONT_SERIF_DISPLAY,
@@ -793,11 +794,10 @@ const ChapterRow = memo(function ChapterRow({
           fontFamily: FONT_STACKS.sans,
           fontSize: 10.5,
           fontWeight: 600,
-          color: active ? theme.ink : theme.muted,
+          color: active ? theme.accentText : theme.muted,
           minWidth: 36,
           letterSpacing: "0.04em",
           fontVariantNumeric: "tabular-nums",
-          opacity: read ? 0.55 : 1,
         }}
       >
         {String(chapter.order + 1).padStart(2, "0")}
@@ -815,12 +815,19 @@ const ChapterRow = memo(function ChapterRow({
       >
         {chapter.title}
       </span>
+      {read && !active && (
+        <Icon
+          name="check"
+          size={13}
+          style={{ color: theme.muted, flexShrink: 0, alignSelf: "center" }}
+        />
+      )}
       {active && (
         <span
           style={{
             fontFamily: FONT_STACKS.sans,
             fontSize: 9,
-            color: theme.muted,
+            color: theme.accentText,
             fontWeight: 600,
             letterSpacing: isAr ? "normal" : "0.06em",
             textTransform: isAr ? "none" : "uppercase",
@@ -859,88 +866,31 @@ function SearchBar({
         borderBottom: `0.5px solid ${theme.rule}`,
       }}
     >
-      <div
-        style={{
-          position: "relative",
-          display: "flex",
-          alignItems: "center",
-          background: theme.hover,
-          border: `0.5px solid ${theme.rule}`,
-          borderRadius: 8,
+      <SearchBox
+        theme={theme}
+        value={query}
+        onChange={onChange}
+        label={tr("toc.searchChapters")}
+        clearLabel={tr("toc.clearSearch")}
+        // Follow the UI locale, NOT dir="auto". `auto` derives direction
+        // from the value's first strong character, and a search field is
+        // empty most of the time — so it fell back to LTR and put the
+        // caret and the (translated, Arabic) placeholder on the wrong side
+        // of an Arabic UI, then flipped mid-typing. Bidi still lays out a
+        // Latin query correctly inside an RTL field.
+        dir={dir}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            onChange("");
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            onSubmit();
+          }
         }}
-      >
-        <span
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: 32,
-            height: 32,
-            color: theme.muted,
-            flexShrink: 0,
-          }}
-        >
-          <Icon name="search" size={14} />
-        </span>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              e.preventDefault();
-              onChange("");
-            } else if (e.key === "Enter") {
-              e.preventDefault();
-              onSubmit();
-            }
-          }}
-          placeholder={tr("toc.searchChapters")}
-          // Follow the UI locale, NOT dir="auto". `auto` derives direction
-          // from the value's first strong character, and a search field is
-          // empty most of the time — so it fell back to LTR and put the
-          // caret and the (translated, Arabic) placeholder on the wrong side
-          // of an Arabic UI, then flipped mid-typing. Bidi still lays out a
-          // Latin query correctly inside an RTL field.
-          dir={dir}
-          aria-label={tr("toc.searchChapters")}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            border: "none",
-            outline: "none",
-            background: "transparent",
-            color: theme.ink,
-            fontFamily: FONT_STACKS.sans,
-            fontSize: 13,
-            paddingBlock: 8,
-            paddingInlineStart: 0,
-            paddingInlineEnd: 8,
-            WebkitAppearance: "none",
-          }}
-        />
-        {query.length > 0 && (
-          <button
-            onClick={() => onChange("")}
-            aria-label={tr("toc.clearSearch")}
-            title={tr("toc.clearSearch")}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: 32,
-              height: 32,
-              border: "none",
-              background: "transparent",
-              color: theme.muted,
-              cursor: "pointer",
-              flexShrink: 0,
-            }}
-          >
-            <Icon name="close" size={14} />
-          </button>
-        )}
-      </div>
+        style={{ gap: 9, padding: "0 9px", borderRadius: 8 }}
+        inputStyle={{ fontFamily: FONT_STACKS.sans, padding: "8px 0" }}
+      />
     </div>
   );
 }

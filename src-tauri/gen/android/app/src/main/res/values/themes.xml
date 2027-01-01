@@ -27,4 +27,5 @@
     <style name="Theme.Riwaq.Splash.Light" parent="Theme.Riwaq" />
     <style name="Theme.Riwaq.Splash.Dark" parent="Theme.Riwaq" />
     <style name="Theme.Riwaq.Splash.Oled" parent="Theme.Riwaq" />
+    <style name="Theme.Riwaq.Splash.Contrast" parent="Theme.Riwaq" />
 </resources>

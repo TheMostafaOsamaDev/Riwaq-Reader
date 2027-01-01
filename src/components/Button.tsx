@@ -206,21 +206,23 @@ function variantStyle(
         background: theme.ink,
         color: theme.bg,
         border: "none",
-        // Inset overlay lifts the dark surface a touch on hover without
-        // needing a per-theme palette of shades.
-        boxShadow: hover ? "inset 0 0 0 9999px rgba(255,255,255,0.10)" : "none",
+        // A little of the page through the ink on hover: lighter on a pale
+        // theme, darker on a dark one, so it shows on both.
+        boxShadow: hover
+          ? `inset 0 0 0 9999px ${withAlpha(theme.bg, 0.14)}`
+          : "none",
       };
     case "secondary":
       return {
         background: hover ? theme.chromeHover : theme.chrome,
         color: theme.ink,
-        border: `0.5px solid ${theme.rule}`,
+        border: `0.5px solid ${theme.ruleStrong}`,
       };
     case "outline":
       return {
         background: hover ? theme.hover : "transparent",
         color: theme.ink,
-        border: `0.5px solid ${theme.rule}`,
+        border: `0.5px solid ${theme.ruleStrong}`,
       };
     case "ghost":
       return {

@@ -38,7 +38,7 @@ moves the sidebar, flips the icons and translates every label.
 | Bars | On the phone, six styles for the bar under your book and six for the home screen's tabs, from a full labelled bar to two corner buttons. Settings ▸ Appearance. |
 | Updates | Riwaq tells you what changed and installs it: in the app on Windows, macOS, the Linux AppImage and Android. |
 | Type | 16 bundled faces across Naskh, modern sans, Kufi and display. Size, line height, letter spacing, paragraph spacing, width, alignment, hyphenation. |
-| Themes | Light, Sepia, Dark, and a true black for OLED. Or follow the system. |
+| Themes | Light, Sepia, Dark, a true black for OLED, and High Contrast. Or follow the system. |
 | Focus mode | Everything but the page goes, including Android's system bars. On desktop your progress stays as a thin rail along the top. Double tap, or tap the lock, to come back. |
 | Highlight | Eight colours, notes, and a sidebar that collects every one with the chapter it came from. |
 | Store | Browse Arabic and English web novel sites inside the app, filtered by language. Read online, add to the library, download a range of chapters, or bake the lot into one EPUB. |

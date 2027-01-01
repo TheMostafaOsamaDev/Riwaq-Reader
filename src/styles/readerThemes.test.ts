@@ -30,7 +30,7 @@ describe("reader theme catalogue", () => {
     for (const cat of READER_CATEGORY_ORDER) {
       const def = READER_THEMES[cat];
       for (const id of def.order) {
-        const { theme } = def.themes[id];
+        const theme = def.themes[id];
         for (const f of THEME_FIELDS) {
           expect(typeof theme[f], `${cat}/${id}.${f}`).toBe("string");
           expect((theme[f] as string).length).toBeGreaterThan(0);
@@ -62,13 +62,13 @@ describe("resolveReaderTheme", () => {
       theme: "dracula",
     });
     expect(themeKey).toBe<ThemeKey>("dark");
-    expect(theme.paper).toBe(READER_THEMES.dark.themes.dracula.theme.paper);
+    expect(theme.paper).toBe(READER_THEMES.dark.themes.dracula.paper);
   });
 
   it("falls back to the category default for an unknown theme id", () => {
     const { theme } = resolveReaderTheme({ category: "sepia", theme: "nope" });
     const def = READER_THEMES.sepia;
-    expect(theme.paper).toBe(def.themes[def.default].theme.paper);
+    expect(theme.paper).toBe(def.themes[def.default].paper);
   });
 
   it("falls back to dark for an unknown category, never throwing", () => {

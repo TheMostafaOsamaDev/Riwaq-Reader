@@ -1,5 +1,5 @@
 // Bridge from the frontend to the Android-side DownloadNotifier class.
-// Two commands:
+// Three commands:
 //
 //   update_download_notification — set / update the running download
 //     notification. Calls into Kotlin via JNI on Android. No-op on
@@ -7,15 +7,50 @@
 //     command on non-Android anyway, so the no-op is just a safety
 //     net).
 //
+//   notification_icon — the icon a desktop notification should carry.
+//
 //   consume_launch_intent — drain the launch-intent extra stashed by
 //     MainActivity. Returns Some("queue") or None. Used by the
 //     frontend's useLaunchIntent hook on mount.
 //
-// Both commands are infallible from the frontend's perspective in the
+// The commands are infallible from the frontend's perspective in the
 // sense that they always return a Result; the frontend can log a
 // warning and continue.
 
 use tauri::AppHandle;
+
+/// The icon to name in a desktop notification, or None to leave it to the OS.
+///
+/// Linux only: macOS and Windows take it from the installed app. Left alone,
+/// the notification plugin guesses an icon called after the executable, which
+/// no install of ours puts in the icon theme, so the desktop showed a question
+/// mark. A file works everywhere, whatever the package, so the app writes its
+/// own once. Flatpak is the exception: the desktop can't see the sandbox's
+/// files, but it does have our icon, under the app's id.
+#[tauri::command]
+pub fn notification_icon(app: AppHandle) -> Option<String> {
+    #[cfg(target_os = "linux")]
+    {
+        use tauri::Manager;
+        if let Ok(id) = std::env::var("FLATPAK_ID") {
+            return Some(id);
+        }
+        const ICON: &[u8] = include_bytes!("../icons/128x128.png");
+        let dir = app.path().app_cache_dir().ok()?;
+        let file = dir.join("notification-icon.png");
+        // Compared, so a new app icon replaces the old file.
+        if std::fs::read(&file).ok().as_deref() != Some(ICON) {
+            std::fs::create_dir_all(&dir).ok()?;
+            std::fs::write(&file, ICON).ok()?;
+        }
+        file.to_str().map(str::to_owned)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = app;
+        None
+    }
+}
 
 #[cfg(target_os = "android")]
 use jni::objects::{JObject, JValue};

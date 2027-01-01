@@ -67,7 +67,7 @@ export function glassPill(theme: Theme, fill?: string): GlassBar {
       background: fill ?? theme.chromeGlass,
       "--riwaq-chrome-opaque": theme.chrome,
       border: `0.5px solid ${theme.ruleStrong}`,
-      boxShadow: "0 8px 22px rgba(0,0,0,0.14)",
+      boxShadow: `0 8px 22px ${theme.shadow}`,
     },
   };
 }

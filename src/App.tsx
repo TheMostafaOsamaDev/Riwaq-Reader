@@ -3,6 +3,7 @@ import {
   lazy,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -96,11 +97,14 @@ import {
 import { createPositionSaver } from "./store/positionSaver";
 import { MOTION, setReduceMotionOverride } from "./styles/motion";
 import { installOverlayScrollbar } from "./styles/overlayScrollbar";
-import type { HighlightColor } from "./styles/tokens";
+import { alertBox } from "./styles/surfaces";
+import type { HighlightColor, Theme } from "./styles/tokens";
 import {
   FONT_READING_SANS,
   FONT_STACKS,
   THEMES,
+  themeFamily,
+  themeScope,
   UI_FONT_ADJUST,
   UI_FONT_STACKS,
   Z,
@@ -300,7 +304,7 @@ function App() {
   // here while it's on screen, and clears it on close. Used by the status-bar
   // effect so a black-paged stream reader gets a black notch strip too.
   const [streamBar, setStreamBar] = useState<{
-    bg: string;
+    theme: Theme;
     darkIcons: boolean;
   } | null>(null);
   const lightbox = useLightbox();
@@ -415,8 +419,9 @@ function App() {
   // (and the theme-aware brand mark) re-themes live.
   const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
   const themePref = t.theme;
-  const themeKey = resolveTheme(themePref, prefersDark);
-  const theme = THEMES[themeKey];
+  const appThemeKey = resolveTheme(themePref, prefersDark);
+  const theme = THEMES[appThemeKey];
+  const themeKey = themeFamily(appThemeKey);
 
   // ── reader theme (per book, independent of the app appearance above) ──
   // Each open book carries its own reader theme in BookState. Absent (a book
@@ -429,7 +434,7 @@ function App() {
   const readerThemeSel: ReaderThemeSelection =
     loaded?.state.readerTheme ??
     loadedFixed?.state.readerTheme ??
-    defaultReaderThemeFor(themeKey);
+    defaultReaderThemeFor(appThemeKey);
   // A PDF or DOCX page takes the four main themes only (see SettingsPanel), so
   // one saved with a named theme, or read as flowing text with one, shows its
   // category's own.
@@ -467,8 +472,16 @@ function App() {
   // active and reports its own resolved theme up via `streamBar`.
   // `darkIcons`: pale themes (light/sepia) need dark glyphs, dark ones light.
   const readerForeground = base.screen === "reader";
+  // The theme of whatever is in front. A PDF or DOCX reader's bars and panels
+  // wear the app's, so there it is the app's too. Everything that opens over
+  // the current screen takes this one.
+  const frontTheme = streaming
+    ? (streamBar?.theme ?? theme)
+    : readerForeground && !(loadedFixed && !loaded)
+      ? readerTheme
+      : theme;
   const barBg = streaming
-    ? (streamBar?.bg ?? theme.bg)
+    ? (streamBar?.theme.bg ?? theme.bg)
     : readerForeground
       ? readerTheme.bg
       : theme.bg;
@@ -507,19 +520,17 @@ function App() {
     // a reader is in front that must be the PAGE colour — otherwise a black
     // OLED page sits under a pale notch strip. Off a reader, barBg === app bg.
     document.body.style.background = barBg;
-    document.body.style.color = theme.ink;
-    // Publish the theme-aware values that plain CSS needs (it can't read the
-    // inline `theme` object). global.css consumes these for `::placeholder`
-    // and the overlay scrollbar so every input/scroll area themes in lock-step
-    // instead of relying on browser defaults (which render the placeholder as
-    // a bright tint of `ink` in dark mode — like pre-filled text).
-    //
-    // The bar takes `muted` rather than `ruleStrong`: it's a solid value, so
-    // the overlay's own opacity is free to carry the translucency (an
-    // alpha-baked colour can only ever get more opaque, never less).
+    // What plain CSS needs from the theme in front: the text, a placeholder,
+    // the caret, selected text, the focus ring, the scrollbar and whether the
+    // browser's own parts are light or dark. On <html>, so the scrollbar and
+    // whatever is portalled to <body> have it too; a screen with a theme of
+    // its own repeats it on its root (see `themeScope`).
     const root = document.documentElement.style;
-    root.setProperty("--ph", theme.muted);
-    root.setProperty("--sb-thumb", theme.muted);
+    for (const [k, v] of Object.entries(themeScope(frontTheme))) {
+      if (k.startsWith("--")) root.setProperty(k, String(v));
+    }
+    root.colorScheme = String(themeScope(frontTheme).colorScheme);
+    document.body.style.color = frontTheme.ink;
     const meta = document.querySelector<HTMLMetaElement>(
       'meta[name="theme-color"]',
     );
@@ -552,8 +563,19 @@ function App() {
       void getCurrentWindow()
         .setBackgroundColor(barBg)
         .catch(() => {});
+      // Linux: the app draws its own title bar, in the same colour.
+      void invoke("style_title_bar", {
+        look: {
+          background: barBg,
+          ink: frontTheme.ink,
+          minimize: tr("window.minimize"),
+          maximize: tr("window.maximize"),
+          restore: tr("window.restore"),
+          close: tr("common.close"),
+        },
+      }).catch(() => {});
     }
-  }, [theme.bg, theme.ink, theme.muted, barBg, barDarkIcons, dropCapable]);
+  }, [theme.bg, frontTheme, barBg, barDarkIcons, dropCapable, tr]);
 
   // Overlay scrollbars for every scroll area in the app: a slim, translucent
   // bar that floats over the content while scrolling and fades once it stops.
@@ -583,7 +605,7 @@ function App() {
   // App-level reduce-motion override ("auto" = follow the OS). Composes on
   // top of the OS preference inside useReducedMotion via a tiny pub-sub, so
   // every call site (AnimatedSwap, panels, readers) picks it up.
-  useEffect(() => {
+  useLayoutEffect(() => {
     setReduceMotionOverride(t.reduceMotion);
   }, [t.reduceMotion]);
 
@@ -1417,11 +1439,9 @@ function App() {
               transform: "translateX(-50%)",
               zIndex: Z.hint,
               padding: "10px 16px",
-              background: "rgba(180,60,60,0.12)",
-              border: "0.5px solid rgba(180,60,60,0.4)",
+              ...alertBox(theme),
               borderRadius: 8,
               fontSize: 12,
-              color: theme.ink,
               fontFamily: FONT_STACKS.sans,
             }}
           >
@@ -1678,22 +1698,25 @@ function App() {
         {/* Mounted at the app root so a docx import keeps showing across the
             Library → Reader transition (e.g. user clicks "Continue in
             background" then opens an existing book while the import finishes). */}
-        <ImportProgress theme={theme} />
+        <ImportProgress theme={frontTheme} />
         {/* Asked before the first Edge voice, over the reader or Settings. */}
-        <EdgeConsentDialog theme={theme} />
+        <EdgeConsentDialog theme={frontTheme} />
         {/* Status for a book opened from outside (Open with, share, drop),
             on whatever screen is up — the import runs in the background. */}
         <BackgroundImportNotice onOpenBook={(id) => void openBook(id)} />
         {/* Every passing message, from any screen (store/notices.ts). In a
             book it wears the book's theme, which can differ from the app's. */}
         <NoticeHost
-          theme={readerForeground ? readerTheme : theme}
+          theme={frontTheme}
           layout={isMobile ? "mobile" : "desktop"}
         />
         {/* Adding books on the phone. Here rather than in the library, so the
             run's sheet outlives it. */}
         {isMobile && (
-          <ImportSheet theme={theme} onOpenBook={(id) => void openBook(id)} />
+          <ImportSheet
+            theme={frontTheme}
+            onOpenBook={(id) => void openBook(id)}
+          />
         )}
         {/* Image lightbox — opens when a chapter image is tapped, anywhere. */}
         <Lightbox
@@ -1703,7 +1726,7 @@ function App() {
         />
         {/* Drag-and-drop overlay — last, so it layers above the reader, the
             library, and any open dialog while a drag is in progress. */}
-        <DropOverlay state={dropState} theme={theme} />
+        <DropOverlay state={dropState} theme={frontTheme} />
       </div>
     </I18nProvider>
   );

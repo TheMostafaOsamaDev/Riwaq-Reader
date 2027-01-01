@@ -54,8 +54,17 @@
       "minimumSystemVersion": "11.0"
     },
     "linux": {
-      "deb": { "desktopTemplate": "linux/riwaq.desktop" },
-      "rpm": { "desktopTemplate": "linux/riwaq.desktop" }
+      "deb": {
+        "desktopTemplate": "linux/riwaq.desktop",
+        "files": { "/usr/share/icons/hicolor/scalable/apps/Riwaq.svg": "linux/riwaq.svg" }
+      },
+      "rpm": {
+        "desktopTemplate": "linux/riwaq.desktop",
+        "files": { "/usr/share/icons/hicolor/scalable/apps/Riwaq.svg": "linux/riwaq.svg" }
+      },
+      "appimage": {
+        "files": { "/usr/share/icons/hicolor/scalable/apps/Riwaq.svg": "linux/riwaq.svg" }
+      }
     },
     "fileAssociations": [
       {

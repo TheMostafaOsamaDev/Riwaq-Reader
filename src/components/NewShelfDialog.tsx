@@ -3,9 +3,10 @@
 // own branch.)
 
 import { useEffect, useRef, useState } from "react";
-import { type Theme, Z } from "../styles/tokens";
+import { type Theme, Z, onCard } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
 import { Dialog } from "./Dialog";
+import { FIELD_CLASS, fieldBox } from "../styles/surfaces";
 
 interface Props {
   theme: Theme;
@@ -21,7 +22,7 @@ interface Props {
 }
 
 export function NewShelfDialog({
-  theme,
+  theme: page,
   existing,
   initialName,
   title,
@@ -30,6 +31,7 @@ export function NewShelfDialog({
   onCreate,
   onClose,
 }: Props) {
+  const theme = onCard(page);
   const { tr } = useI18n();
   const [name, setName] = useState(initialName ?? "");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -76,12 +78,12 @@ export function NewShelfDialog({
           if (e.key === "Enter") create();
         }}
         placeholder={tr("shelves.namePlaceholder")}
+        aria-invalid={dupe || undefined}
+        className={FIELD_CLASS}
         style={{
+          ...fieldBox(theme, dupe),
           width: "100%",
           boxSizing: "border-box",
-          border: `1px solid ${dupe ? "#c0503a" : theme.rule}`,
-          background: theme.bg,
-          color: theme.ink,
           borderRadius: 10,
           padding: "11px 13px",
           font: "inherit",
@@ -94,7 +96,7 @@ export function NewShelfDialog({
           minHeight: 16,
           marginTop: 6,
           fontSize: 11.5,
-          color: "#c0503a",
+          color: theme.danger,
         }}
       >
         {dupe ? tr("shelves.duplicateName") : ""}
@@ -110,7 +112,7 @@ export function NewShelfDialog({
         <button
           onClick={onClose}
           style={{
-            border: `1px solid ${theme.rule}`,
+            border: `1px solid ${theme.ruleStrong}`,
             background: "transparent",
             color: theme.ink,
             borderRadius: 10,

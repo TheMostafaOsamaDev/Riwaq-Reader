@@ -14,9 +14,10 @@ import {
 import { useSliderGesture } from "../../hooks/useSliderGesture";
 import { formatNum } from "../../i18n";
 import { useI18n } from "../../i18n/useI18n";
-import { ACCENT, type Theme } from "../../styles/tokens";
+import type { Theme } from "../../styles/tokens";
 import { Icon } from "../Icon";
 import { gotStretches, type Plan, positionOf, snapToVolume } from "./plan";
+import { FIELD_CLASS, fieldBox } from "../../styles/surfaces";
 
 /** Diameter of the thumb, from the `input[type="range"]` rule in global.css. */
 const THUMB = 22;
@@ -126,12 +127,13 @@ function EndField({
         {label}
       </label>
       <div
+        className={FIELD_CLASS}
         style={{
+          ...fieldBox(theme),
           display: "flex",
           alignItems: "center",
           height: 44,
           margin: "4px 0 3px",
-          border: `1px solid ${theme.rule}`,
           borderRadius: 11,
           overflow: "hidden",
         }}
@@ -307,7 +309,7 @@ function RangeSlider({ theme, plan, from, to, onChange }: Props) {
               ...bar,
               insetInlineStart: `${pct(from)}%`,
               width: `${pct(to) - pct(from)}%`,
-              background: ACCENT,
+              background: theme.accent,
             }}
           />
           {stretches.map((s) => (

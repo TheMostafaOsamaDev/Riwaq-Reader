@@ -63,13 +63,16 @@ it("going back lifts the leaving page off the one underneath", () => {
   );
 });
 
-it("main pages swell, and less on the desktop", () => {
+it("main pages swell on the phone, and only fade in on the desktop", () => {
   show("library", "library", "none");
   show("store", "store", "push");
   expect(slot("store").style.transform).toBe("scale(0.94)");
   act(() => vi.advanceTimersByTime(1000));
   show("library", "library", "push", "desktop");
-  expect(slot("library").style.transform).toBe("scale(0.985)");
+  expect(slot("library").style.transform).toBe("");
+  expect(slot("library").style.opacity).toBe("0");
+  // The old one stays whole beneath it, so the window never shows through.
+  expect(slot("store").style.opacity).toBe("");
 });
 
 it("lands at rest with only the new page, frames or no frames", () => {

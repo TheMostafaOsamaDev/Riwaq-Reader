@@ -109,10 +109,10 @@ object DownloadNotifier {
         val builder = NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(body)
-            // Re-use the launcher icon as the small icon. The mipmap
-            // `ic_launcher` is what every Tauri 2 Android app ships
-            // with; replace later with a dedicated monochrome icon.
-            .setSmallIcon(R.mipmap.ic_launcher)
+            // Android keeps only the shape of a small icon and fills it with
+            // one colour, so this is the white phoenix: the launcher icon
+            // came out as a plain block.
+            .setSmallIcon(R.drawable.ic_stat_riwaq)
             // Full-colour app icon on the right; the small icon above is
             // force-monochromed by Android, so this is what makes the
             // notification recognisably Riwaq.

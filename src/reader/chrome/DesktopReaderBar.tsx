@@ -24,7 +24,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { Icon } from "../../components/Icon";
-import type { Theme } from "../../styles/tokens";
+import { type Theme, Z } from "../../styles/tokens";
 import type { ReaderBarStyle } from "../../types/reader";
 import { glassBar, glassPill } from "./glass";
 import { ReaderIconButton } from "./ReaderIconButton";
@@ -49,6 +49,8 @@ export interface DesktopReaderBarProps {
   outer: CSSProperties;
   /** What slides inside it in focus mode (focus.slide), or null. */
   inner: CSSProperties | null;
+  /** A side panel dims the page (focus.pageDimmed). */
+  pageDimmed?: boolean;
   /** The reader's ReaderProgressBar, as the classic bar has always shown it. */
   slider: ReactNode;
   /** The same, `size="large"`, for the slider-first bar. */
@@ -66,7 +68,7 @@ const FLOATING: ReadonlySet<ReaderBarStyle> = new Set([
 ]);
 
 export function DesktopReaderBar(props: DesktopReaderBarProps) {
-  const { theme, style, outer, inner } = props;
+  const { theme, style, outer, inner, pageDimmed } = props;
   const floating = FLOATING.has(style);
   const glass = glassBar(theme, "bottom");
   return (
@@ -75,7 +77,22 @@ export function DesktopReaderBar(props: DesktopReaderBarProps) {
       data-focus-edge="bottom"
       // A floating style's window spans the whole edge but shows only a few
       // controls; the rest of it must not swallow clicks meant for the text.
-      style={floating ? { ...outer, pointerEvents: "none" } : outer}
+      style={
+        floating
+          ? {
+              ...outer,
+              pointerEvents: "none",
+              // No bar here to stand beside a panel, only controls on the
+              // page: they dim with it and stay put. Lit, the status line's
+              // fade was a bright strip across a dark page.
+              ...(pageDimmed && {
+                insetInlineStart: 0,
+                insetInlineEnd: 0,
+                zIndex: Z.readerChrome,
+              }),
+            }
+          : outer
+      }
     >
       <div
         className={floating ? undefined : glass.className}

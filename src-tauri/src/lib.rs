@@ -6,6 +6,7 @@ mod legacy_identity;
 mod notify;
 mod opened;
 mod sources;
+mod title_bar;
 mod tts;
 mod update_leftovers;
 mod updates;
@@ -119,8 +120,10 @@ pub fn run() {
             sources::source_render_and_extract,
             sources::source_session_fetch,
             notify::update_download_notification,
+            notify::notification_icon,
             notify::set_status_bar_style,
             notify::set_immersive_mode,
+            title_bar::style_title_bar,
             notify::consume_launch_intent,
             notify::consume_open_uri,
             notify::start_task_service,
@@ -190,6 +193,16 @@ pub fn run() {
                         }
                     }
                 });
+            }
+
+            // Linux creates the window hidden (tauri.linux.conf.json): GTK
+            // takes a title bar only before the window is first drawn.
+            #[cfg(target_os = "linux")]
+            if let Some(window) = app.get_webview_window("main") {
+                if let Err(e) = title_bar::install(&window) {
+                    eprintln!("[title bar] keeping the system's: {e}");
+                }
+                window.show()?;
             }
 
             // Mouse or trackpad, for the reader's wheel smoothing.

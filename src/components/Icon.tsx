@@ -144,7 +144,9 @@ export function Icon({
       viewBox="0 0 24 24"
       fill={fill}
       stroke="currentColor"
-      strokeWidth={stroke}
+      // Three dots are nothing but their stroke: at the usual width each is
+      // about a pixel, and fades to a pale grey whatever its colour.
+      strokeWidth={name === "more" ? stroke * 1.8 : stroke}
       strokeLinecap="round"
       strokeLinejoin="round"
       style={style}

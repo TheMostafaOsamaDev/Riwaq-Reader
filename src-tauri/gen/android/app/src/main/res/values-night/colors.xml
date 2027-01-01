@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Startup window / splash background when the OS is in dark mode.
-         Matches the `dark` theme's `bg` in src/styles/tokens.ts.
+         Matches the `dark` theme's `bg` in src/styles/palettes.ts.
 
          The reading theme is the app's own setting and does NOT follow OS
          DayNight — MainActivity overrides the window and webview colours at

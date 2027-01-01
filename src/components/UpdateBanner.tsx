@@ -92,10 +92,10 @@ export function UpdateBanner({
           flexWrap: "wrap",
           padding: "12px 14px",
           borderRadius: 12,
-          background: theme.chrome,
+          background: theme.raised,
           color: theme.ink,
           border: `0.5px solid ${theme.ruleStrong}`,
-          boxShadow: "0 10px 34px rgba(0,0,0,0.22)",
+          boxShadow: `0 10px 34px ${theme.shadow}`,
         }}
       >
         <span

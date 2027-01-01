@@ -9,7 +9,12 @@ import { describe, expect, it } from "vitest";
 import { ChapterEndCard } from "./ChapterEnd";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { makeTr, type Locale } from "../i18n";
-import { FONT_CHAPTER_DISPLAY, FONT_STACKS, THEMES } from "../styles/tokens";
+import {
+  FONT_CHAPTER_DISPLAY,
+  FONT_STACKS,
+  inkAlpha,
+  THEMES,
+} from "../styles/tokens";
 
 const NEXT = "أساطير رين زو - الجزء 2";
 
@@ -45,7 +50,7 @@ describe("ChapterEndCard — marginal pair", () => {
     expect(html).toContain("background:transparent");
     expect(html).not.toContain(THEMES.sepia.chrome);
     // The border is what is left saying "control", so it has to be there.
-    expect(html).toMatch(/border:1px solid rgba\(58,47,31,0\.35\)/);
+    expect(html).toContain(`border:1px solid ${inkAlpha(THEMES.sepia, 0.35)}`);
   });
 
   it("sets the next chapter's name in the face a chapter OPENS in", () => {

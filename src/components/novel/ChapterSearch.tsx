@@ -3,7 +3,7 @@ import type { Source, SourceChapter, SourceNovel } from "../../sources/types";
 
 import type { Theme } from "../../styles/tokens";
 import { useI18n } from "../../i18n/useI18n";
-import { Icon } from "../Icon";
+import { SearchBox } from "../SearchBox";
 
 /** Debounce window for the in-novel chapter search. Same rationale as
  *  the homepage suggest debounce — fast enough to feel live, slow enough
@@ -108,54 +108,14 @@ export function ChapterSearch({
         marginBottom: 12,
       }}
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 6,
-          background: theme.chrome,
-          border: `0.5px solid ${theme.rule}`,
-          borderRadius: 9,
-          padding: "6px 10px",
-        }}
-      >
-        <Icon name="search" size={14} style={{ color: theme.muted }} />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={tr("novel.searchChaptersPlaceholder")}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            background: "transparent",
-            color: theme.ink,
-            border: "none",
-            outline: "none",
-            fontSize: 13,
-            fontFamily: "inherit",
-            padding: "4px 0",
-            direction: novel.direction,
-          }}
-        />
-        {query.length > 0 && (
-          <button
-            onClick={() => setQuery("")}
-            aria-label={tr("novel.clearChapterSearch")}
-            style={{
-              background: "transparent",
-              border: "none",
-              color: theme.muted,
-              cursor: "pointer",
-              padding: 4,
-              display: "flex",
-              alignItems: "center",
-            }}
-          >
-            <Icon name="close" size={12} />
-          </button>
-        )}
-      </div>
+      <SearchBox
+        theme={theme}
+        value={query}
+        onChange={setQuery}
+        label={tr("novel.searchChaptersPlaceholder")}
+        clearLabel={tr("novel.clearChapterSearch")}
+        inputStyle={{ direction: novel.direction }}
+      />
       {inSearchMode && (
         <div
           className="riwaq-scroll-hidden"
@@ -163,7 +123,7 @@ export function ChapterSearch({
             marginTop: 8,
             border: `0.5px solid ${theme.rule}`,
             borderRadius: 10,
-            background: theme.bg,
+            background: theme.raised,
             maxHeight: 320,
             overflowY: "auto",
           }}

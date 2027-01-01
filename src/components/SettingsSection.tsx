@@ -18,17 +18,18 @@ import {
 } from "react";
 import { SwitchRow } from "./Switch";
 import { Icon, type IconProps } from "./Icon";
+import { tileEdge } from "../styles/surfaces";
 import { FontSelect } from "./FontSelect";
 import { SystemThemeGlyph } from "./SystemThemeGlyph";
 import {
-  ACCENT,
   FONT_SERIF_DISPLAY,
   FONT_STACKS,
   type FontFamilyKey,
   readingStack,
   readingSurfaces,
-  resolveTextColor,
+  resolveBookTextColor,
   TEXT_COLORS,
+  THEMES,
   type TextColorPicks,
   type Theme,
   type ThemeKey,
@@ -128,16 +129,8 @@ export function flattenEntriesForSearch(
 
 // ── data tables ─────────────────────────────────────────────────────────────
 
-export const THEME_SWATCHES: ReadonlyArray<{
-  key: ThemeKey;
-  bg: string;
-  ink: string;
-}> = [
-  { key: "light", bg: "#ffffff", ink: "#1f1a14" },
-  { key: "sepia", bg: "#f4ecd8", ink: "#3a2f1f" },
-  { key: "dark", bg: "#1a1614", ink: "#d8cbb0" },
-  { key: "oled", bg: "#000000", ink: "#d0c5ab" },
-];
+/** The four main appearances. High Contrast has a row of its own. */
+const THEME_TILES: readonly ThemeKey[] = ["light", "sepia", "dark", "oled"];
 
 // ── shared Arabic-aware preview tokens ──────────────────────────────────────
 
@@ -382,7 +375,7 @@ export function Disclosure({
             size={16}
             className="rtl-flip-x"
             style={{
-              opacity: 0.5,
+              color: theme.muted,
               transform: open ? "rotate(90deg)" : "none",
               transition: "transform 160ms ease",
             }}
@@ -400,11 +393,6 @@ interface SegOption<T extends string> {
   /** Accessible name — required when `label` is a glyph/icon with no text. */
   ariaLabel?: string;
 }
-
-/** Accent wash behind the selected chip — ~8% of ACCENT. Deliberately faint:
- *  it tints without competing with the accent BORDER, which is what actually
- *  carries the selected state. */
-const SEG_SELECTED_TINT = `${ACCENT}14`;
 
 /** Generic segmented control, drawn as separate outlined chips.
  *
@@ -443,8 +431,8 @@ export function SegRow<T extends string>({
               justifyContent: "center",
               padding: "6px 4px",
               borderRadius: 10,
-              border: `1.5px solid ${selected ? ACCENT : theme.rule}`,
-              background: selected ? SEG_SELECTED_TINT : "transparent",
+              border: `1.5px solid ${selected ? theme.accent : theme.control}`,
+              background: selected ? theme.accentSoft : "transparent",
               color: selected ? theme.ink : theme.muted,
               cursor: "pointer",
               fontFamily: FONT_STACKS.sans,
@@ -521,11 +509,11 @@ export function Slider({
           {
             color: theme.ink,
             "--rng-pct": `${pct}%`,
-            "--rng-fill": ACCENT,
-            "--rng-track": theme.rule,
+            "--rng-fill": theme.accent,
+            "--rng-track": theme.ruleStrong,
             "--rng-thumb": theme.ink,
             "--rng-thumb-ring": theme.paper,
-            "--rng-thumb-shadow": theme.rule,
+            "--rng-thumb-shadow": theme.shadow,
           } as CSSProperties
         }
       />
@@ -622,6 +610,46 @@ export function LanguageField({
   );
 }
 
+/** The tick in the corner of the picked tile. */
+function PickedMark({ theme }: { theme: Theme }) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        position: "absolute",
+        top: 2,
+        insetInlineEnd: 2,
+        width: 13,
+        height: 13,
+        borderRadius: 7,
+        display: "grid",
+        placeItems: "center",
+        background: theme.ink,
+        color: theme.bg,
+      }}
+    >
+      <Icon name="check" size={9} stroke={3} />
+    </span>
+  );
+}
+
+/** A choice as wide as the picker, under its tiles. */
+function wideTile(theme: Theme, on: boolean): CSSProperties {
+  return {
+    marginTop: 6,
+    width: "100%",
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    padding: "10px 12px",
+    borderRadius: 8,
+    ...tileEdge(theme, on),
+    cursor: "pointer",
+    fontFamily: FONT_STACKS.sans,
+    textAlign: "start",
+  };
+}
+
 export function ThemeField({
   theme,
   pref,
@@ -647,18 +675,15 @@ export function ThemeField({
           gap: 6,
         }}
       >
-        {THEME_SWATCHES.map((s) => (
+        {THEME_TILES.map((key) => (
           <button
-            key={s.key}
-            onClick={() => onChange(s.key)}
-            aria-pressed={pref === s.key}
+            key={key}
+            onClick={() => onChange(key)}
+            aria-pressed={pref === key}
             style={{
-              border:
-                pref === s.key
-                  ? `1.5px solid ${theme.ink}`
-                  : `1px solid ${theme.rule}`,
-              background: s.bg,
-              color: s.ink,
+              ...tileEdge(theme, pref === key),
+              background: THEMES[key].bg,
+              color: THEMES[key].ink,
               borderRadius: 8,
               padding: "14px 0 8px",
               cursor: "pointer",
@@ -684,35 +709,44 @@ export function ThemeField({
               style={{
                 fontFamily: FONT_STACKS.sans,
                 fontSize: 9.5,
-                color: s.ink,
-                opacity: 0.7,
+                color: THEMES[key].muted,
               }}
             >
-              {tr(`settings.theme.${s.key}` as MsgKey)}
+              {tr(`settings.theme.${key}` as MsgKey)}
             </span>
+            {pref === key && <PickedMark theme={theme} />}
           </button>
         ))}
       </div>
       <button
+        onClick={() => onChange("contrast")}
+        aria-pressed={pref === "contrast"}
+        style={{
+          ...wideTile(theme, pref === "contrast"),
+          background: THEMES.contrast.bg,
+          color: THEMES.contrast.ink,
+        }}
+      >
+        <span aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>
+          ◐
+        </span>
+        <span style={{ display: "flex", flexDirection: "column", gap: 1 }}>
+          <span style={{ fontSize: 12, fontWeight: 600 }}>
+            {tr("settings.theme.contrast")}
+          </span>
+          <span style={{ fontSize: 10, color: THEMES.contrast.muted }}>
+            {tr("settings.theme.contrastHint")}
+          </span>
+        </span>
+        {pref === "contrast" && <PickedMark theme={theme} />}
+      </button>
+      <button
         onClick={() => onChange("system")}
         aria-pressed={pref === "system"}
         style={{
-          marginTop: 6,
-          width: "100%",
-          display: "flex",
-          alignItems: "center",
-          gap: 10,
-          padding: "10px 12px",
-          borderRadius: 8,
+          ...wideTile(theme, pref === "system"),
           background: theme.hover,
           color: theme.ink,
-          border:
-            pref === "system"
-              ? `1.5px solid ${theme.ink}`
-              : `1px solid ${theme.rule}`,
-          cursor: "pointer",
-          fontFamily: FONT_STACKS.sans,
-          textAlign: "start",
         }}
       >
         <SystemThemeGlyph size={22} />
@@ -724,6 +758,7 @@ export function ThemeField({
             {tr("settings.theme.systemHint")}
           </span>
         </span>
+        {pref === "system" && <PickedMark theme={theme} />}
       </button>
     </Field>
   );
@@ -792,9 +827,7 @@ export function ReaderThemeField({
               aria-pressed={on}
               style={{
                 minHeight: TOUCH_TARGET_MIN,
-                border: on
-                  ? `1.5px solid ${theme.ink}`
-                  : `1px solid ${theme.rule}`,
+                ...tileEdge(theme, on),
                 background: on ? theme.hover : "transparent",
                 color: theme.ink,
                 borderRadius: 8,
@@ -821,8 +854,8 @@ export function ReaderThemeField({
           }}
         >
           {def.order.map((id) => {
-            const entry = def.themes[id];
-            const rt = entry.theme;
+            const rt = def.themes[id];
+            const name = tr(`readerTheme.${id}` as MsgKey);
             const on = sel.theme === id;
             const isDef = def.default === id;
             return (
@@ -831,11 +864,9 @@ export function ReaderThemeField({
                 type="button"
                 onClick={() => onChange({ category: cat, theme: id })}
                 aria-pressed={on}
-                aria-label={entry.label}
+                aria-label={name}
                 style={{
-                  border: on
-                    ? `1.5px solid ${theme.ink}`
-                    : `1px solid ${theme.rule}`,
+                  ...tileEdge(theme, on),
                   background: rt.paper,
                   color: rt.ink,
                   borderRadius: 8,
@@ -887,7 +918,7 @@ export function ReaderThemeField({
                       textOverflow: "ellipsis",
                     }}
                   >
-                    {entry.label}
+                    {name}
                   </span>
                   {isDef && (
                     <span
@@ -907,6 +938,7 @@ export function ReaderThemeField({
                     </span>
                   )}
                 </span>
+                {on && <PickedMark theme={theme} />}
               </button>
             );
           })}
@@ -968,9 +1000,7 @@ export function TextColorField({
               aria-label={name}
               style={{
                 minHeight: TOUCH_TARGET_MIN,
-                border: on
-                  ? `1.5px solid ${theme.ink}`
-                  : `1px solid ${theme.rule}`,
+                ...tileEdge(theme, on),
                 background: page,
                 borderRadius: 8,
                 padding: "10px 0 7px",
@@ -988,7 +1018,7 @@ export function TextColorField({
                   fontFamily: readingStack(fontFamily),
                   fontSize: 18,
                   lineHeight: 1,
-                  color: resolveTextColor(themeKey, {
+                  color: resolveBookTextColor(pageTheme, themeKey, {
                     ...picks,
                     [themeKey]: id,
                   }),
@@ -1007,6 +1037,7 @@ export function TextColorField({
               >
                 {name}
               </span>
+              {on && <PickedMark theme={theme} />}
             </button>
           );
         })}
@@ -1345,7 +1376,7 @@ function zoomStepStyle(theme: Theme, mobile: boolean): CSSProperties {
     width: size,
     height: size,
     borderRadius: 8,
-    border: `1px solid ${theme.rule}`,
+    border: `1px solid ${theme.control}`,
     background: theme.hover,
     color: theme.ink,
     cursor: "pointer",

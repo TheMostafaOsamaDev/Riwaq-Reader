@@ -3,7 +3,7 @@ import type { SourceChapter } from "../../sources/types";
 import type { DownloadJob } from "../../store/downloadQueue";
 import { transition } from "../../styles/motion";
 
-import { ACCENT, type Theme } from "../../styles/tokens";
+import type { Theme } from "../../styles/tokens";
 import { useI18n } from "../../i18n/useI18n";
 import { Icon } from "../Icon";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
@@ -162,24 +162,22 @@ export const ChapterRow = memo(function ChapterRow({
         style={{
           flex: 1,
           textAlign: "start",
-          background: selected
-            ? `color-mix(in srgb, ${ACCENT} 10%, transparent)`
-            : "transparent",
+          background: selected ? theme.accentSoft : "transparent",
           border: "none",
           // Start-edge accent bar — transparent by default, theme.rule when
-          // read, ACCENT on hover or when selected. A fixed 2px logical
+          // read, the accent on hover or when selected. A fixed 2px logical
           // border (never toggled to 0) so the colour change never shifts
           // the row's layout.
           borderInlineStart: `2px solid ${
-            selected ? ACCENT : read ? theme.rule : "transparent"
+            selected ? theme.accent : read ? theme.rule : "transparent"
           }`,
           paddingBlock: 13,
           paddingInlineStart: 26,
           paddingInlineEnd: 14,
-          // Dim read chapters so the list reads "checked off" without hiding
-          // anything.
-          color: read ? theme.muted : theme.ink,
-          opacity: openBlocked ? 0.5 : read ? 0.72 : 1,
+          // Read chapters are quiet and carry a tick, so the list reads
+          // "checked off" and every title stays readable.
+          color: read && !selected ? theme.muted : theme.ink,
+          opacity: openBlocked ? 0.5 : 1,
           cursor: openBlocked ? "not-allowed" : "pointer",
           fontFamily: "inherit",
           fontSize: 12.5,
@@ -193,7 +191,7 @@ export const ChapterRow = memo(function ChapterRow({
         onMouseEnter={(e) => {
           if (selected) return;
           e.currentTarget.style.background = theme.hover;
-          e.currentTarget.style.borderInlineStartColor = ACCENT;
+          e.currentTarget.style.borderInlineStartColor = theme.accent;
         }}
         onMouseLeave={(e) => {
           if (selected) return;
@@ -213,9 +211,9 @@ export const ChapterRow = memo(function ChapterRow({
               flexShrink: 0,
               display: "grid",
               placeItems: "center",
-              border: `1.5px solid ${selected ? ACCENT : theme.ruleStrong}`,
-              background: selected ? ACCENT : "transparent",
-              color: "#fff",
+              border: `1.5px solid ${selected ? theme.accent : theme.control}`,
+              background: selected ? theme.accent : "transparent",
+              color: theme.onAccent,
               opacity: downloaded ? 1 : 0.3,
               transition: transition("background-color", "fast", "out"),
             }}
@@ -226,7 +224,7 @@ export const ChapterRow = memo(function ChapterRow({
         <span
           style={{
             fontSize: 11,
-            color: theme.muted,
+            color: selected ? theme.ink : theme.muted,
             minWidth: 28,
             flexShrink: 0,
             fontVariantNumeric: "tabular-nums",
@@ -235,6 +233,13 @@ export const ChapterRow = memo(function ChapterRow({
           {chapter.id}
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>{chapter.title}</span>
+        {read && (
+          <Icon
+            name="check"
+            size={13}
+            style={{ flexShrink: 0, alignSelf: "center" }}
+          />
+        )}
       </button>
       {libraryEntryId && !selecting && (
         <ChapterDownloadButton
@@ -350,7 +355,7 @@ export function ChapterDownloadButton({
   const showTrash = downloaded && (armed || isTouch);
 
   // Resting state precedence:
-  //   downloaded (persisted)  → check icon, dim (trash armed on hover/focus/touch)
+  //   downloaded (persisted)  → SD card icon (trash armed on hover/focus/touch)
   //   queued                  → clock icon
   //   running                 → spinning download icon + progress %
   //   error (recent)          → info icon, warning color
@@ -422,7 +427,7 @@ export function ChapterDownloadButton({
           alignItems: "center",
           gap: 4,
           color: showTrash || status === "error" ? theme.danger : theme.muted,
-          opacity: blocked ? 0.45 : downloaded && !showTrash ? 0.55 : 1,
+          opacity: blocked ? 0.45 : 1,
           flexShrink: 0,
         }}
       >

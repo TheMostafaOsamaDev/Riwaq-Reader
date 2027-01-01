@@ -13,7 +13,7 @@
     <!--
       The splash in each of the app's own themes. MainActivity.setBarAppearance
       picks one whenever the theme changes, and Android remembers it for the
-      next start. Colours are each theme's `bg` in src/styles/tokens.ts.
+      next start. Colours are each theme's `bg` in src/styles/palettes.ts.
     -->
     <style name="Theme.Riwaq.Splash.Sepia" parent="Theme.Riwaq">
         <item name="android:windowSplashScreenBackground">#f4ecd8</item>
@@ -26,5 +26,8 @@
     </style>
     <style name="Theme.Riwaq.Splash.Oled" parent="Theme.Riwaq">
         <item name="android:windowSplashScreenBackground">#000000</item>
+    </style>
+    <style name="Theme.Riwaq.Splash.Contrast" parent="Theme.Riwaq">
+        <item name="android:windowSplashScreenBackground">#ffffff</item>
     </style>
 </resources>

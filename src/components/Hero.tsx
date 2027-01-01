@@ -10,7 +10,7 @@
 // accent gradient so the frame is never a flat void.
 
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { ACCENT, Z_LOCAL } from "../styles/tokens";
+import { BRAND_ACCENT, Z_LOCAL } from "../styles/tokens";
 import { EASE, MOTION, useReducedMotion } from "../styles/motion";
 
 interface Props {
@@ -31,7 +31,7 @@ interface Props {
 export function Hero({
   layout,
   backdropUrl,
-  accent = ACCENT,
+  accent = BRAND_ACCENT,
   children,
   minHeight,
   style,
@@ -46,6 +46,8 @@ export function Hero({
   return (
     <div
       style={{
+        // Focus rings on a dark picture, whatever the theme around it.
+        ["--focus" as string]: "#ffffff",
         position: "relative",
         minHeight: resolvedMinHeight,
         // Float the hero: inset from the view edges with rounded corners + a

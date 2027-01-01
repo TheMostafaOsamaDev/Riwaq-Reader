@@ -12,7 +12,7 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { MobileSheet } from "./MobileSheet";
 import type { BookStatus } from "../store/library";
 import { EASE, MOTION } from "../styles/motion";
-import { FONT_STACKS, type Theme, Z } from "../styles/tokens";
+import { FONT_STACKS, onCard, onPanel, type Theme, Z } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
 import type { Tr } from "../i18n";
 import { MenuSurface } from "./MenuSurface";
@@ -84,7 +84,7 @@ const EDIT_INDEX = 3;
 const REMOVE_SHELF_INDEX = 4;
 
 export function ContextMenu({
-  theme,
+  theme: page,
   x,
   y,
   title,
@@ -119,6 +119,7 @@ export function ContextMenu({
   const isTouch =
     mqTouch ||
     (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0);
+  const theme = isTouch ? onPanel(page) : onCard(page);
 
   const menuRef = useRef<HTMLDivElement>(null);
   const mainPanelRef = useRef<HTMLDivElement>(null);

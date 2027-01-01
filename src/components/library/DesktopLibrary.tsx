@@ -216,7 +216,6 @@ export function DesktopLibrary({
               {profilePage === "favorites" ? (
                 <FavoritesPage
                   theme={theme}
-                  themeKey={themeKey}
                   layout="desktop"
                   books={books}
                   covers={covers}
@@ -226,7 +225,6 @@ export function DesktopLibrary({
               ) : (
                 <ProfilePage
                   theme={theme}
-                  themeKey={themeKey}
                   layout="desktop"
                   books={books}
                   covers={covers}
@@ -504,7 +502,6 @@ export function DesktopLibrary({
       {searchOpen && (
         <SearchOverlay
           theme={theme}
-          themeKey={themeKey}
           books={books}
           covers={covers}
           onOpen={onOpen}

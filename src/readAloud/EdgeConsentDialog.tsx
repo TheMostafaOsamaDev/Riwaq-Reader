@@ -64,7 +64,7 @@ function Card({ theme }: { theme: Theme }) {
           borderRadius: 20,
           display: "grid",
           placeItems: "center",
-          background: `color-mix(in srgb, ${theme.ink} 8%, transparent)`,
+          background: theme.hover,
           marginBottom: 12,
         }}
       >

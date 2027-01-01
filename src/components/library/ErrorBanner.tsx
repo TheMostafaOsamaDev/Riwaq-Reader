@@ -1,5 +1,6 @@
 import type { Theme } from "../../styles/tokens";
 import { useI18n } from "../../i18n/useI18n";
+import { alertBox } from "../../styles/surfaces";
 
 export function ErrorBanner({
   theme,
@@ -13,8 +14,7 @@ export function ErrorBanner({
     <div
       style={{
         padding: "10px 14px",
-        background: "rgba(180,60,60,0.08)",
-        border: "0.5px solid rgba(180,60,60,0.3)",
+        ...alertBox(theme),
         borderRadius: 8,
         color: theme.ink,
         fontSize: 12,

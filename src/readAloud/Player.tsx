@@ -11,7 +11,13 @@
 // being read, each with a sample. On a phone it is the app's bottom sheet;
 // on a wide window, a panel rising from the dock.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Icon } from "../components/Icon";
 import { MobileSheet } from "../components/MobileSheet";
 import { useEscapeKey } from "../hooks/useEscapeKey";
@@ -26,8 +32,14 @@ import {
   loadEdgeVoices,
   voices,
 } from "../store/voices";
-import { EASE, MOTION } from "../styles/motion";
-import { FONT_STACKS, type Theme, Z, Z_LOCAL } from "../styles/tokens";
+import { EASE, MOTION, useReducedMotion } from "../styles/motion";
+import {
+  FONT_STACKS,
+  type Theme,
+  Z,
+  Z_LOCAL,
+  withAlpha,
+} from "../styles/tokens";
 import {
   isPreparing,
   changeVoice,
@@ -49,9 +61,11 @@ import { revealVoiceLibrary } from "./prefs";
 import { Segmented } from "./Segmented";
 import { stopPreview } from "./preview";
 import { formatBytes } from "./ReadAloudSettings";
+import { DOCK_QUERY } from "../reader/chrome/dockContents";
 import { readerChrome } from "./chrome";
 import { currentVoice, VoicePicker } from "./VoicePicker";
 import { Avatar } from "./Avatar";
+import { SearchBox } from "../components/SearchBox";
 
 interface Props {
   s: ReadAloudState;
@@ -60,6 +74,9 @@ interface Props {
   /** Read aloud has stopped: the bar slides away before it unmounts. */
   leaving?: boolean;
 }
+
+/** The voices panel, on a window with room for it beside the bars. */
+const VOICES_WIDTH = 400;
 
 const SLEEP_MINUTES = [15, 30, 60] as const;
 
@@ -88,6 +105,29 @@ export function Player({
     stopPreview();
     setOpen(false);
   };
+  // The reader's top bar stops beside the voices panel, as it does beside the
+  // reader's own (reader/chrome/panelFrame.ts).
+  const roomBeside = useMediaQuery(DOCK_QUERY);
+  const voicesOpen = open && wide;
+  useLayoutEffect(() => {
+    readerChrome.set({
+      voicesOpen,
+      voicesWidth: voicesOpen && roomBeside ? VOICES_WIDTH : 0,
+    });
+  }, [voicesOpen, roomBeside]);
+  useEffect(
+    () => () => readerChrome.set({ voicesOpen: false, voicesWidth: 0 }),
+    [],
+  );
+  // One panel over the page at a time: opening one of the reader's puts this
+  // one away, and this one puts away the reader's (focusChrome.tsx). Docked
+  // Contents stays, on its own side.
+  const readerPanel = readerChrome.useSelect((c) => c.overlayOpen);
+  useEffect(() => {
+    if (!readerPanel) return;
+    stopPreview();
+    setOpen(false);
+  }, [readerPanel]);
   return (
     <>
       <Dock
@@ -264,7 +304,13 @@ function Dock({
   barRef: (el: HTMLDivElement | null) => void;
 }) {
   const { tr, locale } = useI18n();
-  const glass = glassBar(theme, "bottom");
+  // Beside a side panel the bar is solid and stops at its edge, like the
+  // reader's own bars (focusChrome's `barTheme`).
+  const beside = readerChrome.useSelect((c) => c.besidePanel);
+  const glass = glassBar(
+    beside || panelOpen ? { ...theme, chromeGlass: theme.chrome } : theme,
+    "bottom",
+  );
   const st = useStatus(s);
   const wide = useMediaQuery("(min-width: 720px)");
   const barsHidden = readerChrome.useSelect((c) => c.barsHidden) && !pinned;
@@ -291,7 +337,7 @@ function Dock({
     const id = requestAnimationFrame(() => setEntered(true));
     return () => cancelAnimationFrame(id);
   }, []);
-  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const reduced = useReducedMotion();
   const away = hidden || barsHidden || !entered;
   const folded = barsHidden && !hidden && entered;
 
@@ -417,9 +463,10 @@ function Dock({
         style={{
           ...glass.style,
           position: "fixed",
-          insetInline: 0,
+          insetInlineStart: beside?.insetInlineStart ?? 0,
+          insetInlineEnd: beside?.insetInlineEnd ?? 0,
           bottom: 0,
-          zIndex: Z.readAloudCapsule,
+          zIndex: beside?.zIndex ?? Z.readAloudCapsule,
           borderTop: `0.5px solid ${theme.ruleStrong}`,
           paddingBottom: "var(--safe-bottom, 0px)",
           color: ink,
@@ -429,7 +476,9 @@ function Dock({
           pointerEvents: away ? "none" : "auto",
           transition: reduced
             ? "none"
-            : `transform ${MOTION.med}ms ${EASE.enter}`,
+            : [`transform ${MOTION.med}ms ${EASE.enter}`, beside?.transition]
+                .filter(Boolean)
+                .join(", "),
         }}
       >
         <SeekLine s={s} theme={theme} />
@@ -684,7 +733,7 @@ function SeekLine({ s, theme }: { s: ReadAloudState; theme: Theme }) {
           top: 9,
           height: 3,
           borderRadius: 2,
-          background: `color-mix(in srgb, ${theme.chromeInk} 16%, transparent)`,
+          background: withAlpha(theme.chromeInk, 0.22),
         }}
       />
       <div
@@ -779,7 +828,7 @@ function Folded({
         placeItems: "center",
         background: theme.chrome,
         color: theme.chromeInk,
-        boxShadow: "0 6px 18px rgba(0,0,0,0.2)",
+        boxShadow: `0 6px 18px ${theme.shadow}`,
         cursor: "pointer",
         pointerEvents: show ? "auto" : "none",
         opacity: show ? 1 : 0,
@@ -914,7 +963,7 @@ function GetVoiceButton({
             insetBlock: 0,
             insetInlineStart: 0,
             width: `${pct}%`,
-            background: "rgba(255,255,255,0.18)",
+            background: withAlpha(theme.chrome, 0.24),
             transition: "width 0.3s linear",
           }}
         />
@@ -956,7 +1005,7 @@ function SidePanel({
   useEffect(() => {
     ref.current?.focus();
   }, []);
-  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const reduced = useReducedMotion();
   return (
     <div
       ref={ref}
@@ -970,14 +1019,13 @@ function SidePanel({
         top: 0,
         bottom: barClear > 0 ? barClear : 0,
         insetInlineEnd: 0,
-        width: "min(400px, 44vw)",
-        zIndex: Z.floating,
+        width: `min(${VOICES_WIDTH}px, 44vw)`,
+        zIndex: Z.sidePanel,
         display: "flex",
         flexDirection: "column",
         background: theme.chrome,
         color: theme.chromeInk,
         borderInlineStart: `0.5px solid ${theme.ruleStrong}`,
-        boxShadow: "0 0 40px rgba(0,0,0,0.16)",
         overflow: "hidden",
         outline: "none",
         animation: reduced
@@ -1120,43 +1168,24 @@ function PanelBody({
             background: theme.chrome,
           }}
         >
-          <label
+          <SearchBox
+            theme={theme}
+            value={query}
+            onChange={setQuery}
+            label={tr("readAloud.searchVoices", {
+              lang: tr(
+                st.lang === "ar" ? "readAloud.lang.ar" : "readAloud.lang.en",
+              ),
+            })}
+            clearLabel={tr("toc.clearSearch")}
             style={{
               flex: 1,
               height: 34,
-              display: "flex",
-              alignItems: "center",
               gap: 8,
               padding: "0 10px",
               borderRadius: 10,
-              border: `0.5px solid ${theme.ruleStrong}`,
-              background: theme.paper,
-              color: theme.muted,
             }}
-          >
-            <Icon name="search" size={14} />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={tr("readAloud.searchVoices", {
-                lang: tr(
-                  st.lang === "ar" ? "readAloud.lang.ar" : "readAloud.lang.en",
-                ),
-              })}
-              aria-label={tr("readAloud.voices")}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                border: "none",
-                outline: "none",
-                background: "transparent",
-                color: theme.ink,
-                fontSize: 13,
-                fontFamily: "inherit",
-              }}
-            />
-          </label>
+          />
         </div>
         <div style={{ padding: "6px 20px 16px" }}>
           <VoicePicker
@@ -1453,7 +1482,7 @@ function SleepSetting({
   }, [reveal]);
   useTick(s.sleep?.kind === "minutes", 1000);
   const t = s.sleep;
-  const onInk = `color-mix(in srgb, ${theme.chrome} 40%, transparent)`;
+  const onInk = withAlpha(theme.chrome, 0.4);
   return (
     <div ref={ref}>
       <Setting theme={theme} label={tr("readAloud.sleep")}>
@@ -1479,7 +1508,7 @@ function SleepSetting({
                 display: "grid",
                 placeItems: "center",
                 flexShrink: 0,
-                background: `color-mix(in srgb, ${theme.chrome} 16%, transparent)`,
+                background: withAlpha(theme.chrome, 0.16),
               }}
             >
               <Icon name="moon" size={15} />
@@ -1487,9 +1516,7 @@ function SleepSetting({
             <span style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
               {t.kind === "minutes" ? (
                 <>
-                  <span
-                    style={{ display: "block", fontSize: 11, opacity: 0.8 }}
-                  >
+                  <span style={{ display: "block", fontSize: 11 }}>
                     {tr("readAloud.sleep.stopsIn")}
                   </span>
                   <span
@@ -1600,7 +1627,7 @@ function Transport({
         gap: big ? 10 : 2,
         padding: big ? 6 : 3,
         borderRadius: 999,
-        background: `color-mix(in srgb, ${theme.chromeInk} 8%, transparent)`,
+        background: withAlpha(theme.chromeInk, 0.08),
         justifySelf: "center",
       }}
     >
@@ -1671,7 +1698,7 @@ function RoundButton({
         background: filled ? theme.chromeInk : "transparent",
         color: filled ? theme.chrome : theme.chromeInk,
         cursor: "pointer",
-        boxShadow: filled ? "0 2px 8px rgba(0,0,0,0.16)" : undefined,
+        boxShadow: filled ? `0 2px 8px ${theme.shadow}` : undefined,
       }}
     >
       {children}

@@ -82,11 +82,11 @@ export function HighlightToolbar({
         zIndex: Z.modal,
         width: TOOLBAR_WIDTH,
         maxWidth: "calc(100vw - 24px)",
-        background: theme.bg,
+        background: theme.raised,
         color: theme.ink,
         border: `0.5px solid ${theme.rule}`,
         borderRadius: 14,
-        boxShadow: "0 12px 32px rgba(0,0,0,0.24)",
+        boxShadow: `0 12px 32px ${theme.shadow}`,
         fontFamily: FONT_STACKS.sans,
         overflow: "hidden",
       }}

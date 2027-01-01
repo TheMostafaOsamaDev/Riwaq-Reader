@@ -78,7 +78,7 @@ export function VolumeErrorPanel({
       style={{
         padding: "14px 18px",
         borderTop: `0.5px solid ${theme.rule}`,
-        background: "rgba(180,60,60,0.08)",
+        background: theme.dangerSoft,
         color: theme.ink,
         fontSize: 12.5,
         lineHeight: 1.55,

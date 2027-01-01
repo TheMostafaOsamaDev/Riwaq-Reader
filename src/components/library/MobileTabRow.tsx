@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isReducedMotion } from "../../styles/motion";
 import { Icon } from "../Icon";
 import { type Theme, Z_LOCAL } from "../../styles/tokens";
 import { useI18n } from "../../i18n/useI18n";
@@ -113,7 +114,7 @@ export function MobileTabRow({
       left + width > scroller.scrollLeft + scroller.clientWidth;
     if (overflowsLeft || overflowsRight) {
       el.scrollIntoView({
-        behavior: "smooth",
+        behavior: isReducedMotion() ? "auto" : "smooth",
         inline: "center",
         block: "nearest",
       });
@@ -129,7 +130,10 @@ export function MobileTabRow({
       // are logical, but scrollLeft runs the other way in an RTL container
       // (0 at the start, negative toward the end).
       const signed = (edge === "start" ? -1 : 1) * step * (rtl ? -1 : 1);
-      el.scrollBy({ left: signed, behavior: "smooth" });
+      el.scrollBy({
+        left: signed,
+        behavior: isReducedMotion() ? "auto" : "smooth",
+      });
     },
     [rtl],
   );

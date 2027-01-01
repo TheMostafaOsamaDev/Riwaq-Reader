@@ -64,7 +64,9 @@ import {
 } from "./activityStore";
 import { historyDocument } from "./exportHistory";
 import {
+  IMAGE_CENTER,
   loadProfile,
+  parseProfile,
   profile,
   resetProfileForTests,
   updateProfile,
@@ -179,6 +181,25 @@ describe("finished books", () => {
     // Another change leaves the picture on screen alone.
     await updateProfile({ goalBooks: 20 });
     expect(profile.state.pictureSrc).toBe(shown);
+  });
+
+  it("keeps the picture's position, and starts a new picture centred", async () => {
+    await loadProfile();
+    const picture = { blob: new Blob(["x"]), ext: "jpg" };
+    const pictureAt = { x: 12.34, y: 80, zoom: 1.5 };
+    await updateProfile({ pictureAt }, { picture });
+    expect(profile.state.data.pictureAt).toEqual({ x: 12.3, y: 80, zoom: 1.5 });
+    await updateProfile({ name: "Mona" });
+    expect(profile.state.data.pictureAt.y).toBe(80);
+    await updateProfile({}, { picture });
+    expect(profile.state.data.pictureAt).toEqual(IMAGE_CENTER);
+  });
+
+  it("reads a cover saved with only its height, and damaged positions", () => {
+    const cover = { kind: "image", file: "cover-1.jpg", y: 20 };
+    const p = parseProfile({ cover, pictureAt: { x: "a", y: 900, zoom: -1 } });
+    expect(p?.cover).toEqual({ ...cover, x: 50, zoom: 1 });
+    expect(p?.pictureAt).toEqual({ x: 50, y: 100, zoom: 1 });
   });
 
   it("puts the old picture back when the new one can't be saved", async () => {

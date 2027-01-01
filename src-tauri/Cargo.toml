@@ -29,7 +29,11 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-opener = "2"
-tauri-plugin-dialog = "2"
+# The desktop's own file window on Linux (KDE's on KDE), through the XDG portal;
+# without a portal it falls back to zenity. The default is always GTK's.
+tauri-plugin-dialog = { version = "2", default-features = false, features = [
+  "xdg-portal",
+] }
 tauri-plugin-fs = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-os = "2"
@@ -103,6 +107,11 @@ tauri-plugin-process = "2"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSView", "NSEvent", "block2"] }
 block2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSGeometry"] }
+
+# Linux-only: title_bar.rs draws the window's own title bar. Already in the
+# graph through tauri, at this version.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = { version = "0.18", features = ["v3_24"] }
 
 # Android-only: JNI bridge into the Kotlin DownloadNotifier class (see
 # src/notify.rs). Pinned to a version that matches the JNI ABI used by

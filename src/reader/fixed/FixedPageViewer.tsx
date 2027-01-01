@@ -2281,9 +2281,11 @@ export const FixedPageViewer = forwardRef<
     // it to fall into; full-bleed (fit: width) has none, so it's dropped too.
     // The tint filter covers the shadow too: under "invert" a black one came
     // out as a white glow, so there it starts white and comes out black.
+    // On a black theme the reading paper and what is behind it are both black
+    // and no shadow shows, so there a document's sheet gets a hairline.
     boxShadow:
       padX > 0
-        ? `0 8px 30px ${tint === "invert" ? "rgba(255,255,255,0.22)" : "rgba(0,0,0,0.22)"}`
+        ? `${sheetColor === surfaces.surround ? `0 0 0 1px ${theme.ruleStrong}, ` : ""}0 8px 30px ${tint === "invert" ? "rgba(255,255,255,0.22)" : "rgba(0,0,0,0.22)"}`
         : "none",
     backgroundColor: sheetColor,
     ...(lines && !animate
@@ -2391,7 +2393,7 @@ export const FixedPageViewer = forwardRef<
           inset: 0,
           overflow: "auto",
           overscrollBehavior: "contain",
-          background: theme.bg,
+          background: surfaces.surround,
           // Paged: claim horizontal gestures for the page-turn drag. Without
           // this the compositor can take the pan before the touch handler sees
           // it, and the strip never follows the finger. The phone in scroll

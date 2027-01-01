@@ -594,6 +594,9 @@ export function SettingsPage({
                 { value: "off", label: tr("settings.off") },
               ]}
             />
+            <FieldNote theme={theme}>
+              {tr("settings.reduceMotion.hint")}
+            </FieldNote>
           </Field>
         ),
       },
@@ -810,7 +813,7 @@ export function SettingsPage({
                       name="chevronR"
                       size={16}
                       className="rtl-flip-x"
-                      style={{ opacity: 0.5 }}
+                      style={{ color: theme.muted }}
                     />
                   }
                 />
@@ -863,7 +866,7 @@ export function SettingsPage({
                 name="chevronR"
                 size={16}
                 className="rtl-flip-x"
-                style={{ opacity: 0.5 }}
+                style={{ color: theme.muted }}
               />
             }
           />
@@ -883,7 +886,7 @@ export function SettingsPage({
                 name="chevronR"
                 size={16}
                 className="rtl-flip-x"
-                style={{ opacity: 0.5 }}
+                style={{ color: theme.muted }}
               />
             }
           />
@@ -1021,7 +1024,7 @@ export function SettingsPage({
                             name="chevronR"
                             size={16}
                             className="rtl-flip-x"
-                            style={{ opacity: 0.4 }}
+                            style={{ color: theme.muted }}
                           />
                         }
                       />

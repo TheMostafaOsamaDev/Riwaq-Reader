@@ -264,7 +264,7 @@ export function SettingsCard({
         marginTop: 10,
         padding: 14,
         borderRadius: 12,
-        background: theme.chrome,
+        background: theme.raised,
         border: `0.5px solid ${danger ? theme.danger : theme.rule}`,
       }}
     >

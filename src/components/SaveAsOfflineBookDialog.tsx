@@ -11,11 +11,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
-import { FONT_SERIF_DISPLAY, type Theme, Z } from "../styles/tokens";
+import { FONT_SERIF_DISPLAY, type Theme, Z, onCard } from "../styles/tokens";
 import { enqueueConversion } from "../store/downloadQueue";
 import { readSnapshot, type SourceSnapshot } from "../store/sourceLibrary";
 import { useI18n } from "../i18n/useI18n";
 import { Dialog } from "./Dialog";
+import { alertBox } from "../styles/surfaces";
 
 type ConvertMode = "single" | "per-volume";
 
@@ -32,13 +33,14 @@ interface Props {
 }
 
 export function SaveAsOfflineBookDialog({
-  theme,
+  theme: page,
   layout,
   libraryEntryId,
   novelTitle,
   onCancel,
   onEnqueued,
 }: Props) {
+  const theme = onCard(page);
   const { tr } = useI18n();
   const isMobile = layout === "mobile";
   const [snapshot, setSnapshot] = useState<SourceSnapshot | null>(null);
@@ -200,8 +202,7 @@ export function SaveAsOfflineBookDialog({
           <div
             style={{
               padding: 16,
-              background: "rgba(180,60,60,0.10)",
-              border: "0.5px solid rgba(180,60,60,0.4)",
+              ...alertBox(theme),
               borderRadius: 10,
               fontSize: 13,
               lineHeight: 1.5,
@@ -332,7 +333,7 @@ function ModeOption({
           width: 18,
           height: 18,
           borderRadius: 9,
-          border: `1.5px solid ${selected ? theme.ink : theme.rule}`,
+          border: `1.5px solid ${selected ? theme.ink : theme.control}`,
           background: selected ? theme.ink : "transparent",
           flexShrink: 0,
           marginTop: 2,
@@ -455,10 +456,10 @@ function Stat({
         borderRadius: 999,
         border:
           tone === "warn"
-            ? "0.5px solid rgba(180,60,60,0.5)"
+            ? `0.5px solid ${theme.warning}`
             : `0.5px solid ${theme.rule}`,
-        color: tone === "warn" ? "#b75050" : theme.muted,
-        background: tone === "warn" ? "rgba(180,60,60,0.10)" : theme.bg,
+        color: tone === "warn" ? theme.warning : theme.muted,
+        background: tone === "warn" ? theme.warningSoft : theme.bg,
         whiteSpace: "nowrap",
       }}
     >

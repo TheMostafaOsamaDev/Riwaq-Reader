@@ -32,6 +32,7 @@ import {
   type ThemeKey,
   TOUCH_TARGET_MIN,
   Z,
+  onPanel,
 } from "../../styles/tokens";
 import { BrandMark } from "../BrandMark";
 import { Button } from "../Button";
@@ -218,13 +219,14 @@ function HideButton({ theme }: { theme: Theme }) {
 }
 
 export function UpdateSheet({
-  theme,
+  theme: page,
   themeKey,
 }: {
   theme: Theme;
   /** For the app icon in the notes header; omitted, the header has none. */
   themeKey?: ThemeKey;
 }) {
+  const theme = onPanel(page);
   const { tr, dir } = useI18n();
   const s = useAndroidUpdate();
   const [busy, setBusy] = useState(false);

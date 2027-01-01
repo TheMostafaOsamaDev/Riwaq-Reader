@@ -26,16 +26,17 @@
        * bright cream frame on every single launch.
        *
        * Deliberately tiny and dependency-free — it has to run before any
-       * module loads, so it cannot import from styles/tokens.ts. The colours
-       * below mirror THEMES there, and src/styles/bootTheme.test.ts fails if
+       * module loads, so it cannot import from styles/palettes.ts. The colours
+       * below mirror APP_PALETTES there, and src/styles/bootTheme.test.ts fails if
        * the two ever drift.
        */
       (function () {
         var BOOT_THEMES = {
-          sepia: { bg: "#f4ecd8", ink: "#3a2f1f" },
-          light: { bg: "#faf8f3", ink: "#1f1a14" },
-          dark: { bg: "#1a1614", ink: "#d8cbb0" },
-          oled: { bg: "#000000", ink: "#d0c5ab" },
+          sepia: { bg: "#f4ecd8", ink: "#382b1c" },
+          light: { bg: "#faf8f3", ink: "#26201a" },
+          dark: { bg: "#1a1614", ink: "#dcd1be" },
+          oled: { bg: "#000000", ink: "#cfc6b5" },
+          contrast: { bg: "#ffffff", ink: "#0e0d0b" },
         };
         // Keep in step with DEFAULT_TWEAKS in src/hooks/useTweaks.ts.
         var DEFAULT_THEME = "sepia";
@@ -54,7 +55,7 @@
         }
 
         // Mirrors resolveTheme() in styles/tokens.ts: "system" follows the OS,
-        // the four concrete keys pass through, anything else is treated as
+        // the concrete keys pass through, anything else is treated as
         // unset so a hand-edited value can't leave the app unstyled.
         var pref = saved.theme || DEFAULT_THEME;
         if (pref === "system") {

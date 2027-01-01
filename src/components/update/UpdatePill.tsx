@@ -162,8 +162,8 @@ export function UpdatePill({
           padding: "0 12px 0 10px",
           borderRadius: 18,
           border: `0.5px solid ${failed ? theme.danger : theme.ruleStrong}`,
-          background: theme.chrome,
-          boxShadow: "0 3px 10px rgba(0,0,0,0.12)",
+          background: theme.raised,
+          boxShadow: `0 3px 10px ${theme.shadow}`,
           fontSize: 12.5,
           fontWeight: 600,
         }}
@@ -202,7 +202,7 @@ export function UpdatePill({
           name="chevronR"
           size={13}
           className="rtl-flip-x"
-          style={{ opacity: 0.55, flex: "none" }}
+          style={{ color: theme.muted, flex: "none" }}
         />
       </span>
     </button>

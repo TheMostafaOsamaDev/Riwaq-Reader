@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Icon } from "./Icon";
 import { SideSheet } from "./SideSheet";
 import {
   CHROME_INSET_BOTTOM,
@@ -88,6 +89,8 @@ import {
   type Theme,
   type ThemeKey,
   readingStack,
+  onPanel,
+  themeScope,
 } from "../styles/tokens";
 import type { ReaderThemeSelection } from "../styles/readerThemes";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -96,6 +99,8 @@ import {
   DOCK_WIDTH,
   shouldDockContents,
 } from "../reader/chrome/dockContents";
+import { sidePanelEdge, sidePanelFrame } from "../reader/chrome/panelFrame";
+import { PanelShell } from "../panels/PanelShell";
 import { useI18n } from "../i18n/useI18n";
 import { formatNum } from "../i18n";
 import { useReducedMotion } from "../styles/motion";
@@ -213,6 +218,8 @@ export function DesktopReader({
   // book's words (and its chapter titles) take the text colour picked for
   // this theme, which BookBody gets as `textInk`. The chrome stays on `theme`.
   const surfaces = readingSurfaces(theme);
+  // The side panels sit one surface above the page.
+  const panelTheme = onPanel(theme);
   const contentTheme: Theme = theme;
   const textInk = resolveBookTextColor(theme, themeKey, t.textColor);
 
@@ -252,8 +259,7 @@ export function DesktopReader({
     closePanels: () => setActivePanel(null),
     theme,
     reducedMotion: reduced,
-    // A docked Contents panel keeps the floating bars off its own header.
-    dockInset: tocDocked ? DOCK_WIDTH : 0,
+    panel: sidePanelFrame(activePanel, roomToDock),
   });
   // The top bar frosts itself (ReaderTopBar); the bottom one is
   // DesktopReaderBar, which frosts whichever style needs a surface.
@@ -978,7 +984,7 @@ export function DesktopReader({
         width: "100%",
         height: "100%",
         background: theme.bg,
-        color: theme.ink,
+        ...themeScope(theme),
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
@@ -1003,7 +1009,7 @@ export function DesktopReader({
           style={focus.floating ? focus.slide("top", focus.showTop) : undefined}
         >
           <ReaderTopBar
-            theme={theme}
+            theme={focus.barTheme}
             onBack={onBack}
             backLabel={tr("reader.backToLibrary")}
             title={chapter.title}
@@ -1098,24 +1104,9 @@ export function DesktopReader({
           open={activePanel !== null}
           onClose={() => setActivePanel(null)}
           dock={tocDocked}
-          // Keep an overlay panel clear of the pinned bars. Not applied in
-          // focus mode: there the bars start hidden, so insetting the panel
-          // would leave two empty strips for no reason.
-          chromeInset={
-            focus.floating
-              ? undefined
-              : {
-                  top: `calc(${CHROME_INSET_TOP}px + env(safe-area-inset-top, 0px))`,
-                  bottom: CHROME_INSET_BOTTOM,
-                }
-          }
           // Navigation panels rest on the leading edge; tool panels (settings,
           // progress) on the trailing edge. SideSheet flips these under RTL.
-          side={
-            activePanel === "settings" || activePanel === "progress"
-              ? "right"
-              : "left"
-          }
+          side={activePanel ? sidePanelEdge(activePanel) : "left"}
           label={
             activePanel === "toc"
               ? tr("reader.toc")
@@ -1130,7 +1121,7 @@ export function DesktopReader({
         >
           {activePanel === "toc" && (
             <TOCPanel
-              theme={theme}
+              theme={panelTheme}
               onClose={() => setActivePanel(null)}
               bookTitle={book.title}
               chapters={book.chapters}
@@ -1149,7 +1140,7 @@ export function DesktopReader({
           )}
           {activePanel === "highlights" && (
             <HighlightsPanel
-              theme={theme}
+              theme={panelTheme}
               themeKey={themeKey}
               onClose={() => setActivePanel(null)}
               highlights={state.highlights}
@@ -1165,7 +1156,7 @@ export function DesktopReader({
             <SettingsPanel
               docxMode={docxMode}
               onDocxModeChange={onDocxModeChange}
-              theme={theme}
+              theme={panelTheme}
               themeKey={themeKey}
               readerThemeSel={readerThemeSel}
               onReaderThemeChange={onReaderThemeChange}
@@ -1186,29 +1177,21 @@ export function DesktopReader({
             />
           )}
           {activePanel === "progress" && (
-            <div
-              style={{
-                width: 380,
-                // Logical, not physical: borderInlineStart always faces the
-                // reading column — physical right in LTR, physical left in
-                // RTL — matching PanelShell's own side-border logic.
-                borderInlineStart: `0.5px solid ${theme.rule}`,
-                background: theme.bg,
-                padding: 24,
-                display: "flex",
-                alignItems: "flex-start",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
+            <PanelShell
+              theme={panelTheme}
+              title={tr("reader.readingProgress")}
+              icon={<Icon name="clock" size={14} />}
+              onClose={() => setActivePanel(null)}
+              side="right"
             >
               <ProgressOverlay
-                theme={theme}
-                themeKey={themeKey}
+                bare
+                theme={panelTheme}
                 currentChapter={currentChapter}
                 chapterCount={chapterCount}
                 chapterTitle={chapter.title}
               />
-            </div>
+            </PanelShell>
           )}
         </SideSheet>
 
@@ -1397,7 +1380,8 @@ export function DesktopReader({
           the panel running past it to the window floor. Arranged the way
           the reader chose (Tweaks.readerBar), as on the phone. */}
       <DesktopReaderBar
-        theme={theme}
+        theme={focus.barTheme}
+        pageDimmed={focus.pageDimmed}
         style={t.readerBar}
         // While read aloud plays, its player stands in for this bar: it
         // slides away the way focus mode slides it, and comes back after.

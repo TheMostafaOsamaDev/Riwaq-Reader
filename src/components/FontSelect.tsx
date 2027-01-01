@@ -16,7 +16,6 @@ import {
   type RefObject,
 } from "react";
 import {
-  ACCENT,
   FONT_GROUP_ORDER,
   FONT_FAMILY_LABELS,
   FONT_STACKS,
@@ -176,11 +175,11 @@ function Option({
         gap: 10,
         padding: "7px 12px",
         border: "none",
-        borderInlineStart: `3px solid ${selected ? ACCENT : "transparent"}`,
+        borderInlineStart: `3px solid ${selected ? theme.accent : "transparent"}`,
         // Deliberately unset when not selected: an inline background outranks
         // any stylesheet rule, so "transparent" here would beat the :hover
         // rule in global.css and the hover tint would never show.
-        background: selected ? `${ACCENT}12` : undefined,
+        background: selected ? theme.accentSoft : undefined,
         color: theme.ink,
         cursor: "pointer",
         textAlign: "start",
@@ -214,7 +213,7 @@ function Option({
           dir="rtl"
         />
       </span>
-      {selected && <Check color={ACCENT} />}
+      {selected && <Check color={theme.accentText} />}
     </button>
   );
 }
@@ -263,8 +262,8 @@ export function FontSelect({
     gap: 10,
     padding: "7px 12px",
     borderRadius: 10,
-    border: `1.5px solid ${open ? ACCENT : theme.rule}`,
-    background: open ? `${ACCENT}0d` : theme.chrome,
+    border: `1.5px solid ${open ? theme.accent : theme.control}`,
+    background: theme.field,
     color: theme.ink,
     cursor: "pointer",
     textAlign: "start",
@@ -303,19 +302,16 @@ export function FontSelect({
             top: "calc(100% + 6px)",
             maxHeight: 300,
             zIndex: Z.floating,
-            // `chrome`, not `paper`: on the dark themes paper IS bg (#1a1614,
-            // and #000 on OLED), so a paper popover over the sheet had no
-            // separation at all. chrome sits a step lighter there and a step
-            // darker on the light themes — either way it reads as its own
-            // surface.
-            background: theme.chrome,
+            // `raised`, not `paper`: on the dark themes paper IS the page,
+            // so a paper popover would have no separation at all.
+            background: theme.raised,
             border: `1px solid ${theme.rule}`,
             borderRadius: 12,
             // A shadow has to be black-based. theme.ruleStrong is ink-tinted,
             // which on the dark themes is a PALE colour — it rendered as a
             // light halo around the popover rather than a shadow. Matches the
             // depth used by ContextMenu, the closest analogue in the app.
-            boxShadow: "0 12px 32px rgba(0,0,0,0.25)",
+            boxShadow: `0 12px 32px ${theme.shadow}`,
             overflow: "hidden",
           }}
           scrollStyle={{

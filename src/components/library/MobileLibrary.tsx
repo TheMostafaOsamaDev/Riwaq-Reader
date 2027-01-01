@@ -53,7 +53,6 @@ import type { LayoutProps } from "./types";
 
 export function MobileLibrary({
   theme,
-  themeKey,
   books,
   covers,
   loading,
@@ -251,7 +250,6 @@ export function MobileLibrary({
               {profilePage === "favorites" ? (
                 <FavoritesPage
                   theme={theme}
-                  themeKey={themeKey}
                   layout="mobile"
                   books={books}
                   covers={covers}
@@ -261,7 +259,6 @@ export function MobileLibrary({
               ) : (
                 <ProfilePage
                   theme={theme}
-                  themeKey={themeKey}
                   layout="mobile"
                   books={books}
                   covers={covers}
@@ -757,7 +754,6 @@ export function MobileLibrary({
         {searchOpen && (
           <SearchOverlay
             theme={theme}
-            themeKey={themeKey}
             books={books}
             covers={covers}
             onOpen={onOpen}

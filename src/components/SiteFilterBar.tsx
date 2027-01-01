@@ -14,7 +14,7 @@
 import { useI18n } from "../i18n/useI18n";
 import type { SiteFilter } from "../sources/filter";
 import type { Theme } from "../styles/tokens";
-import { Icon } from "./Icon";
+import { SearchBox } from "./SearchBox";
 
 interface Props {
   theme: Theme;
@@ -35,63 +35,23 @@ export function SiteFilterBar({ theme, filter, placeholder }: Props) {
         marginBottom: 22,
       }}
     >
-      <div
+      <SearchBox
+        theme={theme}
+        value={query}
+        onChange={setQuery}
+        label={placeholder}
+        clearLabel={tr("store.clear")}
+        iconSize={16}
         style={{
           flex: "1 1 240px",
           minWidth: 0,
-          display: "flex",
-          alignItems: "center",
           gap: 10,
-          background: theme.bg,
-          border: `1px solid ${theme.rule}`,
           borderRadius: 11,
           padding: "10px 13px",
           minHeight: 44,
-          boxSizing: "border-box",
         }}
-      >
-        <span style={{ color: theme.muted, display: "flex", flexShrink: 0 }}>
-          <Icon name="search" size={16} />
-        </span>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={placeholder}
-          aria-label={placeholder}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            border: 0,
-            outline: "none",
-            background: "transparent",
-            font: "inherit",
-            fontSize: 14,
-            color: theme.ink,
-            // The engine's own clear button would sit beside ours.
-            appearance: "none",
-            WebkitAppearance: "none",
-          }}
-        />
-        {query && (
-          <button
-            type="button"
-            onClick={() => setQuery("")}
-            aria-label={tr("store.clear")}
-            style={{
-              display: "flex",
-              flexShrink: 0,
-              border: 0,
-              background: "transparent",
-              color: theme.muted,
-              cursor: "pointer",
-              padding: 2,
-            }}
-          >
-            <Icon name="close" size={15} />
-          </button>
-        )}
-      </div>
+        inputStyle={{ fontSize: 14, padding: 0 }}
+      />
 
       <LanguageChips theme={theme} filter={filter} />
     </div>

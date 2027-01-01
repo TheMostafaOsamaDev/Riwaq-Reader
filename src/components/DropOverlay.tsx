@@ -15,18 +15,13 @@ import { useEffect, useRef, useState } from "react";
 import type { DropState } from "../store/dropOverlay";
 import { useI18n } from "../i18n/useI18n";
 import { EASE, MOTION, useReducedMotion } from "../styles/motion";
-import { FONT_STACKS, HIGHLIGHT_COLORS, type Theme, Z } from "../styles/tokens";
+import { FONT_STACKS, type Theme, Z } from "../styles/tokens";
 import { Icon } from "./Icon";
 
 interface Props {
   state: DropState;
   theme: Theme;
 }
-
-/** Warm amber, borrowed from the highlight palette. The point of naming it
- *  here is that it is the ONLY non-theme colour in this component — a
- *  drop target does not need to be blue. */
-const ACCENT = HIGHLIGHT_COLORS.yellow.dot;
 
 export function DropOverlay({ state, theme }: Props) {
   const { tr } = useI18n();
@@ -111,15 +106,9 @@ export function DropOverlay({ state, theme }: Props) {
         // an image lightbox is open still reads. Raising something past this
         // is a choice to make in `tokens.ts`, on purpose.
         zIndex: Z.drop,
-        // Deliberately theme-independent — the same flat black scrim
-        // AnimatedDialog.tsx uses behind every dialog in the app. A
-        // theme-tinted scrim (`${theme.bg}e0`) collapses to the SAME
-        // colour as the card in sepia/dark/oled (paper === bg there), and
-        // on oled specifically bg is #000000, so a black scrim behind a
-        // black card leaves only a 10%-alpha hairline doing all the work.
-        // Do not "fix" this back to a theme tint — that's the bug this
-        // undoes. The blur, not the tint, is what reads as "dismissed".
-        background: "rgba(0,0,0,0.42)",
+        // The same scrim as behind every dialog. The blur, not the tint, is
+        // what reads as "dismissed".
+        background: theme.scrim,
         backdropFilter: "blur(8px)",
         WebkitBackdropFilter: "blur(8px)",
       }}
@@ -136,18 +125,7 @@ export function DropOverlay({ state, theme }: Props) {
           gap: 12,
           padding: "32px 40px",
           borderRadius: 14,
-          // `chrome`, not `bg`: on oled bg is #000000 (paper === bg), so a
-          // bg-filled card sitting on the near-black blurred backdrop had
-          // no fill of its own — only the 18%-alpha border gave it a
-          // shape. `chrome` is this app's existing "surface a few percent
-          // off bg" token (oled: #161310 vs bg #000000; dark: #24201c vs
-          // bg #1a1614, both roughly a 4-5% white lift), already used
-          // everywhere else a panel needs to read as distinct from the
-          // page behind it — reusing it here instead of inventing a new
-          // tint. On light/sepia the shift versus `bg` is similarly
-          // subtle and harmless, so one rule now separates the card in
-          // all four themes rather than special-casing the dark pair.
-          background: theme.chrome,
+          background: theme.raised,
           // `ruleStrong` rather than `rule`: with the scrim now a flat
           // black instead of a theme tint, oled's card still sits on a
           // near-black backdrop (the underlying content is blurred and
@@ -156,7 +134,7 @@ export function DropOverlay({ state, theme }: Props) {
           // documented for exactly this — an edge that has to register
           // against shadows or larger surfaces.
           border: `1px solid ${theme.ruleStrong}`,
-          boxShadow: "0 24px 64px rgba(0,0,0,0.35)",
+          boxShadow: `0 24px 64px ${theme.shadow}`,
           fontFamily: FONT_STACKS.sans,
           // Centred, icon over text — no directional flip needed for RTL.
           textAlign: "center",
@@ -169,7 +147,7 @@ export function DropOverlay({ state, theme }: Props) {
         <Icon
           name={icon}
           size={28}
-          style={{ color: accepting || received ? ACCENT : theme.muted }}
+          style={{ color: accepting || received ? theme.accent : theme.muted }}
         />
         <div
           style={{
@@ -196,7 +174,7 @@ export function DropOverlay({ state, theme }: Props) {
               width: 48,
               height: 2,
               borderRadius: 2,
-              background: ACCENT,
+              background: theme.accent,
               marginTop: 4,
             }}
           />

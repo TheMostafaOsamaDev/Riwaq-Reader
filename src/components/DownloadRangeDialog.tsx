@@ -25,6 +25,8 @@ import {
   FONT_STACKS,
   type Theme,
   Z,
+  onCard,
+  onPanel,
 } from "../styles/tokens";
 import { AnimatedDialog } from "./AnimatedDialog";
 import { Button } from "./Button";
@@ -111,7 +113,7 @@ type ContentProps = Omit<Props, "open"> &
   };
 
 function Content({
-  theme,
+  theme: page,
   layout,
   sourceId,
   novelUrl,
@@ -124,6 +126,7 @@ function Content({
   progress,
   retry,
 }: ContentProps) {
+  const theme = layout === "mobile" ? onPanel(page) : onCard(page);
   const { tr, locale } = useI18n();
   const isMobile = layout === "mobile";
   const [startError, setStartError] = useState<string | null>(null);

@@ -11,11 +11,13 @@ import {
   type Theme,
   Z,
   scrimUnder,
+  onCard,
 } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
 import { Dialog } from "./Dialog";
 import { EASE, MOTION } from "../styles/motion";
 import { useEscapeKey } from "../hooks/useEscapeKey";
+import { FIELD_CLASS, fieldBox } from "../styles/surfaces";
 
 interface Props {
   theme: Theme;
@@ -39,7 +41,7 @@ const ENTER_EASE = EASE.enter;
 const EXIT_EASE = EASE.exit;
 
 export function EditBookModal({
-  theme,
+  theme: page,
   book,
   coverSrc,
   onSave,
@@ -48,6 +50,7 @@ export function EditBookModal({
   onSetCover,
   onRescanCover,
 }: Props) {
+  const theme = onCard(page);
   const { tr } = useI18n();
   const [title, setTitle] = useState(book.title);
   const [author, setAuthor] = useState(book.author);
@@ -111,7 +114,7 @@ export function EditBookModal({
   if (isTouch) {
     return (
       <MobileEditPage
-        theme={theme}
+        theme={page}
         book={book}
         coverSrc={coverSrc}
         title={title}
@@ -228,6 +231,7 @@ export function EditBookModal({
             {tr("dialog.editBook.fieldTitle")}
           </FieldLabel>
           <input
+            className={FIELD_CLASS}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             style={textInput(theme)}
@@ -237,6 +241,7 @@ export function EditBookModal({
             {tr("dialog.editBook.fieldAuthor")}
           </FieldLabel>
           <input
+            className={FIELD_CLASS}
             value={author}
             onChange={(e) => setAuthor(e.target.value)}
             style={textInput(theme)}
@@ -246,6 +251,7 @@ export function EditBookModal({
             {tr("dialog.editBook.fieldDescription")}
           </FieldLabel>
           <textarea
+            className={FIELD_CLASS}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={6}
@@ -361,7 +367,7 @@ function MobileEditPage({
         style={{
           position: "fixed",
           inset: 0,
-          background: "rgba(0,0,0,0.32)",
+          background: theme.scrim,
           zIndex: scrimUnder(Z.modal),
           opacity: backdropOpacity,
           transition: backdropTransition,
@@ -394,7 +400,7 @@ function MobileEditPage({
           // bottom hugs the safe area.
           borderTopLeftRadius: 16,
           borderTopRightRadius: 16,
-          boxShadow: "0 -8px 24px rgba(0,0,0,0.18)",
+          boxShadow: `0 -8px 24px ${theme.shadow}`,
           overflow: "hidden",
         }}
       >
@@ -517,6 +523,7 @@ function MobileEditPage({
           <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
             <Field label={tr("dialog.editBook.fieldTitle")} theme={theme}>
               <input
+                className={FIELD_CLASS}
                 value={title}
                 onChange={(e) => onTitleChange(e.target.value)}
                 style={mobileInput(theme)}
@@ -527,6 +534,7 @@ function MobileEditPage({
 
             <Field label={tr("dialog.editBook.fieldAuthor")} theme={theme}>
               <input
+                className={FIELD_CLASS}
                 value={author}
                 onChange={(e) => onAuthorChange(e.target.value)}
                 style={mobileInput(theme)}
@@ -537,6 +545,7 @@ function MobileEditPage({
 
             <Field label={tr("dialog.editBook.fieldDescription")} theme={theme}>
               <textarea
+                className={FIELD_CLASS}
                 value={description}
                 onChange={(e) => onDescriptionChange(e.target.value)}
                 rows={5}
@@ -620,9 +629,7 @@ function Field({
 function textInput(theme: Theme): React.CSSProperties {
   return {
     width: "100%",
-    background: theme.chrome,
-    color: theme.ink,
-    border: `0.5px solid ${theme.rule}`,
+    ...fieldBox(theme),
     borderRadius: 8,
     padding: "10px 12px",
     fontSize: 13,
@@ -634,9 +641,7 @@ function textInput(theme: Theme): React.CSSProperties {
 function mobileInput(theme: Theme): React.CSSProperties {
   return {
     width: "100%",
-    background: theme.chrome,
-    color: theme.ink,
-    border: `0.5px solid ${theme.rule}`,
+    ...fieldBox(theme),
     borderRadius: 10,
     padding: "12px 14px",
     // 16px or larger prevents iOS Safari from zooming into the input on focus.

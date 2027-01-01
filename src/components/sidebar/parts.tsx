@@ -1,12 +1,17 @@
-// What the sidebar's lists are built from: rows, and the one solid bar that slides to the page you are on.
+// What the sidebar's lists are built from: rows, and the one solid bar on the page you are on.
 
-import { type CSSProperties, useEffect, useState } from "react";
-import { EASE } from "../../styles/motion";
 import {
-  ACCENT,
-  ACCENT_FILL,
+  type CSSProperties,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { EASE, isReducedMotion, MOTION } from "../../styles/motion";
+import {
+  contrastRatio,
+  readable,
   type Theme,
-  type ThemeKey,
   withAlpha,
 } from "../../styles/tokens";
 import { Icon, type IconProps } from "../Icon";
@@ -17,21 +22,15 @@ import "./sidebar.css";
 // The bar is placed by arithmetic, not by measuring rows.
 
 export const ROW = 38;
-export const GAP = 5;
+export const GAP = 8;
 
-export const SLIDE_MS = 220;
-
-/** Orange that reads as text on the sidebar, per theme (4.5:1 or better). */
-const ACCENT_TEXT: Record<ThemeKey, string> = {
-  sepia: "#a34424",
-  light: "#b04c2b",
-  dark: "#df8058",
-  oled: "#d9764e",
-};
+/** A click in the sidebar: the bar, the list and the page beside it all fade
+ *  in together, and nothing travels. PageSwap's desktop main move and
+ *  global.css's riwaq-settings-content-in keep the same time. */
+export const FADE_MS = MOTION.tap;
 
 /** The theme as the custom properties sidebar.css reads. */
-export function sidebarVars(theme: Theme, themeKey: ThemeKey): CSSProperties {
-  const dark = themeKey === "dark" || themeKey === "oled";
+export function sidebarVars(theme: Theme): CSSProperties {
   const vars: Record<`--sb-${string}`, string> = {
     "--sb-bg": theme.bg,
     "--sb-paper": theme.paper,
@@ -43,17 +42,23 @@ export function sidebarVars(theme: Theme, themeKey: ThemeKey): CSSProperties {
     "--sb-hover": theme.hover,
     "--sb-danger": theme.danger,
     // The same red against the solid bar, which is the theme turned over.
-    "--sb-danger-on": dark ? "#8a2f29" : "#efa69d",
+    "--sb-danger-on": readable(
+      theme.danger,
+      theme.ink,
+      theme.bg,
+      // High Contrast is the one theme whose very edges reach 7.
+      contrastRatio(theme.control, theme.bg) >= 7 ? 7 : undefined,
+    ),
     "--sb-on-hover": withAlpha(theme.paper, 0.08),
     "--sb-on-rule": withAlpha(theme.paper, 0.28),
     "--sb-on-fill": withAlpha(theme.paper, 0.2),
-    "--sb-accent": ACCENT,
-    "--sb-accent-soft": withAlpha(ACCENT, 0.28),
-    "--sb-accent-text": ACCENT_TEXT[themeKey],
-    "--sb-accent-fill": ACCENT_FILL,
+    "--sb-accent": theme.accent,
+    "--sb-accent-soft": withAlpha(theme.accent, 0.28),
+    "--sb-accent-text": theme.accentText,
+    "--sb-accent-fill": theme.accent,
     "--sb-row": `${ROW}px`,
     "--sb-gap": `${GAP}px`,
-    "--sb-slide": `${SLIDE_MS}ms`,
+    "--sb-fade": `${FADE_MS}ms`,
     "--sb-settle": EASE.settle,
   };
   return vars as CSSProperties;
@@ -86,12 +91,29 @@ export interface Spot {
   top: number;
 }
 
-export function Marker({ spot, slide }: { spot: Spot; slide: boolean }) {
+export function Marker({ spot }: { spot: Spot }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const last = useRef(spot.top);
+  // Faded by script, on the element that is already there: a keyframe that
+  // comes with a new element can be held at its first frame (see PageSwap).
+  // No fill, so a webview that drops it leaves the bar in place.
+  useLayoutEffect(() => {
+    if (last.current === spot.top) return;
+    last.current = spot.top;
+    const el = ref.current;
+    if (typeof el?.animate !== "function" || isReducedMotion()) return;
+    const fade = el.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: FADE_MS,
+      easing: EASE.out,
+    });
+    return () => fade.cancel();
+  }, [spot.top]);
   return (
     <span
+      ref={ref}
       aria-hidden="true"
       data-sidebar-marker
-      className={`sb-marker${slide ? " sb-slide" : ""}`}
+      className="sb-marker"
       style={{
         top: spot.top,
         height: ROW,

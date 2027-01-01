@@ -1,7 +1,7 @@
 /* The desktop sidebar. The theme and the measurements arrive as custom
    properties on .sb (see sidebarVars), so one sheet serves all four themes.
    No color-mix(), :has() or standalone rotate/scale/translate: macOS 11's
-   webview has none of them. .sb-calm is the app's Reduce motion setting. */
+   webview has none of them. */
 .sb button {
   border: 0;
   background: transparent;
@@ -29,18 +29,12 @@
   white-space: nowrap;
 }
 
-/* The bar. It moves only when the reader goes somewhere (.sb-slide). */
+/* The bar. It fades in where the reader goes (Marker). */
 .sb-marker {
   position: absolute;
   border-radius: 10px;
   background: var(--sb-ink);
   pointer-events: none;
-}
-.sb-marker.sb-slide {
-  transition:
-    top var(--sb-slide) var(--sb-settle),
-    height var(--sb-slide) var(--sb-settle),
-    inset-inline-start var(--sb-slide) var(--sb-settle);
 }
 
 /* rows */
@@ -242,24 +236,13 @@
   transition: inset-inline-start 200ms var(--sb-settle);
 }
 
-/* The two lists trade places as pages do (Depth, see PageSwap): Settings
-   comes up from below, home settles back. */
-.sb-deeper {
-  animation: sb-deeper var(--sb-slide) var(--sb-settle);
+/* The two lists trade places with the page beside them. */
+.sb-swap {
+  animation: sb-swap var(--sb-fade) ease-out;
 }
-.sb-higher {
-  animation: sb-higher var(--sb-slide) var(--sb-settle);
-}
-@keyframes sb-deeper {
+@keyframes sb-swap {
   from {
     opacity: 0;
-    transform: scale(0.95);
-  }
-}
-@keyframes sb-higher {
-  from {
-    opacity: 0;
-    transform: scale(1.04);
   }
 }
 .sb-pop {
@@ -366,11 +349,4 @@
 .sb-head:active,
 .sb-import button:active > * {
   transform: scale(0.97);
-}
-
-.sb-calm *,
-.sb-calm *::before,
-.sb-calm *::after {
-  animation: none !important;
-  transition: none !important;
 }

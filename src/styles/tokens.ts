@@ -1,5 +1,9 @@
 // Design tokens — themes, highlight palette, font stacks.
-// Mirrors the prototype's `reader-core.jsx`, but typed.
+// Mirrors the prototype's `reader-core.jsx`, but typed. The colours themselves
+// are in palettes.ts; this file says what they are for.
+
+import type { CSSProperties } from "react";
+import { APP_PALETTES, type Palette } from "./palettes";
 
 /** Minimum hit area for a control whose visual bounds are smaller than a
  *  finger: Apple HIG asks for 44pt, Material for 48dp. Used as a floor via
@@ -10,30 +14,41 @@
  *  were each carrying their own `44`. */
 export const TOUCH_TARGET_MIN = 44;
 
+/** The four families. Everything that branches on light or dark, or keeps a
+ *  pick per appearance, goes by family. */
 export type ThemeKey = "light" | "sepia" | "dark" | "oled";
 
-/** Stored theme preference: the four concrete themes plus "system",
- *  which resolves to light/dark from the OS `prefers-color-scheme`. */
-export type ThemePref = ThemeKey | "system";
+/** The app's appearances: one per family, and High Contrast, which belongs to
+ *  the light one. PERSISTED in `Tweaks.theme`. */
+export type AppThemeKey = ThemeKey | "contrast";
+
+/** Stored theme preference: the concrete themes plus "system", which resolves
+ *  to light/dark from the OS `prefers-color-scheme`. */
+export type ThemePref = AppThemeKey | "system";
 
 /** Resolve a stored preference to a concrete theme key. "system" maps to
- *  dark/light from the OS setting; the four concrete keys pass through. */
-export function resolveTheme(pref: ThemePref, prefersDark: boolean): ThemeKey {
+ *  dark/light from the OS setting; the concrete keys pass through. */
+export function resolveTheme(
+  pref: ThemePref,
+  prefersDark: boolean,
+): AppThemeKey {
   if (pref === "system") return prefersDark ? "dark" : "light";
   return pref;
 }
 
-export interface Theme {
-  bg: string;
-  paper: string;
-  ink: string;
-  muted: string;
+/** The family an appearance belongs to. */
+export function themeFamily(key: AppThemeKey): ThemeKey {
+  return key === "contrast" ? "light" : key;
+}
+
+/** A palette (palettes.ts) and what is worked out from it. */
+export interface Theme extends Palette {
+  /** A decorative hairline. Too faint to find a control by: that is
+   *  `control`'s job. */
   rule: string;
-  /** A bolder variant of `rule` for edges that need to register against
-   *  shadows or larger surfaces (e.g. the mobile bottom-nav top border).
-   *  Same hue family as `rule`, ~1.6× the alpha. */
+  /** A bolder `rule`, for edges that need to register against shadows or
+   *  larger surfaces (e.g. the mobile bottom-nav top border). */
   ruleStrong: string;
-  chrome: string;
   /** Translucent `chrome`, for reader bars that float over the page and blur
    *  it (see reader/chrome/glass.ts).
    *
@@ -58,128 +73,157 @@ export interface Theme {
    *  shows through, the radius sets whether what shows through is light and
    *  colour or the ghosts of particular words. See styles/global.css.
    *
-   *  Measured at the shipped value, blur 32, worst pixel anywhere under a bar
-   *  laid over dense body text:
-   *
-   *      dark  -> muted 4.45   chromeInk 7.29
-   *      oled  -> muted 4.74   chromeInk 7.01
-   *      sepia -> muted 4.72   chromeInk 6.17
-   *      light -> muted 4.78   chromeInk 9.99
-   *
-   *  `dark` is knowingly 0.05 under AA for the 10px subtitle — the bars were
-   *  wanted sheerer than `muted` strictly allows on that one theme, chosen
-   *  with that number known. It is the only theme the uniform alpha costs
-   *  anything: the other three clear AA, and `chromeInk` (the title and icons,
-   *  which is what the eye actually goes to) is nowhere near the line on any
-   *  of them. If that trade stops being worth it the fix is 0.56 — measured
-   *  above AA on every theme — not a per-theme exception.
-   *
-   *  Re-measure before going lower: 0.50 is where the evidence stops, not a
-   *  value shown to be safe. glass.test.ts pins the band.
+   *  glass.test.ts pins the band and measures the worst case: `muted` and
+   *  `chromeInk` over this fill, with the page blurred behind it.
    *
    *  Only for surfaces that actually carry `backdrop-filter`. Without the blur
    *  this is just a washed-out `chrome` with the raw text showing through it —
    *  use `chrome` for anything opaque. */
   chromeGlass: string;
-  chromeInk: string;
-  /** Translucent overlay tint for hover/press on surfaces whose base
-   *  background is TRANSPARENT (e.g. list rows). Do NOT use it to replace an
-   *  opaque `chrome` fill — the element would lose its fill and wash out
-   *  against a backdrop. For chrome-filled controls use `chromeHover`. */
+  /** Translucent tint for hover on surfaces whose base background is
+   *  TRANSPARENT (e.g. list rows). Do NOT use it to replace an opaque `chrome`
+   *  fill — the element would lose its fill and wash out against a backdrop.
+   *  For chrome-filled controls use `chromeHover`. */
   hover: string;
-  /** Opaque hover/press fill for controls whose base background is `chrome`
-   *  (pills, chips, chrome buttons). A slightly darker (light themes) or
-   *  lighter (dark themes) sibling of `chrome`, so the control keeps a solid
-   *  fill and the state change stays legible on any background. */
-  chromeHover: string;
-  /** Destructive-action colour: delete affordances, error glyphs, the
-   *  bulk-delete button's fill. Tuned per theme against that theme's
-   *  `bg` — the flat #b75050 this replaced measured 3.66:1 on dark's
-   *  #1a1614 and 4.17:1 on sepia's #f4ecd8, both under WCAG AA 4.5:1
-   *  for the 13px destructive menu labels where colour is the only
-   *  signal beyond the trash glyph.
-   *
-   *  Every value below clears 4.5:1 against its theme's `bg` AND
-   *  against `bg` with `hover` composited over it (list rows arm their
-   *  trash icon on hover, so the hovered surface is the one that
-   *  matters). A solid destructive fill therefore takes `theme.bg` as
-   *  its text colour — the ratio is the token's own bg ratio by
-   *  construction, so it can never drift out of AA. Mirrors Material
-   *  3's error / on-error pairing, where the dark scheme's error is a
-   *  LIGHT red carrying dark text. */
-  danger: string;
+  /** The same, pressed or current. */
+  pressed: string;
+  /** A wash of the accent, behind something selected. */
+  accentSoft: string;
+  /** Washes of the state colours, behind a message in that colour. */
+  warningSoft: string;
+  dangerSoft: string;
 }
 
-export const THEMES: Record<ThemeKey, Theme> = {
-  sepia: {
-    bg: "#f4ecd8",
-    paper: "#f4ecd8",
-    ink: "#3a2f1f",
-    // Darkened from #8b7355 to clear WCAG AA (4.5:1) for secondary text on
-    // paper/bg/chrome (was ~3.4:1). Same warm hue, lower lightness.
-    muted: "#6f5a3d",
-    rule: "rgba(58,47,31,0.14)",
-    ruleStrong: "rgba(58,47,31,0.22)",
-    chrome: "#ebe0c5",
-    chromeGlass: "rgba(235,224,197,0.52)",
-    chromeInk: "#5a4a2e",
-    hover: "rgba(58,47,31,0.06)",
-    chromeHover: "#e0d3b2",
-    // 5.18:1 on bg, 4.68:1 hovered.
-    danger: "#a4433c",
-  },
-  light: {
-    bg: "#faf8f3",
-    paper: "#ffffff",
-    ink: "#1f1a14",
-    // Darkened from #8b7e6a to clear WCAG AA (4.5:1) on paper/bg/chrome.
-    muted: "#6e6250",
-    rule: "rgba(31,26,20,0.10)",
-    ruleStrong: "rgba(31,26,20,0.18)",
-    chrome: "#f0ece2",
-    chromeGlass: "rgba(240,236,226,0.52)",
-    chromeInk: "#3a332a",
-    hover: "rgba(31,26,20,0.05)",
-    chromeHover: "#e5ded0",
-    // 5.74:1 on bg, 5.21:1 hovered.
-    danger: "#a4433c",
-  },
-  dark: {
-    bg: "#1a1614",
-    paper: "#1a1614",
-    ink: "#d8cbb0",
-    // Lightened from #887a60 to clear WCAG AA (4.5:1) for secondary text on
-    // the dark surfaces (was ~3.9:1). Same warm hue, higher lightness.
-    muted: "#9c8e70",
-    rule: "rgba(216,203,176,0.14)",
-    ruleStrong: "rgba(216,203,176,0.22)",
-    chrome: "#24201c",
-    chromeGlass: "rgba(36,32,28,0.52)",
-    chromeInk: "#c4b89c",
-    hover: "rgba(216,203,176,0.06)",
-    chromeHover: "#322d27",
-    // 5.79:1 on bg, 5.15:1 hovered.
-    danger: "#d4796f",
-  },
-  // On pure black there is no darker shade to set a control into and shadows
-  // do not show, so edges and fills carry everything: they are stronger here
-  // than on the other dark themes. textColors.test.ts holds the floor.
-  oled: {
-    bg: "#000000",
-    paper: "#000000",
-    ink: "#d0c5ab",
-    // 6.65:1 on bg, 4.81:1 on chromeHover.
-    muted: "#9c9072",
-    rule: "rgba(208,197,171,0.22)",
-    ruleStrong: "rgba(208,197,171,0.34)",
-    chrome: "#161310",
-    chromeGlass: "rgba(22,19,16,0.52)",
-    chromeInk: "#c2b79d",
-    hover: "rgba(208,197,171,0.10)",
-    chromeHover: "#2a251e",
-    danger: "#e0837a",
-  },
+/** How strong a theme's lines and washes are. A black page has nothing darker
+ *  to set a control into and shows no shadows, so its edges and fills carry
+ *  everything and are stronger. */
+const PALE = {
+  rule: 0.12,
+  strong: 0.24,
+  hover: 0.06,
+  pressed: 0.11,
+  soft: 0.11,
 };
+const DARK = {
+  rule: 0.14,
+  strong: 0.25,
+  hover: 0.08,
+  pressed: 0.13,
+  soft: 0.16,
+};
+const BLACK = {
+  rule: 0.21,
+  strong: 0.34,
+  hover: 0.12,
+  pressed: 0.18,
+  soft: 0.16,
+};
+const PLAIN = { ...PALE, rule: 0.4, strong: 0.75 };
+
+/** A full theme from its palette. */
+export function buildTheme(p: Palette): Theme {
+  const k =
+    p === APP_PALETTES.contrast
+      ? PLAIN
+      : p.bg === "#000000"
+        ? BLACK
+        : luminance(p.bg) < 0.18
+          ? DARK
+          : PALE;
+  return {
+    ...p,
+    rule: withAlpha(p.ink, k.rule),
+    ruleStrong: withAlpha(p.ink, k.strong),
+    chromeGlass: withAlpha(p.chrome, 0.52),
+    hover: withAlpha(p.ink, k.hover),
+    pressed: withAlpha(p.ink, k.pressed),
+    accentSoft: withAlpha(p.accent, k.soft),
+    warningSoft: withAlpha(p.warning, k.soft),
+    dangerSoft: withAlpha(p.danger, k.soft),
+  };
+}
+
+export const THEMES: Record<AppThemeKey, Theme> = {
+  sepia: buildTheme(APP_PALETTES.sepia),
+  light: buildTheme(APP_PALETTES.light),
+  dark: buildTheme(APP_PALETTES.dark),
+  oled: buildTheme(APP_PALETTES.oled),
+  contrast: buildTheme(APP_PALETTES.contrast),
+};
+
+/** The brand's copper and the text on it, for a badge that lies on a picture:
+ *  a cover looks the same in every theme, and so does what is on it. */
+export const BRAND_ACCENT = APP_PALETTES.light.accent;
+export const ON_BRAND_ACCENT = APP_PALETTES.light.onAccent;
+
+// ── the same theme, one surface up ──────────────────────────────────────────
+
+const panels = new WeakMap<Theme, Theme>();
+const cards = new WeakMap<Theme, Theme>();
+const bases = new WeakMap<Theme, Theme>();
+
+/** `theme` for what is drawn on a side panel or a phone sheet: there the
+ *  surface underneath is `chrome`, and what would be a chrome fill on the page
+ *  lifts off it instead. So a component keeps saying "the background" and "a
+ *  filled control" and is right on both. Same object every time, and safe to
+ *  apply twice. */
+export function onPanel(theme: Theme): Theme {
+  const base = bases.get(theme) ?? theme;
+  let out = panels.get(base);
+  if (!out) {
+    out = {
+      ...base,
+      bg: base.chrome,
+      chrome: base.raised,
+      chromeHover: mixHex(base.ink, base.raised, 0.08),
+      chromeGlass: withAlpha(base.raised, 0.52),
+    };
+    panels.set(base, out);
+    bases.set(out, base);
+  }
+  return out;
+}
+
+/** `theme` for what is drawn in a dialog, a menu or a card. */
+export function onCard(theme: Theme): Theme {
+  const base = bases.get(theme) ?? theme;
+  let out = cards.get(base);
+  if (!out) {
+    out = { ...base, bg: base.raised };
+    cards.set(base, out);
+    bases.set(out, base);
+  }
+  return out;
+}
+
+/** What CSS needs to know about the theme, for everything inside the element
+ *  this is spread on (or set on, see App): the colour of a placeholder, the
+ *  caret, selected text, the focus ring, the scroll thumb, and whether the
+ *  browser's own parts are the light or the dark ones.
+ *
+ *  Put it on the root of anything that wears a theme of its own. A placeholder
+ *  can't read the `theme` prop, and used to take the app's colour inside a
+ *  book. */
+export function themeScope(theme: Theme): CSSProperties {
+  const vars: Record<`--${string}`, string> = {
+    "--ph": theme.placeholder,
+    "--sb-thumb": theme.muted,
+    "--caret": theme.accent,
+    "--selection": theme.selection,
+    "--handle": theme.link,
+    "--focus": theme.focus,
+    "--danger": theme.danger,
+    "--field": theme.field,
+    "--field-ink": theme.ink,
+    "--shadow": theme.shadow,
+    "--scrim": theme.scrim,
+  };
+  return {
+    ...vars,
+    color: theme.ink,
+    colorScheme: luminance(theme.bg) < 0.18 ? "dark" : "light",
+  } as CSSProperties;
+}
 
 /** PERSISTED on every stored highlight, so these four keys can never be
  *  renamed or removed — "yellow" | "blue" | "pink" | "green" shipped
@@ -339,8 +383,7 @@ export const TEXT_COLOR_IDS: readonly TextColorId[] = [
  *  A short fixed list rather than a free picker: the free Text/Page pickers
  *  were removed because they let you choose pairs that cannot be read. Every
  *  entry here clears 4.5:1 against the sheet the words sit on
- *  (`readingSurfaces(theme).page`, lifted above `paper` on the near-black
- *  themes) AND against that sheet with each highlight tint laid over it —
+ *  in every reading theme of the family AND against that sheet with each highlight tint laid over it —
  *  textColors.test.ts holds the line. A colour that stops clearing it gets
  *  retuned (lightness first, keeping its hue); the threshold does not move.
  *
@@ -353,7 +396,7 @@ export const TEXT_COLORS: Record<
   light: [
     { id: "default", hex: null },
     { id: "soft", hex: "#4a4238" },
-    { id: "graphite", hex: "#2e3338" },
+    { id: "graphite", hex: "#43525f" },
     { id: "navy", hex: "#1f3a5f" },
     { id: "brown", hex: "#5b3a1e" },
   ],
@@ -378,7 +421,7 @@ export const TEXT_COLORS: Record<
     { id: "sage", hex: "#9fc0a0" },
     { id: "amber", hex: "#d5a357" },
     { id: "coral", hex: "#ff8a75" },
-    { id: "moon", hex: "#c8ccd2" },
+    { id: "moon", hex: "#e2e4e8" },
   ],
 };
 
@@ -393,29 +436,26 @@ export const DEFAULT_TEXT_COLORS: TextColorPicks = {
   oled: "default",
 };
 
-/** The book-text colour for a theme. Anything the theme does not offer —
- *  `default`, or an id that is not in its list — is the theme's own ink. */
-export function resolveTextColor(
-  themeKey: ThemeKey,
-  picks: TextColorPicks,
-): string {
-  const entry = TEXT_COLORS[themeKey].find((c) => c.id === picks[themeKey]);
-  return entry?.hex ?? THEMES[themeKey].ink;
-}
-
-/** The book-text colour against a CONCRETE reader theme: the picked hex, or
- *  that theme's own ink for `default`. Differs from `resolveTextColor`, which
- *  falls back to the base `THEMES[themeKey].ink` — wrong once the reader runs
- *  on a named reader theme (e.g. Dracula) whose ink isn't the category base.
- *  Pass the resolved reader `Theme`; `themeKey` still selects the per-category
- *  picks list. */
+/** The book-text colour on a theme: the picked one, or the theme's own ink for
+ *  `default` and for an id its family does not offer.
+ *
+ *  The colours were chosen on the app's own page of each family, and a family
+ *  has several. On one where the pick would be hard to read, plain or under a
+ *  highlight, it moves toward that page's ink, only as far as it takes. */
 export function resolveBookTextColor(
   theme: Theme,
   themeKey: ThemeKey,
   picks: TextColorPicks,
 ): string {
   const entry = TEXT_COLORS[themeKey].find((c) => c.id === picks[themeKey]);
-  return entry?.hex ?? theme.ink;
+  if (!entry?.hex) return theme.ink;
+  const grounds = [
+    theme.paper,
+    ...HIGHLIGHT_COLOR_ORDER.map((c) =>
+      overlay(hlBg(c, themeKey), theme.paper),
+    ),
+  ];
+  return grounds.reduce((c, on) => readable(c, on, theme.ink), entry.hex);
 }
 
 /** A stored or imported `textColor` made safe: a fresh record holding each
@@ -699,10 +739,6 @@ export function isRtlLanguage(language: string | undefined | null): boolean {
 export const FONT_ARABIC =
   '"Amiri", "Noto Naskh Arabic", "Scheherazade New", serif';
 
-export const ACCENT = "#c96442"; // warm copper amber, matches design
-/** The accent as a fill under white text: a step darker, for 4.7:1. */
-export const ACCENT_FILL = "#b9552f";
-
 // ── reading surfaces ────────────────────────────────────────────────────────
 
 /** Parse "#rgb"/"#rrggbb" to 8-bit RGB, or null if it isn't a hex colour. */
@@ -749,6 +785,29 @@ export function contrastRatio(a: string, b: string): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
+/** What a translucent `rgba(...)` looks like laid on `base`. */
+function overlay(tint: string, base: string): string {
+  const [r, g, b, a = 1] = (tint.match(/[\d.]+/g) ?? []).map(Number);
+  return mixHex(toHex([r, g, b]), base, a);
+}
+
+/** AA for text, with a little room for rounding. */
+const READABLE = 4.6;
+
+/** `color`, moved toward `ink` only as far as it takes to read on `on`. */
+export function readable(
+  color: string,
+  on: string,
+  ink: string,
+  min = READABLE,
+): string {
+  let c = color;
+  for (let k = 0.1; contrastRatio(c, on) < min && k <= 1; k += 0.1) {
+    c = mixHex(color, ink, 1 - k);
+  }
+  return c;
+}
+
 /** Move a colour `amount` (0..1) of the way toward black (negative) or white. */
 export function shade(hex: string, amount: number): string {
   const rgb = parseHexColor(hex);
@@ -779,29 +838,20 @@ export function withAlpha(hex: string, alpha: number): string {
  *
  *  For hairlines that have to hold contrast over a fill we do not
  *  control — the edge of a highlight swatch, say. `rule` and
- *  `ruleStrong` are fixed at 0.10-0.22, which measures under 3:1
- *  against the palest swatches on the pale themes; 0.38 clears it on
- *  all four. Returns the ink untouched if it is not a plain hex. */
+ *  `ruleStrong` are too faint for that outside High Contrast; 0.38
+ *  clears 3:1 against the palest swatches. Returns the ink untouched if it is not a plain hex. */
 export function inkAlpha(theme: Theme, alpha: number): string {
   return withAlpha(theme.ink, alpha);
 }
 
 /** The fill of a selected segment sitting in a tinted track — a segmented
- *  control's thumb. It has to read as raised ABOVE the track in every theme.
- *  On the pale themes the page colour does that (the track is the page under
- *  a dark tint). On the dark ones the page colour is darker than its own
- *  track and reads as pressed in, so it is lifted a step toward white. */
+ *  control's thumb. It has to read as raised ABOVE the track in every theme:
+ *  on the pale ones the lightest surface does that, on the dark ones it is the
+ *  track's own tint (`hover`) twice over, since black has further to climb. */
 export function raisedSurface(theme: Theme): string {
-  const rgb = parseHexColor(theme.bg);
-  if (!rgb) return theme.bg;
-  const mean = (rgb[0] + rgb[1] + rgb[2]) / 3;
-  if (mean >= 128) return theme.bg;
-  return shade(theme.bg, mean < 24 ? 0.16 : 0.1);
+  if (luminance(theme.bg) >= 0.18) return theme.raised;
+  return overlay(theme.hover, overlay(theme.hover, theme.bg));
 }
-
-/** How far the surround sits from the page. Small on purpose — enough to read
- *  as a sheet, not so much that it becomes a frame competing with the text. */
-const SURFACE_STEP = 0.06;
 
 export interface ReadingSurfaces {
   /** The sheet the words sit on. */
@@ -810,25 +860,11 @@ export interface ReadingSurfaces {
   surround: string;
 }
 
-/** Page and surround for a theme.
- *
- *  Three of the four themes set `paper` equal to `bg`, so a page rendered at
- *  the theme's paper colour is indistinguishable from what's behind it — with
- *  no border and no gutter at fit-width, the sheet simply disappears. These
- *  derive a tonal step instead of relying on the tokens differing.
- *
- *  The page is always the more elevated of the two. Normally that means
- *  recessing the surround; on a pure-black theme there is nothing below black
- *  to recess to, so the page is lifted instead. */
-
+/** Page and surround for a theme. On the black themes both are black, so a
+ *  sheet there needs an edge of its own (FixedPageViewer). */
 export function readingSurfaces(theme: Theme): ReadingSurfaces {
-  const rgb = parseHexColor(theme.paper);
-  const nearBlack = !rgb || (rgb[0] + rgb[1] + rgb[2]) / 3 < 24;
-  return nearBlack
-    ? { page: shade(theme.paper, SURFACE_STEP), surround: theme.paper }
-    : { page: theme.paper, surround: shade(theme.paper, -SURFACE_STEP) };
+  return { page: theme.paper, surround: theme.surround };
 }
-
 /* ── Stacking order ────────────────────────────────────────────────────────
  *
  *  Every z-index in the app comes from here. Before this existed the values
@@ -903,8 +939,12 @@ export const Z = {
   /** Floats over the page but under any overlay: side sheets, the font-select
    *  dropdown, the full-page cover shown while a book loads. */
   floating: 400,
-  /** Focus mode's floating bars, revealed at the page edge. */
+  /** The desktop reader's bars: pinned, or revealed at the page edge in focus
+   *  mode. Over a side panel's scrim, so they stay lit and usable. */
   focusBar: 420,
+  /** A desktop side panel. Over the reader's bars: they stop beside it, and
+   *  where the window is too narrow for that it covers their end. */
+  sidePanel: 425,
   /** Transient centred hints, and the app's inline error strip. */
   hint: 430,
   /** The update banner. */

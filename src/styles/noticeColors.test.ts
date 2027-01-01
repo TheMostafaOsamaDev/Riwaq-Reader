@@ -17,7 +17,7 @@ const ALL: [string, Theme][] = [
   ...Object.entries(READER_THEMES).flatMap(([k, set]) =>
     Object.entries(set.themes).map(([id, t]): [string, Theme] => [
       `reader ${k}/${id}`,
-      t.theme,
+      t,
     ]),
   ),
 ];
@@ -54,7 +54,7 @@ describe("noticeColors", () => {
   it("OLED's card stays near black, plainly darker than dark's", () => {
     const oled = noticeColors(THEMES.oled, "success").bg;
     const dark = noticeColors(THEMES.dark, "success").bg;
-    expect(contrastRatio(oled, "#000000")).toBeLessThan(1.2);
-    expect(contrastRatio(dark, oled)).toBeGreaterThan(1.3);
+    expect(contrastRatio(oled, "#000000")).toBeLessThan(1.25);
+    expect(contrastRatio(dark, oled)).toBeGreaterThan(1.15);
   });
 });

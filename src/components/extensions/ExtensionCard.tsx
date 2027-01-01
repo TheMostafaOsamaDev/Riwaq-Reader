@@ -117,7 +117,7 @@ export function ExtensionCard({
       role="listitem"
       data-testid={`extension-card-${entry.id}`}
       style={{
-        background: theme.chrome,
+        background: theme.raised,
         border: `0.5px solid ${theme.rule}`,
         borderRadius: 12,
         padding: "12px 14px",

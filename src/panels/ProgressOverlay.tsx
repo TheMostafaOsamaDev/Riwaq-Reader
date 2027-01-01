@@ -1,25 +1,22 @@
-import {
-  FONT_SERIF_DISPLAY,
-  FONT_STACKS,
-  type Theme,
-  type ThemeKey,
-} from "../styles/tokens";
+import { FONT_SERIF_DISPLAY, FONT_STACKS, type Theme } from "../styles/tokens";
 import { useI18n } from "../i18n/useI18n";
 
 interface Props {
   theme: Theme;
-  themeKey: ThemeKey;
   currentChapter: number;
   chapterCount: number;
   chapterTitle: string;
+  /** Inside a panel that already has the title and the surface: only the
+   *  figures, no card of their own. */
+  bare?: boolean;
 }
 
 export function ProgressOverlay({
   theme,
-  themeKey,
   currentChapter,
   chapterCount,
   chapterTitle,
+  bare = false,
 }: Props) {
   const { tr, locale } = useI18n();
   const isAr = locale === "ar";
@@ -28,8 +25,6 @@ export function ProgressOverlay({
       ? Math.round(((currentChapter + 1) / chapterCount) * 100)
       : 0;
   const chaptersLeft = Math.max(0, chapterCount - currentChapter - 1);
-
-  const shadow = themeKey === "light" ? "rgba(0,0,0,0.18)" : "rgba(0,0,0,0.5)";
 
   // Evenly-spaced chapter ticks — skip the tick at the current position so
   // the scrubber reads cleanly on top of it.
@@ -44,28 +39,34 @@ export function ProgressOverlay({
   return (
     <div
       style={{
-        background: theme.chrome,
         color: theme.ink,
-        borderRadius: 14,
         padding: 22,
-        minWidth: 340,
-        boxShadow: `0 20px 60px ${shadow}`,
-        border: `0.5px solid ${theme.rule}`,
+        ...(bare
+          ? null
+          : {
+              background: theme.raised,
+              borderRadius: 14,
+              minWidth: 340,
+              boxShadow: `0 20px 60px ${theme.shadow}`,
+              border: `0.5px solid ${theme.rule}`,
+            }),
         fontFamily: FONT_STACKS.sans,
       }}
     >
-      <div
-        style={{
-          fontSize: 10.5,
-          fontWeight: 600,
-          letterSpacing: isAr ? "normal" : "0.08em",
-          textTransform: isAr ? "none" : "uppercase",
-          color: theme.muted,
-          marginBottom: 14,
-        }}
-      >
-        {tr("reader.readingProgress")}
-      </div>
+      {!bare && (
+        <div
+          style={{
+            fontSize: 10.5,
+            fontWeight: 600,
+            letterSpacing: isAr ? "normal" : "0.08em",
+            textTransform: isAr ? "none" : "uppercase",
+            color: theme.muted,
+            marginBottom: 14,
+          }}
+        >
+          {tr("reader.readingProgress")}
+        </div>
+      )}
 
       <div
         style={{
